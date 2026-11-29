@@ -59,45 +59,45 @@ export default defineConfig({
                 customSets: [
                     {
                         label: '认识 Feat',
-                        description: 'Feat 核心概念和设计原理文档',
+                        description: '理解 Feat 的设计目标、模块关系与适用边界',
                         paths: ['guides/**'],
                     },
                     {
+                        label: '开始使用 Feat Cloud',
+                        description: '从 Cloud 快速开始，进入注解式业务应用开发',
+                        paths: ['cloud/index.mdx'],
+                    },
+                    {
                         label: '构建业务应用',
-                        description: '从第一个接口到完整业务应用的开发教程',
+                        description: '从第一个接口到完整业务案例',
                         paths: ['building/**'],
                     },
                     {
-                        label: '实践指南',
-                        description: '安全、部署、性能、测试等实践类文档',
-                        paths: ['practices/**'],
-                    },
-                    {
-                        label: 'Feat Cloud',
-                        description: 'Feat 云原生模块文档',
+                        label: 'Feat Cloud 开发指南',
+                        description: 'Controller、Bean、配置、数据库与 Cloud 运行模型',
                         paths: ['cloud/**'],
                     },
                     {
+                        label: '生产实践',
+                        description: '迁移、安全、部署、性能、测试与故障排查',
+                        paths: ['practices/**'],
+                    },
+                    {
                         label: 'Feat AI',
-                        description: 'Feat AI 集成模块文档',
+                        description: '模型、Embedding、Agent 与工具协作能力',
                         paths: ['ai/**'],
                     },
                     {
-                        label: 'Feat Core 服务端',
-                        description: 'Feat 核心服务器模块文档',
-                        paths: ['server/**'],
+                        label: 'Feat Core',
+                        description: 'HTTP Server、HTTP Client 与底层网络能力',
+                        paths: ['server/**', 'client/**'],
                     },
                     {
-                        label: 'Feat Core 客户端',
-                        description: 'Feat 客户端相关文档',
-                        paths: ['client/**'],
-                    },
-                    {
-                        label: '附录',
-                        description: 'Feat 附录和参考文档',
+                        label: '技术参考',
+                        description: '性能测试、版本与其他参考资料',
                         paths: ['appendix/**'],
                     },
-                ],
+
             }),starlightImageZoomPlugin(),starlightScrollToTop({
                 // Button position
                 // Tooltip text
@@ -135,8 +135,8 @@ export default defineConfig({
                 {
                     label: '开始使用',
                     items: [
-                        {label: 'Feat Core', link: '/server/'},
-                        {label: 'Feat Cloud', link: '/cloud/'},
+                        {label: 'Feat Cloud 快速开始', link: '/cloud/'},
+                        {label: 'Feat Core 服务端', link: '/server/'},
                         {label: 'Feat AI', link: '/ai/'},
                     ],
                 },
@@ -145,16 +145,16 @@ export default defineConfig({
                     items: [{autogenerate: {directory: 'building'}}],
                 },
                 {
-                    label: '实践指南',
+                    label: 'Feat Cloud 开发指南',
+                    items: [{autogenerate: {directory: 'cloud'}}, 'sponsors'],
+                },
+                {
+                    label: '生产实践',
                     items: [{autogenerate: {directory: 'practices'}}],
                 },
                 {
-                    label: 'Feat Cloud',
-                    items: [{  autogenerate: {directory: 'cloud'}},'sponsors'],
-                },
-                {
                     label: 'Feat AI',
-                    items: [{  autogenerate: {directory: 'ai'}}],
+                    items: [{autogenerate: {directory: 'ai'}}],
                 },
                 {
                     label: 'Feat Core',
@@ -167,10 +167,10 @@ export default defineConfig({
                     }],
                 },
                 {
-                    label: '附录',
-                    items: [{ autogenerate: {directory: 'appendix'}}],
+                    label: '技术参考',
+                    items: [{autogenerate: {directory: 'appendix'}}],
                 },
-            ],
+
         }),
     ],
 });
