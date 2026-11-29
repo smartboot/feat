@@ -42,11 +42,11 @@ Feat Cloud 的 `@Controller` 支持两种写法：`/:userId` 和 `/{userId}`，�
 
 ### 怎么接收 JSON 请求体？
 
-Controller 方法直接声明 POJO 参数，不需要注解，框架按字段名绑定。调用方必须带 `Content-Type: application/json`。常见坑（setter 缺失、基本类型拆箱 NPE）见[Controller 与请求处理](/feat/cloud/controller/)。
+Controller 方法直接声明 POJO 参数，不需要注解，框架按字段名绑定。调用方必须带 `Content-Type: application/json`。常见坑（setter 缺失、基本类型拆箱 NPE）见[Controller 与请求处理](/feat/cloud/http/)。
 
 ### 怎么统一返回结构？
 
-用 `RestResult<T>` 封装 success/code/message/data 四要素，见[返回值与错误响应](/feat/cloud/response/)。
+用 `RestResult<T>` 封装 success/code/message/data 四要素，见[返回值与错误响应](/feat/cloud/http/)。
 
 ### 想在方法前后做鉴权/日志怎么办？
 
@@ -80,7 +80,7 @@ Controller 方法直接声明 POJO 参数，不需要注解，框架按字段名
 
 ### 大文件上传报 413 或内存暴涨？
 
-默认 `maxRequestSize` 很大但内存缓冲策略保守。文件上传用 Multipart 处理并调好上限，见[ServerOptions 配置](/feat/server/serveroptions/)与[Controller 与请求处理](/feat/cloud/controller/)。
+默认 `maxRequestSize` 很大但内存缓冲策略保守。文件上传用 Multipart 处理并调好上限，见[ServerOptions 配置](/feat/server/serveroptions/)与[Controller 与请求处理](/feat/cloud/http/)。
 
 ### 接口耗时高、并发上不去？
 
