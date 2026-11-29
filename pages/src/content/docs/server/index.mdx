@@ -55,12 +55,13 @@ public class HelloFeat {
 
 运行 `HelloFeat.main()`，访问 `http://localhost:8080`：
 
-<Tabs>
-    <TabItem value="浏览器" label="浏览器">
-        <img src={helloFeat.src} alt="Feat 默认响应" width="60%" className="shadow"/>
-    </TabItem>
-    <TabItem value="curl" label="curl">
-        ```shell
+#### 浏览器
+
+<img src={helloFeat.src} alt="Feat 默认响应" width="60%" className="shadow"/>
+
+#### curl
+
+```shell
         curl -i http://localhost:8080
         HTTP/1.1 200 OK
         Server: feat
@@ -68,8 +69,6 @@ public class HelloFeat {
 
         Hello Feat
         ```
-    </TabItem>
-</Tabs>
 
 看到 `Hello Feat` 说明依赖、服务和链路都正常。
 
@@ -89,12 +88,13 @@ public class HelloWorld {
 }
 ```
 
-<Tabs>
-    <TabItem value="浏览器" label="浏览器">
-        <img src={helloWorld.src} alt="自定义响应" width="60%" className="shadow"/>
-    </TabItem>
-    <TabItem value="curl" label="curl">
-        ```shell
+#### 浏览器
+
+<img src={helloWorld.src} alt="自定义响应" width="60%" className="shadow"/>
+
+#### curl
+
+```shell
         curl -i http://localhost:8081
         HTTP/1.1 200 OK
         Server: feat
@@ -102,8 +102,6 @@ public class HelloWorld {
 
         Hello World
         ```
-    </TabItem>
-</Tabs>
 
 Feat Core 的模型：创建服务 → 注册处理器 → 启动监听。
 
