@@ -366,5 +366,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 本轮仅修改文档，没有修改运行时代码。验证状态：已逐项对照相关 Java 源码与版本记录；尚未执行 Astro 构建或示例 Maven 编译，不能将文档构建和示例编译标记为通过。
 
 
+### MCP Client 补充复核
+
 - 新增 ai/mcp-tools.mdx：区分 MCP Client（Feat AI 连接外部 MCP Server）与 MCP Server（Feat Cloud 对外暴露业务能力）；对照 McpClient、McpTool 和 McpProtocol 源码补充初始化、工具注册、分页、多模态结果降级与协议版本边界。
 - MCP 侧的实现边界：McpTool.register(...) 只读取工具列表第一页；图片、音频和资源链接结果目前会转成占位文本；当前客户端支持 MCP 2025-11-25 与 2025-06-18，尚未支持 2026-07-28。
