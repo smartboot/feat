@@ -117,7 +117,13 @@ public class JinaReaderTool implements AgentTool {
 
     @Override
     public String getParametersSchema() {
-        return "{\\"type\\":\\"object\\",\\"properties\\":{\\"url\\":{\\"type\\":\\"string\\"}},\\"required\\":[\\"url\\"]}";
+        JSONObject urlSchema = new JSONObject().fluentPut("type", "string");
+        JSONObject properties = new JSONObject().fluentPut("url", urlSchema);
+        return new JSONObject()
+                .fluentPut("type", "object")
+                .fluentPut("properties", properties)
+                .fluentPut("required", java.util.Collections.singletonList("url"))
+                .toJSONString();
     }
 }
 ~~~
