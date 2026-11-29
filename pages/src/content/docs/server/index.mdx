@@ -2,7 +2,7 @@
 title: 快速开始
 description: 从零开始构建 Feat HTTP 服务，理解请求处理模型，掌握路由、异步和配置
 sidebar:
-  order: 0
+  hidden: true
 ---
 
 import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
@@ -55,12 +55,13 @@ public class HelloFeat {
 
 运行 `HelloFeat.main()`，访问 `http://localhost:8080`：
 
-<Tabs>
-    <TabItem value="浏览器" label="浏览器">
-        <img src={helloFeat.src} alt="Feat 默认响应" width="60%" className="shadow"/>
-    </TabItem>
-    <TabItem value="curl" label="curl">
-        ```shell
+#### 浏览器
+
+<img src={helloFeat.src} alt="Feat 默认响应" width="60%" className="shadow"/>
+
+#### curl
+
+```shell
         curl -i http://localhost:8080
         HTTP/1.1 200 OK
         Server: feat
@@ -68,8 +69,6 @@ public class HelloFeat {
 
         Hello Feat
         ```
-    </TabItem>
-</Tabs>
 
 看到 `Hello Feat` 说明依赖、服务和链路都正常。
 
@@ -89,12 +88,13 @@ public class HelloWorld {
 }
 ```
 
-<Tabs>
-    <TabItem value="浏览器" label="浏览器">
-        <img src={helloWorld.src} alt="自定义响应" width="60%" className="shadow"/>
-    </TabItem>
-    <TabItem value="curl" label="curl">
-        ```shell
+#### 浏览器
+
+<img src={helloWorld.src} alt="自定义响应" width="60%" className="shadow"/>
+
+#### curl
+
+```shell
         curl -i http://localhost:8081
         HTTP/1.1 200 OK
         Server: feat
@@ -102,8 +102,6 @@ public class HelloWorld {
 
         Hello World
         ```
-    </TabItem>
-</Tabs>
 
 Feat Core 的模型：创建服务 → 注册处理器 → 启动监听。
 
@@ -115,14 +113,9 @@ Feat Core 的模型：创建服务 → 注册处理器 → 启动监听。
 
 ## Router 与请求处理
 
-当一个服务需要处理多个 URI 时，可以用 Router 把请求分发到不同的处理器。建议按下面的顺序继续学习：
+当一个服务需要处理多个 URI 时，可以用 Router 把请求分发到不同处理器。建议阅读[Router 与请求处理](/feat/server/router/)，沿着一次请求的完整链路理解路由注册、路径匹配、拦截器、异步处理和 Session。
 
-1. [Router 路由](/feat/server/router/)：注册路由、限制 HTTP 方法、读取路径参数。
-2. [Router 匹配过程](/feat/server/router-matching/)：理解精确路径、参数、通配符和后缀模式。
-3. [Router 拦截器](/feat/server/router-interceptors/)：在请求进入业务处理器前执行公共逻辑。
-4. [Router Session](/feat/server/router-session/)：在多个请求之间保存会话状态。
-
-如果业务处理涉及耗时任务，再阅读[异步处理](/feat/server/async/)，了解如何正确完成请求。
+如果你还想从网络字节开始理解请求如何经过解码、WAF、请求体读取，最终进入业务处理器，可以继续阅读[HTTP 请求处理管线](/feat/server/request-pipeline/)。
 
 ## HTTPS 与协议扩展
 

@@ -89,8 +89,7 @@ client.get("/users")
 
 POST 请求支持多种数据格式：
 
-<Tabs>
-<TabItem value="json" label="JSON">
+#### JSON
 
 ```java
 import java.util.HashMap;
@@ -109,8 +108,7 @@ client.post("/users")
 `postJson()` 会自动序列化对象并设置 Content-Type 为 application/json。
 </Aside>
 
-</TabItem>
-<TabItem label="表单">
+#### 表单
 
 ```java
 import java.util.HashMap;
@@ -125,8 +123,7 @@ client.post("/users")
         .submit();
 ```
 
-</TabItem>
-<TabItem label="原始 Body">
+#### 原始 Body
 
 ```java
 client.post("/users")
@@ -134,9 +131,6 @@ client.post("/users")
         .header(header -> header.set(HeaderName.CONTENT_TYPE, "text/plain"))
         .submit();
 ```
-
-</TabItem>
-</Tabs>
 
 ### PUT、DELETE 等请求
 

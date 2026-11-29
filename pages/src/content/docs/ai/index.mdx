@@ -2,7 +2,7 @@
 title: 快速开始
 description: 连接一个可用模型，完成第一次对话，并了解 Feat AI 的学习路径
 sidebar:
-    order: 0
+    hidden: true
 ---
 
 Feat AI 面向已经熟悉 Java 服务端开发、希望把模型能力接入业务应用的开发者。
@@ -124,27 +124,14 @@ Feat AI 的能力不是一组必须全部启用的组件。选择学习顺序时
 
 阅读：[Agent 记忆](/feat/ai/memory/)
 
-### 管理更复杂的 Agent 执行过程
-
-当任务开始涉及工具权限、人工审批、执行预算、上下文压缩、任务取消和结果验收时，可以进一步了解 Agent Harness。
-
-Agent Harness 当前列入 v2.5.0 孵化范围。它与 FeatAgent 的 ReAct 封装是两套不同的使用入口，使用前请确认项目依赖的版本包含对应 API。
-
-阅读：[Agent Harness](/feat/ai/agent-harness/)
-
 ### 接入 MCP 服务或自定义工具
 
 如果工具已经由独立服务通过 MCP 暴露，可以使用 McpClient 连接服务端，再通过 McpTool 将远程工具交给 Agent。若能力只存在于当前应用中，直接实现 AgentTool 通常更简单。
 
-阅读：[MCP 工具接入](/feat/ai/mcp-tools/)；[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)
+阅读：[MCP 工具接入](/feat/ai/mcp-tools/)。自定义 AgentTool 的完整示例已并入 [Agent 与工具](/feat/ai/agent/)。
 
-## 两种调用方式的区别
+## 孵化中的能力
 
-chat(...) 返回 CompletableFuture。v2.5.0 起，chatStream(...) 也返回 CompletableFuture，同时继续通过 ChatStreamListener 持续交付增量内容；更早版本的 chatStream(...) 返回 void。
+Agent Harness 面向需要显式管理工具权限、人工审批、执行预算、上下文和结果验收的复杂任务。它当前列入 Feat v2.5.0 孵化范围，不属于稳定 API；只有在确认所用依赖版本包含相关实现后，才应评估使用。
 
-| 方法 | 返回值 | 适用场景 |
-|------|--------|----------|
-| chat(...) | CompletableFuture&lt;ChatResponse&gt; | 需要完整结果后再处理，如后台任务、数据提取 |
-| chatStream(...) | CompletableFuture&lt;ChatResponse&gt;（v2.5.0 起；更早版本为 void） | 需要实时消费片段，如终端输出、前端打字机效果 |
-
-关于流式回调、取消请求和不同 API 规范的细节，请继续阅读[对话模型](/feat/ai/chat/)。
+阅读：[Agent Harness（孵化中）](/feat/appendix/agent-harness/)

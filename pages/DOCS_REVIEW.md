@@ -1,13 +1,13 @@
 # 文档站点评审记录
 
 > 最近核对：2026-11-29  
-> 范围：文档站点工程配置、Router 文档重构后的状态，以及 Feat Cloud Bean、Controller、响应序列化、MyBatis、启动配置与许可口径的源码核对。本文记录已核实的问题，不把尚未执行的构建或尚未逐篇检查的内容标记为通过。
+> 范围：文档减法重构、主线阅读路径、源码/API 准确性与站内链接复核。本文区分已完成的检查、CI 结果和仍待人工验收的项目。
 
 ## 当前结论
 
-Router 文档已拆分为使用、匹配、拦截器和 Session 四个主题，并于 PR #9 合并。相关内容已对照当前 Feat Core 源码核对；该轮没有修改 Router 实现代码。
+Router 文档曾在 PR #9 拆分为使用、匹配、拦截器和 Session 四个主题。本次文档减法重构将这四部分重新整合为一篇「Router 与请求处理」，按请求链路组织路由注册、匹配、拦截器、异步处理和 Session；只合并文档，不修改 Router 实现代码。
 
-文档工程目前仍有一个优先级较高的阻塞项：`pages/package.json` 与 `pages/package-lock.json` 的根依赖声明不一致。当前环境没有可用的本地依赖安装与构建验证，因此不能将文档站点标记为构建通过。
+文档工程仍有一个构建可重复性问题：`pages/package.json` 与 `pages/package-lock.json` 的根依赖声明不一致，因此不应使用 `npm ci` 作为验证命令。GitHub Actions 使用当前工作流的安装方式构建；提交 `45fa9a3` 的 Astro build 已通过。由于锁文件漂移仍存在，不能据此推断 `npm ci` 可用。
 
 ## 已确认问题
 
@@ -135,7 +135,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 - 本轮未执行 `npm ci`。
 - 本轮未执行 `npm run build`。
-- 当前文档目录包含 52 篇 MDX 页面；本轮已完成页面清单与结构元数据盘点，尚未完成逐篇内容、源码/API 与站内链接审查。
+- 当前文档目录在本次分支合并后为 50 篇 MDX 页面；已完成目录清单与结构元数据盘点，已完成 50 篇文档中 Markdown 形式站内链接目标存在性检查，并对 Cloud、Core Router、AI 主线做了源码/API 抽查；其余页面仍需继续逐篇核对。
 - 尚未验证构建产物中的 `llms.txt` 是否完整包含新增 Router 章节。
 
 ## 后续顺序
@@ -345,10 +345,10 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 本轮对照 master 当前源码、Feat AI 文档和 v2.5.0（孵化中）版本记录，调整 AI 文档的知识路径，并补充 Agent Harness 说明：
 
-- ai/index.mdx：去掉 Quick Start 中的 Starlight Tabs，改为适合连续阅读和 PDF 导出的本地 Ollama / 云端模型两种普通章节；按 Chat、Embedding、Agent、Memory、Agent Harness、工具扩展组织后续学习入口。
+- ai/index.mdx：去掉 Quick Start 中的 Starlight Tabs，改为适合连续阅读和 PDF 导出的本地 Ollama / 云端模型两种普通章节；按 Chat、Embedding、Agent、Memory、MCP 组织稳定学习入口，孵化能力单独标注。
 - ai/chat.mdx：补充 ChatStreamListener.onChunk(ChatChunk) 结构化数据块回调，说明流式 Future 的取消行为，并明确取消后不会继续触发回调。
 - ai/agent.mdx：明确 FeatAI.agent(...) 对应 FeatAgent 的 ReAct 使用方式，并将它与 Agent Harness 的独立装配模型区分。
-- 新增 ai/agent-harness.mdx：按执行流程介绍 AgentLoop、ToolRuntime、ToolSpec、ToolPolicy、ApprovalGate、ContextEngine、SessionStore 与 Verifier；补充最小示例、预算、终态、审批、取消和恢复边界。
+- 新增 appendix/agent-harness.mdx：按执行流程介绍 AgentLoop、ToolRuntime、ToolSpec、ToolPolicy、ApprovalGate、ContextEngine、SessionStore 与 Verifier；补充最小示例、预算、终态、审批、取消和恢复边界。
 - ai/jina-ai-tool.mdx：说明现有示例使用 FeatAgent；若接入 Agent Harness，需要额外注册 ToolSpec 与 ToolRuntime。
 
 源码核对得到的关键边界：
@@ -439,3 +439,94 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 当前文档树从 56 篇 MDX 增至 57 篇。新增页面已加入 Cloud 侧栏自动目录与既有 `cloud/**` LLM 知识集合。
 
 **尚未验证：**本轮尚未执行 Astro 构建；需要通过 PR CI 验证 MDX、Mermaid 和链接构建。该页是架构说明与评估清单，不是新的可执行部署样板。
+
+
+## 2026-11-29：文档减法重构第一批
+
+在独立分支 `docs/book-structure` 上完成两组内容合并：
+
+- 将 `cloud/controller.mdx` 与 `cloud/response.mdx` 合并为 `cloud/http.mdx`，以一次 HTTP 请求的完整过程组织内容：路由声明、参数绑定、响应返回、序列化与运行时能力。
+- 将 `server/router.mdx`、`server/router-matching.mdx`、`server/router-interceptors.mdx`、`server/router-session.mdx` 合并为一篇「Router 与请求处理」，按注册、匹配、拦截器、异步与 Session 组织内容。
+- 更新已知站内链接及 `AGENTS.md` 中的 Cloud HTTP 文档入口。
+- 新合并页面不使用 Starlight Tabs / Aside，避免核心教程依赖交互组件。
+- 当前分支文档页数量由 57 篇减少至 53 篇，净减少 4 篇；页面数量只统计 `pages/src/content/docs` 下的 Markdown / MDX 文件。
+
+**尚未验证：**未执行 `npm ci`、`npm run build`，未运行文档链接检查，也未验证生成的 `llms.txt`。本次只完成内容合并和已知链接更新，不能标记为构建通过。
+
+
+### 本批追加：FAQ 与 Cloud 故障排查合并
+
+- 将 `practices/faq.mdx` 扩展为「常见问题与故障排查」，合并原 `cloud/troubleshooting.mdx` 的开发期、配置、打包、Redis Session 和 Native Image 排查内容。
+- 将日志、测试、部署和 AI 辅助开发指南中的故障排查链接统一指向 FAQ。
+- 旧页面已从文档目录移除。技术细节保留在 FAQ 的现象说明中，完整机制仍链接到对应专题。
+- 页面总数由 53 减少至 52。
+
+**验证状态：**尚未执行 `npm ci`、`npm run build` 和自动站内链接检查。
+
+
+### 本批追加：运行模型与 AOT 内容合并
+
+- 将 `cloud/runtime.mdx` 扩展为「编译期工作模型与 AOT 机制」，把原 `appendix/aot.mdx` 中与运行生命周期、CloudService 生成和加载重复的说明并入同一篇。
+- 合并后保留模块职责、注解处理器、生成服务类、启动阶段、销毁阶段以及 AOT 与 Native Image 的区别。
+- 删除独立的 AOT 附录页面，避免读者在两篇内容高度重叠的文章之间切换。
+- 页面总数由 52 减少至 51。
+
+**验证状态：**尚未执行 `npm ci`、`npm run build` 和自动站内链接检查。
+
+
+### 本批追加：自定义 Jina 工具示例并入 Agent 教程
+
+- 将原 `ai/jina-ai-tool.mdx` 的核心示例并入 `ai/agent.mdx`，作为自定义 AgentTool 的完整示例。
+- 更新 AI 导读与 MCP 工具章节中的入口链接，删除单独的 Jina 示例页。
+- 该示例是具体第三方服务的工具实现，不再独立占据一个主文档页面。
+- 页面总数由 51 减少至 50。
+
+**验证状态：**等待本次提交触发的 Astro build；尚未完成浏览器端内容检查。
+
+
+## 2026-11-29：主线入口与技术参考边界调整
+
+- 将原 `guides/architecture.mdx`（实际内容为 HTTP 解码、ByteTree、WAF、请求体和业务分发管线）移动到 `server/request-pipeline.mdx`，避免把 Core 内部机制误放在“认识 Feat”入门页。
+- 将 Cloud、Core Server、Core Client、AI 的模块首页从自动生成侧边栏中隐藏，在“开始使用”与 Core 客户端入口中保留明确入口，消除同一快速开始页面重复出现的问题。
+- 将 Agent Harness 移至 `appendix/agent-harness.mdx`，并在标题与 AI 导读中明确其 v2.5.0 孵化状态；它不再出现在 Feat AI 的稳定学习主线上。
+- 核对 HTTP Client 与 SSE Client：虽然 HTTP Client 有 SSE 简介，但 SSE 独立页还包含事件 ID、命名事件、连接关闭、重连请求头和完整服务端测试示例，属于独立协议专题，暂不为减少页面数而强行合并。
+- 核对 Cloud 部署与生产架构：前者聚焦 Fat Jar、JRE 容器和 Native Image 交付；后者聚焦多实例状态、数据库事务、代理、健康探针与可观测性，问题边界不同，暂时保留为两篇互补指南。
+
+**页面数量：**仍为 50 篇；本批调整以归位和去重导航为主，不增加新页面。
+
+**验证状态：**最新提交的 Astro build 尚在运行；待 CI 完成后再更新最终验证结论。
+
+
+### 本轮链接与学习路径复核
+
+- 修正 Agent Harness 移入 `appendix/agent-harness.mdx` 后，AI 导读、Agent 教程和 MCP 教程中残留的旧路径。
+- 从 AI 主学习路径中移除重复的 Agent Harness 入口，只在“孵化中的能力”部分保留一次入口。
+- 将第一个业务应用教程中的旧章节名称“Controller 与请求处理”更新为当前页面名称“HTTP 接口与响应”。
+- 这轮发现 Astro 构建成功不等于站内链接均有效；后续验收需要单独执行链接目标存在性检查。
+
+
+### 本轮追加：主线准确性与站内链接复核
+
+- 修复 Agent Harness 移至 `appendix/agent-harness.mdx` 后，AI 导读、Agent 教程和 MCP 教程残留的旧链接。
+- 删除 AI 导读中重复的 Chat / chatStream API 对照内容；完整响应、流式回调、Future 语义和取消行为以 `ai/chat.mdx` 为唯一说明入口。
+- 将 AI 导读的章节标题改为“孵化中的能力”，并明确 Agent Harness 当前属于 Feat v2.5.0 孵化范围。
+- 更新 AI 编程指南和第一个业务应用教程中的旧页面名称。
+- 对当前 50 篇 MDX 中 `/feat/...` 形式的 Markdown 站内链接逐页检查，链接目标均能对应到现存文档页或公开模板文件。该检查验证目标存在，不替代浏览器端锚点、图片和导航交互检查。
+- 对照当前 Feat Core Router、Feat Cloud AOT 和 Feat AI 源码抽查了 Router 的 HTTP 方法回退、HTTP/1.x 与 HTTP/2 处理器选择时机、拦截器同步推进边界，以及 `@Autowired` setter / 反射回退、`@Value` setter 要求和 AgentTool API。
+- 未发现需要在本轮继续合并的独立专题；当前阶段以修正事实和入口为主，不为减少页面数量强行合并。
+
+**验证状态：**提交 `45fa9a3` 的 GitHub Actions Astro build 已通过。尚未完成浏览器端人工检查，也未检查最终部署产物中的 `llms.txt` / `llms-full.txt`。
+
+
+### 本轮追加：PDF 阅读体验检查
+
+- 检查构建产物后发现 5 篇文档仍使用 Starlight Tabs：Core Server 快速开始、Core Client 快速开始、HTTP Client 请求体示例、Core 部署方式、静态资源目录。
+- 将这些切换内容改为连续的小节，分别保留浏览器与 curl、Maven 与 Gradle、JSON / 表单 / 原始 Body、Fat Jar / 普通 jar + classpath、文件目录 / classpath 的完整内容。
+- 目的不是移除所有网页组件，而是避免关键示例因选项未展开而在 PDF 或纯文本阅读中缺失。
+- 5 篇页面已确认不再包含 `Tabs` / `TabItem`；最新构建产物中也不再出现 `starlight-tabs` 或 `role=tablist`。
+
+
+- 最新提交 `1ff43bf` 的 GitHub Actions Astro build 已通过。
+- 对应构建产物包含 50 个文档页面；全部站内路由、锚点和静态模板链接检查通过，未发现失效目标。
+- `llms.txt`、`llms-small.txt`、`llms-full.txt` 及其索引目标均已生成；已合并/迁移页面的旧路径未残留，Agent Harness 出现在技术参考索引中。
+- Cloud、Server、Client、AI 四个模块首页在侧边栏中各有且仅有一个入口，没有自动目录重复项。

@@ -128,7 +128,7 @@ Feat 对错误响应的处理是统一的：处理器抛出的 `HttpException`�
 
 ## Session 安全要点
 
-使用 [Core Router Session](/feat/server/router-session/) 时记住三条底线：
+使用 [Core Router Session](/feat/server/router/) 时记住三条底线：
 
 1. Session Cookie 承载的是会话凭据，全站 HTTPS 是前提
 2. Session 里只放与当前 HTTP 会话相关的临时状态，用户资料和权限放数据库/缓存，降低泄露后的爆炸半径

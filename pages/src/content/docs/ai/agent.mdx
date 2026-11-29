@@ -74,7 +74,69 @@ opts.tool(new FileOperationTool());
 
 上面是配置片段，不意味着每个 Agent 都应该同时拥有这些工具。工具越多，模型选择成本和权限边界也越复杂。
 
-例如，Jina AI 网页读取示例展示了如何实现一个自定义工具：[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)。如果工具已经由独立服务通过 MCP 暴露，可以使用 [MCP 工具接入](/feat/ai/mcp-tools/) 将远程工具注册给 Agent。
+### 自定义工具：网页读取
+
+如果当前应用需要读取网页，可以把外部服务封装成 AgentTool。下面以 Jina AI Reader 为例，演示如何接收 URL、调用 Feat Core HTTP Client，并把结果返回给 Agent：
+
+~~~java
+import com.alibaba.fastjson2.JSONObject;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.ai.agent.AgentTool;
+import tech.smartboot.feat.core.common.FeatUtils;
+
+import java.util.concurrent.CompletableFuture;
+
+public class JinaReaderTool implements AgentTool {
+    @Override
+    public CompletableFuture<String> execute(JSONObject parameters) {
+        String url = parameters.getString("url");
+        if (FeatUtils.isBlank(url)) {
+            return CompletableFuture.completedFuture("必须提供 url 参数");
+        }
+
+        String jinaUrl = url.startsWith("http://")
+                ? "https://r.jina.ai/http://" + url.substring(7)
+                : "https://r.jina.ai/https://" + url.replaceFirst("^https://", "");
+
+        return Feat.httpClient(jinaUrl, opts -> opts.debug(false))
+                .get()
+                .submit()
+                .thenApply(response -> response.body())
+                .exceptionally(error -> "网页读取失败: " + error.getMessage());
+    }
+
+    @Override
+    public String getName() {
+        return "jina_web_reader";
+    }
+
+    @Override
+    public String getDescription() {
+        return "读取网页正文并返回结构化文本";
+    }
+
+    @Override
+    public String getParametersSchema() {
+        JSONObject urlSchema = new JSONObject().fluentPut("type", "string");
+        JSONObject properties = new JSONObject().fluentPut("url", urlSchema);
+        return new JSONObject()
+                .fluentPut("type", "object")
+                .fluentPut("properties", properties)
+                .fluentPut("required", java.util.Collections.singletonList("url"))
+                .toJSONString();
+    }
+}
+~~~
+
+将它注册到 Agent：
+
+~~~java
+opts.tool(new JinaReaderTool());
+~~~
+
+运行前需要确认当前网络能够访问 Jina AI 服务。该示例适合文档阅读、新闻摘要和产品调研；它不具备浏览器执行 JavaScript、登录态或复杂反爬处理能力。
+
+如果工具已经由独立服务通过 MCP 暴露，可以使用 [MCP 工具接入](/feat/ai/mcp-tools/) 将远程工具注册给 Agent。
 
 ## 控制 Agent 的执行范围
 
@@ -82,7 +144,7 @@ Agent 的工具越多，能做的事情越多，同时也越需要控制边界�
 
 对于 FeatAgent，可以先从少量、职责清晰的工具开始，并通过 maxIterations(...) 限制一次任务最多进行多少轮推理与工具调用。默认值为 20。不要把迭代上限无限调高来掩盖工具描述不清、模型不适配或任务定义含糊的问题。
 
-FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完整的工具权限治理、人工审批和机械验收机制。对于涉及写入、命令执行、预算控制或长任务恢复的场景，应进一步了解 [Agent Harness](/feat/ai/agent-harness/)。
+FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完整的工具权限治理、人工审批和机械验收机制。对于涉及写入、命令执行、预算控制或长任务恢复的场景，应进一步了解 [Agent Harness](/feat/appendix/agent-harness/)。
 
 ## FeatAgent 与 Agent Harness 如何选择
 
@@ -97,7 +159,7 @@ FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完�
 | 上下文与事件 | Agent 记忆配置 | ContextEngine、SessionStore、事件轨迹 |
 | 结果验收 | 由应用自行处理 | 可配置 Verifier |
 
-Agent Harness 当前处于 v2.5.0 孵化阶段。它的组件边界、默认行为和已知限制见 [Agent Harness](/feat/ai/agent-harness/)。
+Agent Harness 当前处于 v2.5.0 孵化阶段。它的组件边界、默认行为和已知限制见 [Agent Harness](/feat/appendix/agent-harness/)。
 
 ## 一个容易踩的坑
 

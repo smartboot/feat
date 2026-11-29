@@ -13,8 +13,7 @@ Feat 内置了一个静态资源处理器 `HttpStaticResourceHandler`，对标 n
 
 创建处理器时通过 `baseDir` 指定资源位置，支持两种前缀：
 
-<Tabs>
-<TabItem value="file" label="文件目录">
+#### 文件目录
 
 ```java title="FileServerDemo.java"
 import tech.smartboot.feat.Feat;
@@ -27,8 +26,7 @@ Feat.httpServer()
 
 从磁盘目录读取文件。启动时会校验目录存在性，不存在直接启动失败，避免带病上线。
 
-</TabItem>
-<TabItem value="classpath" label="classpath">
+#### classpath
 
 ```java title="ClassPathServerDemo.java"
 import tech.smartboot.feat.Feat;
@@ -40,9 +38,6 @@ Feat.httpServer()
 ```
 
 从 classpath 读取资源，`classpath:` 后面是资源根路径。适合把前端构建产物打进 Fat Jar 的单文件交付场景。
-
-</TabItem>
-</Tabs>
 
 <Aside type="note">
 `HttpStaticResourceHandler` 的同步 `handle(HttpRequest)` 不支持直接调用；静态文件读取通过异步 `handle(HttpRequest, CompletableFuture)` 完成。将它交给 `Feat.httpServer().httpHandler(...)` 的标准处理链即可；如果自行包装，必须把异步处理方法也正确转发，不能只调用同步入口。
@@ -122,7 +117,7 @@ FeatCloud.cloudServer(options -> {
 
 - 带 ETag、`Cache-Control: max-age` 等更精细的缓存策略
 - 断点续传（Range 请求）
-- 上传（上传请用 Multipart 处理，见 [HTTP 请求处理](/feat/cloud/controller/)）
+- 上传（上传请用 Multipart 处理，见 [HTTP 请求处理](/feat/cloud/http/)）
 
 这些场景可以在处理器外再包一层 `HttpHandler` 自行实现。
 

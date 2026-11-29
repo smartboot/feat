@@ -1,11 +1,9 @@
 ---
-title: 请求处理管线
-description: 从字节到业务：理解 Feat 的解码状态机、字节树缓存、WAF 挂载点与线程模型
+title: HTTP 请求处理管线
+description: 从网络字节到业务处理器，理解 Feat Core 的 HTTP 解码、请求分发与线程模型
 sidebar:
   order: 1
 ---
-
-import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
 
 这一页回答一个问题：**一个 HTTP 请求从网络字节到你的业务代码，中间发生了什么**。理解这条管线，ServerOptions 的每个参数、每个错误码、每个"反直觉"的行为就都有了出处。
 
