@@ -1,11 +1,11 @@
 # 文档站点评审记录
 
 > 最近核对：2026-11-29  
-> 范围：文档站点工程配置、Router 文档重构后的状态，以及 Feat Cloud Bean、Controller、响应序列化、MyBatis、启动配置与许可口径的源码核对。本文记录已核实的问题，不把尚未执行的构建或尚未逐篇检查的内容标记为通过。
+> 范围：文档减法重构第一批（Cloud HTTP 与 Core Router 合并），以及既有源码核对记录。本文记录已核实的问题，不把尚未执行的构建或尚未逐篇检查的内容标记为通过。
 
 ## 当前结论
 
-Router 文档已拆分为使用、匹配、拦截器和 Session 四个主题，并于 PR #9 合并。相关内容已对照当前 Feat Core 源码核对；该轮没有修改 Router 实现代码。
+Router 文档曾在 PR #9 拆分为使用、匹配、拦截器和 Session 四个主题。本次文档减法重构将这四部分重新整合为一篇「Router 与请求处理」，按请求链路组织路由注册、匹配、拦截器、异步处理和 Session；只合并文档，不修改 Router 实现代码。
 
 文档工程目前仍有一个优先级较高的阻塞项：`pages/package.json` 与 `pages/package-lock.json` 的根依赖声明不一致。当前环境没有可用的本地依赖安装与构建验证，因此不能将文档站点标记为构建通过。
 
@@ -135,7 +135,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 - 本轮未执行 `npm ci`。
 - 本轮未执行 `npm run build`。
-- 当前文档目录包含 52 篇 MDX 页面；本轮已完成页面清单与结构元数据盘点，尚未完成逐篇内容、源码/API 与站内链接审查。
+- 当前文档目录在本次分支合并后为 53 篇 MDX 页面；已完成目录清单与结构元数据盘点，逐篇内容、源码/API 与站内链接审查仍未完成。
 - 尚未验证构建产物中的 `llms.txt` 是否完整包含新增 Router 章节。
 
 ## 后续顺序
@@ -439,3 +439,16 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 当前文档树从 56 篇 MDX 增至 57 篇。新增页面已加入 Cloud 侧栏自动目录与既有 `cloud/**` LLM 知识集合。
 
 **尚未验证：**本轮尚未执行 Astro 构建；需要通过 PR CI 验证 MDX、Mermaid 和链接构建。该页是架构说明与评估清单，不是新的可执行部署样板。
+
+
+## 2026-11-29：文档减法重构第一批
+
+在独立分支 `docs/book-structure` 上完成两组内容合并：
+
+- 将 `cloud/controller.mdx` 与 `cloud/response.mdx` 合并为 `cloud/http.mdx`，以一次 HTTP 请求的完整过程组织内容：路由声明、参数绑定、响应返回、序列化与运行时能力。
+- 将 `server/router.mdx`、`server/router-matching.mdx`、`server/router-interceptors.mdx`、`server/router-session.mdx` 合并为一篇「Router 与请求处理」，按注册、匹配、拦截器、异步与 Session 组织内容。
+- 更新已知站内链接及 `AGENTS.md` 中的 Cloud HTTP 文档入口。
+- 新合并页面不使用 Starlight Tabs / Aside，避免核心教程依赖交互组件。
+- 当前分支文档页数量由 57 篇减少至 53 篇，净减少 4 篇；页面数量只统计 `pages/src/content/docs` 下的 Markdown / MDX 文件。
+
+**尚未验证：**未执行 `npm ci`、`npm run build`，未运行文档链接检查，也未验证生成的 `llms.txt`。本次只完成内容合并和已知链接更新，不能标记为构建通过。
