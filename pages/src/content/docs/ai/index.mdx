@@ -124,14 +124,6 @@ Feat AI 的能力不是一组必须全部启用的组件。选择学习顺序时
 
 阅读：[Agent 记忆](/feat/ai/memory/)
 
-### 管理更复杂的 Agent 执行过程
-
-当任务开始涉及工具权限、人工审批、执行预算、上下文压缩、任务取消和结果验收时，可以进一步了解 Agent Harness。
-
-Agent Harness 当前列入 v2.5.0 孵化范围。它与 FeatAgent 的 ReAct 封装是两套不同的使用入口，使用前请确认项目依赖的版本包含对应 API。
-
-阅读：[Agent Harness](/feat/ai/agent-harness/)
-
 ### 接入 MCP 服务或自定义工具
 
 如果工具已经由独立服务通过 MCP 暴露，可以使用 McpClient 连接服务端，再通过 McpTool 将远程工具交给 Agent。若能力只存在于当前应用中，直接实现 AgentTool 通常更简单。
@@ -142,7 +134,7 @@ Agent Harness 当前列入 v2.5.0 孵化范围。它与 FeatAgent 的 ReAct 封�
 
 Agent Harness 面向需要显式管理工具权限、人工审批、执行预算、上下文和结果验收的复杂任务。它当前列入 Feat v2.5.0 孵化范围，不属于稳定 API；只有在确认所用依赖版本包含相关实现后，才应评估使用。
 
-阅读：[Agent Harness（孵化中）](/feat/agent-harness/)
+阅读：[Agent Harness（孵化中）](/feat/appendix/agent-harness/)
 
 ## 两种调用方式的区别
 
