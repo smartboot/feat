@@ -36,6 +36,8 @@ public class EmbeddingDemo {
 
 注意：当前 `EmbeddingModel.embed(...)` 是同步 API，内部会等待 HTTP 请求完成，因此会阻塞调用线程。不要在 Feat 的请求处理线程中直接执行耗时的向量化；可以交给业务线程池或后台任务处理。
 
+> **实现限制：** 当前源码构造 Embedding 请求时固定传入 `dimensions=1`。不同 Provider 对该字段的支持和处理方式可能不同，实际返回向量长度应以运行结果为准。接入 VectorStore 前，请先实测 `vector.length`，并确保它与集合维度一致；不要直接假定模型默认维度或 VectorMemory 的默认配置就是实际输出维度。
+
 这里最重要的不是打印出来的向量长什么样，而是你开始接受这件事：
 
 - 一段文本会被映射成一组数值
