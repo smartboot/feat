@@ -138,6 +138,12 @@ Agent Harness 当前列入 v2.5.0 孵化范围。它与 FeatAgent 的 ReAct 封�
 
 阅读：[MCP 工具接入](/feat/ai/mcp-tools/)。自定义 AgentTool 的完整示例已并入 [Agent 与工具](/feat/ai/agent/)。
 
+## 孵化中的能力
+
+Agent Harness 面向需要显式管理工具权限、人工审批、执行预算、上下文和结果验收的复杂任务。它当前列入 Feat v2.5.0 孵化范围，不属于稳定 API；只有在确认所用依赖版本包含相关实现后，才应评估使用。
+
+阅读：[Agent Harness（孵化中）](/feat/agent-harness/)
+
 ## 两种调用方式的区别
 
 chat(...) 返回 CompletableFuture。v2.5.0 起，chatStream(...) 也返回 CompletableFuture，同时继续通过 ChatStreamListener 持续交付增量内容；更早版本的 chatStream(...) 返回 void。
