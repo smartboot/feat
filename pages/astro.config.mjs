@@ -152,7 +152,10 @@ export default defineConfig({
                         items: [{autogenerate: {directory: 'server'}}],
                     },{
                         label: '客户端',
-                        items: [{autogenerate: {directory: 'client'}}],
+                        items: [
+                            {label: '客户端快速开始', link: '/client/'},
+                            {autogenerate: {directory: 'client'}},
+                        ],
                     }],
                 },
                 {
