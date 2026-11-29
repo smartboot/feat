@@ -238,7 +238,7 @@ chatModel.chat("你好").whenComplete((rsp, ex) -> {
 
 ### 流式调用的错误
 
-流式错误通过 ChatStreamListener.onError(...) 回调处理。默认实现是 printStackTrace，生产环境务必重写。v2.5.0 起，chatStream(...) 返回的 CompletableFuture<ChatResponse> 也会以异常完成；调用方可以同时使用回调处理实时错误、使用 Future 统一处理终态：
+流式错误通过 ChatStreamListener.onError(...) 回调处理。默认实现是 printStackTrace，生产环境务必重写。v2.5.0 起，chatStream(...) 返回的 CompletableFuture&lt;ChatResponse&gt; 也会以异常完成；调用方可以同时使用回调处理实时错误、使用 Future 统一处理终态：
 
 ```java title="StreamErrorHandling.java"
 chatModel.chatStream("你好", new ChatStreamListener() {
