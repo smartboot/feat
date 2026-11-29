@@ -419,3 +419,23 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 当前文档树从 PR #50 合并后的 55 篇 MDX 增至 56 篇；可下载的 AGENTS 模板是静态资源，不计入 MDX 页数。
 
 **尚未验证：**本轮尚未执行 Astro 构建。需要通过 GitHub Actions 检查 MDX 编译、静态模板复制、侧边栏生成，以及新增 LLM 自定义集合是否被正确生成。业务模板本身不是可执行项目，不以单独编译作为验证方式。
+
+
+## 2026-11-29：Feat Cloud 生产架构与企业评估路径
+
+新增 `cloud/production-architecture.mdx`，将现有 Cloud 与工程实践专题串成一条生产评估路径：
+
+- 单实例到多实例的部署顺序，以及 Fat Jar 中必须保留的 `CloudService` ServiceLoader 文件。
+- 本地 Session 与 Redis Session 的区别，并明确 Redis Session 不会自动共享应用自建 TokenStore。
+- MyBatis 数据源 / 连接数评估与显式事务边界，提醒注入 Mapper 自动提交与手动 SqlSession 不是同一事务。
+- `CloudOptions`、`feat.yml`、Profile 和运行时外部值的配置时机差异。
+- TLS 终止、可信代理头、PROXY protocol 与 HTTP 转发头的边界。
+- 存活与就绪探针的语义；Feat Plus 中的探针是应用示例，不是框架自动端点。
+- JUL 控制台日志、`debug(true)` 的生产风险，以及当前文档没有定义内建 Prometheus / OpenTelemetry 开箱即用能力的事实。
+- 上线验证清单与企业选型前应确认的授权、数据状态和运维责任。
+
+本页依据现有 `cloud/session.mdx`、`cloud/cache.mdx`、`cloud/options.mdx`、`cloud/deployment.mdx`、`cloud/mybatis.mdx`、`practices/security.mdx`、`practices/logging.mdx`、`practices/testing.mdx` 及 `demo/feat-plus` README / HealthController 核对；没有把 Feat Plus 应用层实现描述成框架默认能力。
+
+当前文档树从 56 篇 MDX 增至 57 篇。新增页面已加入 Cloud 侧栏自动目录与既有 `cloud/**` LLM 知识集合。
+
+**尚未验证：**本轮尚未执行 Astro 构建；需要通过 PR CI 验证 MDX、Mermaid 和链接构建。该页是架构说明与评估清单，不是新的可执行部署样板。
