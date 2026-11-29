@@ -2,7 +2,7 @@
 title: Agent Harness
 description: 用显式编排、工具治理、执行预算和结果验收管理复杂 Agent 任务
 sidebar:
-    order: 3
+    order: 5
 ---
 
 Agent 能调用工具，并不意味着它已经适合承担真实业务任务。
@@ -17,9 +17,7 @@ Agent 能调用工具，并不意味着它已经适合承担真实业务任务�
 
 Agent Harness 就是为这类执行过程提供编排边界。它不是另一个模型，也不是一个新的工具，而是负责组织模型决策、工具执行、上下文管理和结果验收的运行时。
 
-<Aside type="caution">
-**版本状态：** Agent Harness 当前列入 Feat v2.5.0 孵化范围。它不属于已发布版本都具备的稳定 API。使用前请确认依赖版本包含 AgentHarness、HarnessOptions 及 harness.support 下的相关实现。
-</Aside>
+> **版本状态：** Agent Harness 当前列入 Feat v2.5.0 孵化范围。它不属于已发布版本都具备的稳定 API。使用前请确认依赖版本包含 AgentHarness、HarnessOptions 及 harness.support 下的相关实现。
 
 ## 它与 FeatAgent 有什么不同
 
@@ -195,7 +193,7 @@ Harness 默认使用 ToolPolicy.DEFAULT。当前默认策略按副作用等级�
 
 HarnessOptions 默认使用 ApprovalGate.DENY_ALL。也就是说，默认策略要求审批的操作，如果应用没有提供审批实现，就会被拒绝，而不是静默执行。
 
-应用可以把 ApprovalGate 接到 Web 审批弹窗、企业微信通知或内部工单。审批接口返回 CompletableFuture<Boolean>，避免用同步阻塞等待人工确认。
+应用可以把 ApprovalGate 接到 Web 审批弹窗、企业微信通知或内部工单。审批接口返回 CompletableFuture&lt;Boolean&gt;，避免用同步阻塞等待人工确认。
 
 不要把 ToolPolicy 中的危险字符串检查当作完整沙箱。真正的文件隔离、命令执行隔离和网络访问控制仍应由应用运行环境提供。
 
