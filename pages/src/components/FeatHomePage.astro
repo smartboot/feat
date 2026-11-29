@@ -1,4 +1,5 @@
 ---
+import compilePipeline from '../assets/feat-compile-pipeline.webp';
 ---
 
 <main class="home-page" id="main-content">
@@ -73,30 +74,24 @@
   <section class="workflow section-shell" aria-labelledby="workflow-title">
     <div class="workflow-heading">
       <div class="section-kicker">FROM CODE TO RUNTIME</div>
-      <h2 id="workflow-title">写好业务，<br />剩下交给构建。</h2>
+      <h2 id="workflow-title">让代码在<br />编译期做好准备。</h2>
+      <p class="workflow-description">将路由与常规装配前移到构建阶段，让运行时保持轻量。</p>
     </div>
-    <div class="workflow-steps" aria-label="Feat 应用开发流程">
-      <article class="workflow-step">
-        <span class="workflow-index">01</span>
-        <div class="workflow-symbol"><span class="symbol-code">&lt;/&gt;</span></div>
-        <strong>编写代码</strong>
-        <span>Controller · Bean</span>
-      </article>
-      <div class="workflow-arrow" aria-hidden="true">→</div>
-      <article class="workflow-step">
-        <span class="workflow-index">02</span>
-        <div class="workflow-symbol"><span class="symbol-build">⚙</span></div>
-        <strong>编译生成</strong>
-        <span>AOT</span>
-      </article>
-      <div class="workflow-arrow" aria-hidden="true">→</div>
-      <article class="workflow-step">
-        <span class="workflow-index">03</span>
-        <div class="workflow-symbol"><span class="symbol-run">▶</span></div>
-        <strong>轻量运行</strong>
-        <span>Runtime</span>
-      </article>
-    </div>
+    <figure class="workflow-figure">
+      <img
+        src={compilePipeline.src}
+        width={compilePipeline.width}
+        height={compilePipeline.height}
+        alt="业务代码经过编译期处理，最终进入轻量运行时"
+        loading="lazy"
+        decoding="async"
+      />
+      <figcaption class="workflow-legend">
+        <span><b>01</b> 业务代码 <small>Controller · Bean</small></span>
+        <span><b>02</b> 编译期处理 <small>AOT</small></span>
+        <span><b>03</b> 轻量运行 <small>Runtime</small></span>
+      </figcaption>
+    </figure>
   </section>
 
   <section class="performance" aria-labelledby="performance-title">
@@ -149,7 +144,7 @@
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!motionPreference.matches && 'IntersectionObserver' in window) {
     const revealTargets = document.querySelectorAll(
-      '.home-page .architecture-inner, .home-page .workflow-heading, .home-page .workflow-steps, .home-page .performance-inner, .home-page .closing-inner'
+      '.home-page .architecture-inner, .home-page .workflow-heading, .home-page .workflow-figure, .home-page .performance-inner, .home-page .closing-inner'
     );
     const revealObserver = new IntersectionObserver((entries, observer) => {
       entries.forEach((entry) => {
@@ -218,18 +213,15 @@
   .stack-cloud { border-color: #a7794d; background: #34352d; }
   .stack-connector { height: 18px; width: 1px; margin: 0 auto; background: #77796e; }
   .stack-footnote { margin: 17px 0 0; text-align: right; color: #92968b; font-size: 10px; letter-spacing: .04em; }
-  .workflow { display: grid; grid-template-columns: .8fr 1.2fr; gap: 90px; align-items: center; padding-top: 96px; padding-bottom: 96px; }
+  .workflow { display: grid; grid-template-columns: .72fr 1.28fr; gap: 72px; align-items: center; padding-top: 96px; padding-bottom: 96px; }
   .workflow-heading h2 { margin: 22px 0 0; font-size: clamp(32px, 4vw, 48px); line-height: 1.28; letter-spacing: -.055em; font-weight: 650; }
-  .workflow-steps { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; align-items: center; gap: 12px; }
-  .workflow-step { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
-  .workflow-index { color: #b4a18b; font: 11px ui-monospace, monospace; }
-  .workflow-symbol { width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid #e8e6df; background: #f8f7f3; color: #34372f; }
-  .symbol-code { font: 700 23px ui-monospace, monospace; color: #9a6a3e; }
-  .symbol-build { font-size: 30px; color: #9a6a3e; }
-  .symbol-run { font-size: 20px; color: #71866c; }
-  .workflow-step strong { font-size: 15px; }
-  .workflow-step > span:last-child { color: #85877f; font-size: 11px; }
-  .workflow-arrow { color: #b5b5ac; font-size: 18px; text-align: center; }
+  .workflow-description { max-width: 300px; margin: 20px 0 0; color: var(--muted); font-size: 13px; line-height: 1.9; }
+  .workflow-figure { min-width: 0; margin: 0; }
+  .workflow-figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .workflow-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
+  .workflow-legend span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; color: #34372f; font-size: 12px; font-weight: 650; }
+  .workflow-legend b { color: #b4a18b; font: 10px ui-monospace, monospace; }
+  .workflow-legend small { width: 100%; padding-left: 25px; color: #85877f; font-size: 10px; font-weight: 400; }
   .performance { padding: 76px 0; background: #f5f3ed; }
   .performance-inner { display: flex; align-items: center; justify-content: space-between; gap: 50px; }
   .performance-copy h2 { margin: 20px 0 22px; font-size: clamp(32px, 4vw, 46px); line-height: 1.25; letter-spacing: -.055em; }
@@ -261,7 +253,7 @@
   }
   .architecture-inner.is-visible,
   .workflow-heading.is-visible,
-  .workflow-steps.is-visible,
+  .workflow-figure.is-visible,
   .performance-inner.is-visible,
   .closing-inner.is-visible {
     animation: section-arrive .58s cubic-bezier(.2,.65,.3,1) both;
@@ -274,14 +266,6 @@
   .code-stage:hover .code-window { transform: translateY(-4px); box-shadow: 0 34px 76px rgba(35,37,30,.19); }
   .stack-layer { transition: transform .25s ease, border-color .25s ease, background .25s ease; }
   .stack-layer:hover { transform: translateX(5px); border-color: #c99a69; }
-  .workflow-step { transition: transform .25s ease; }
-  .workflow-step:hover { transform: translateY(-4px); }
-  .workflow-symbol { transition: border-color .25s ease, background .25s ease, box-shadow .25s ease; }
-  .workflow-step:hover .workflow-symbol {
-    border-color: #c99a69;
-    background: #fff;
-    box-shadow: 0 8px 24px rgba(32,34,31,.07);
-  }
   .hero-bottom-line { transform-origin: left center; animation: scroll-nudge 2.4s ease-in-out infinite; }
   @keyframes scroll-nudge {
     0%, 100% { transform: scaleX(1); opacity: .65; }
@@ -302,7 +286,6 @@
     .code-stage { max-width: 680px; }
     .architecture-inner,.workflow { grid-template-columns: 1fr; gap: 48px; }
     .architecture-stack { margin: 0; max-width: 100%; }
-    .workflow-steps { max-width: 680px; }
   }
   @media (max-width: 620px) {
     .section-shell { width: min(100% - 40px, 520px); }
@@ -320,11 +303,10 @@
     .stack-layer { align-items: flex-start; flex-direction: column; padding: 17px; gap: 8px; }
     .stack-layer strong { font-size: 15px; }
     .workflow { padding-top: 72px; padding-bottom: 72px; }
-    .workflow-steps { gap: 6px; }
-    .workflow-symbol { width: 54px; height: 54px; }
-    .workflow-step strong { font-size: 12px; }
-    .workflow-step > span:last-child { font-size: 9px; }
-    .workflow-arrow { font-size: 14px; }
+    .workflow { gap: 30px; }
+    .workflow-legend { gap: 7px; }
+    .workflow-legend span { gap: 5px; font-size: 10px; }
+    .workflow-legend small { padding-left: 0; font-size: 9px; }
     .performance { padding: 60px 0; }
     .performance-inner { align-items: flex-start; flex-direction: column; gap: 35px; }
     .performance-result { min-width: 0; width: 100%; padding: 25px 0 0; border-left: 0; border-top: 1px solid #dcd9cf; }
@@ -337,14 +319,14 @@
   @media (prefers-reduced-motion: reduce) {
     .hero-copy, .code-stage, .hero-bottom-line,
     .architecture-inner.is-visible, .workflow-heading.is-visible,
-    .workflow-steps.is-visible, .performance-inner.is-visible, .closing-inner.is-visible {
+    .workflow-figure.is-visible, .performance-inner.is-visible, .closing-inner.is-visible {
       animation: none;
     }
-    .button, .code-window, .stack-layer, .workflow-step, .workflow-symbol,
+    .button, .code-window, .stack-layer,
     .text-link, .light-link, .performance-copy a, .footer-links a {
       transition: none;
     }
-    .button:hover, .code-stage:hover .code-window, .stack-layer:hover, .workflow-step:hover {
+    .button:hover, .code-stage:hover .code-window, .stack-layer:hover {
       transform: none;
     }
   }
