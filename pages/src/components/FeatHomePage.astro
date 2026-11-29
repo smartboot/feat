@@ -144,27 +144,43 @@ const code = [
   const title = architecture?.querySelector('[data-architecture-title]');
   const defaultDescription = description?.textContent;
   const defaultTitle = title?.textContent;
+  let copyFrame = 0;
+  const updateCopy = (nextTitle, nextDescription) => {
+    if (!description || !title) return;
+    cancelAnimationFrame(copyFrame);
+    title.classList.add('is-changing');
+    description.classList.add('is-changing');
+    copyFrame = requestAnimationFrame(() => {
+      title.textContent = nextTitle;
+      description.textContent = nextDescription;
+      requestAnimationFrame(() => {
+        title.classList.remove('is-changing');
+        description.classList.remove('is-changing');
+      });
+    });
+  };
   const activate = (module) => {
     if (!architecture || !module) return;
+    if (architecture.dataset.active === module.dataset.layer) return;
     architecture.dataset.active = module.dataset.layer;
-    if (description) description.textContent = module.dataset.description;
-    if (title) title.textContent = module.dataset.title;
+    updateCopy(module.dataset.title, module.dataset.description);
     modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === module)));
   };
   const reset = () => {
-    if (!architecture) return;
+    if (!architecture || !architecture.dataset.active) return;
     delete architecture.dataset.active;
-    if (description) description.textContent = defaultDescription;
-    if (title) title.textContent = defaultTitle;
+    updateCopy(defaultTitle, defaultDescription);
     modules?.forEach((item) => item.setAttribute('aria-pressed', 'false'));
   };
   modules?.forEach((module) => {
     module.addEventListener('mouseenter', () => activate(module));
-    module.addEventListener('mouseleave', () => {
-      if (!module.matches(':focus')) reset();
+    module.addEventListener('mouseleave', (event) => {
+      if (!module.matches(':focus') && !event.relatedTarget?.closest?.('[data-layer]')) reset();
     });
     module.addEventListener('focus', () => activate(module));
-    module.addEventListener('blur', reset);
+    module.addEventListener('blur', (event) => {
+      if (!event.relatedTarget?.closest?.('[data-layer]')) reset();
+    });
     module.addEventListener('click', () => activate(module));
     module.addEventListener('keydown', (event) => {
       if (event.key === 'Enter' || event.key === ' ') {
@@ -257,17 +273,18 @@ const code = [
 .step{transition:border-color 220ms ease,box-shadow 220ms ease,transform 220ms ease}
 .step:hover{border-color:#edc39f;box-shadow:0 9px 24px #c8793520;transform:translateY(-3px)}
 .stack-art .layer{transform-box:fill-box;transform-origin:center;transition:transform 320ms ease,opacity 320ms ease,filter 320ms ease}
-.stack-art .layer{opacity:1;filter:saturate(.92);transition:transform 360ms cubic-bezier(.2,.7,.2,1),filter 360ms ease}
+.stack-art .layer{opacity:1;filter:saturate(.92);transition:transform 620ms cubic-bezier(.22,.61,.36,1),filter 620ms cubic-bezier(.22,.61,.36,1)}
 .architecture-inner[data-active] .stack-art .layer{opacity:1}
-.architecture-inner[data-active="core"] .layer-core{transform:translateY(5px);filter:brightness(1.2) saturate(1.08) drop-shadow(0 3px 5px #ffb36b55)}
-.architecture-inner[data-active="ai"] .layer-ai{transform:translateY(-4px);filter:brightness(1.2) saturate(1.08) drop-shadow(0 3px 5px #ffb36b55)}
-.architecture-inner[data-active="cloud"] .layer-cloud{transform:translateY(-6px);filter:brightness(1.2) saturate(1.08) drop-shadow(0 3px 5px #ffb36b55)}
-.architecture-copy [data-architecture-title]{display:block;transition:color 220ms ease}
-.architecture-copy [data-architecture-description]{min-height:48px;max-width:290px;white-space:normal;transition:color 220ms ease}
-.module[aria-pressed="true"]{border-color:#e8a66e;background:linear-gradient(110deg,#ffffff19,#ffffff0b);box-shadow:inset 0 0 0 1px #e8a66e22}
+.architecture-inner[data-active="core"] .layer-core{transform:translateY(4px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
+.architecture-inner[data-active="ai"] .layer-ai{transform:translateY(-3px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
+.architecture-inner[data-active="cloud"] .layer-cloud{transform:translateY(-4px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
+.architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:opacity 300ms ease,transform 300ms ease}
+.architecture-copy [data-architecture-title].is-changing,.architecture-copy [data-architecture-description].is-changing{opacity:.28;transform:translateY(3px)}
+.architecture-copy [data-architecture-description]{min-height:48px;max-width:290px;white-space:normal}
+.module[aria-pressed="true"]{border-color:#e8a66e;background:linear-gradient(110deg,#ffffff15,#ffffff09);box-shadow:inset 0 0 0 1px #e8a66e18}
 .module:focus-visible{outline:2px solid #e8a66e;outline-offset:3px}
-.module{transition:border-color 220ms ease,background 220ms ease,transform 220ms ease}
-.module:hover,.module:focus-visible{border-color:#e8a66e;background:#ffffff16;transform:translateX(3px);outline:none}
+.module{transition:border-color 360ms cubic-bezier(.22,.61,.36,1),background 360ms cubic-bezier(.22,.61,.36,1),transform 360ms cubic-bezier(.22,.61,.36,1),box-shadow 360ms ease}
+.module:hover,.module:focus-visible{border-color:#e8a66e;background:#ffffff16;transform:translateX(2px);outline:none}
 .orbit-art circle:first-of-type{animation:orbit-pulse 3.8s ease-in-out infinite}
 @keyframes orbit-pulse{0%,100%{opacity:.22}50%{opacity:.55}}
 @media(prefers-reduced-motion:reduce){.editor,.code-row,.orbit-art circle:first-of-type{animation:none}.code-row{opacity:1}.step[data-reveal]{opacity:1;transform:none;transition:none}.step,.module,.stack-art .layer{transition:none}}
