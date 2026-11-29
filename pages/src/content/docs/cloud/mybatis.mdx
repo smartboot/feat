@@ -78,12 +78,12 @@ feat:
     <settings>
         <setting name="logImpl" value="STDOUT_LOGGING"/>
     </settings>
-    <environments default="h2_mem">
-        <environment id="h2_mem">
+    <environments default="h2_file">
+        <environment id="h2_file">
             <transactionManager type="JDBC"/>
             <dataSource type="POOLED">
                 <property name="driver" value="org.h2.Driver"/>
-                <property name="url" value="jdbc:h2:file:./feat-demo;DB_CLOSE_ON_EXIT=FALSE"/>
+                <property name="url" value="jdbc:h2:file:./feat-demo"/>
                 <property name="username" value="sa"/>
                 <property name="password" value=""/>
             </dataSource>
