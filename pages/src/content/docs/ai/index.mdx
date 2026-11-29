@@ -132,11 +132,11 @@ Agent Harness 当前列入 v2.5.0 孵化范围。它与 FeatAgent 的 ReAct 封�
 
 阅读：[Agent Harness](/feat/ai/agent-harness/)
 
-### 接入自己的工具或 MCP 服务
+### 接入 MCP 服务或自定义工具
 
-Feat AI 的工具接口可以封装业务能力，也可以将外部服务包装成 Agent 可调用的工具。Jina AI 网页读取示例展示了如何实现自定义 AgentTool。
+如果工具已经由独立服务通过 MCP 暴露，可以使用 McpClient 连接服务端，再通过 McpTool 将远程工具交给 Agent。若能力只存在于当前应用中，直接实现 AgentTool 通常更简单。
 
-阅读：[Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)
+阅读：[MCP 工具接入](/feat/ai/mcp-tools/)；[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)
 
 ## 两种调用方式的区别
 
