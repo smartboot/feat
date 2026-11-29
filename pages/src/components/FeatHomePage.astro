@@ -1,25 +1,290 @@
 ---
-import HeroSection from './home/HeroSection.astro';
-import StatsSection from './home/StatsSection.astro';
-import FeaturesSection from './home/FeaturesSection.astro';
-import PricingSection from './home/PricingSection.astro';
-import WechatArticlesSection from './home/WechatArticlesSection.astro';
-import EcosystemSection from './home/EcosystemSection.astro';
-import AnchorNav from './AnchorNav.astro';
 ---
 
-<main class="home-page">
-  <HeroSection />
-  <FeaturesSection />
-  <StatsSection />
-  <WechatArticlesSection />
-  <PricingSection />
-  <EcosystemSection />
-  <AnchorNav />
+<main class="home-page" id="main-content">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="eyebrow-mark"></span> JAVA APPLICATION FRAMEWORK</p>
+        <h1 id="hero-title">让 Java 应用<br /><span>更轻，也更从容。</span></h1>
+        <p class="hero-lead">Feat Cloud</p>
+        <p class="hero-description">熟悉的业务开发方式，编译期完成路由与常规装配。</p>
+        <div class="hero-actions">
+          <a class="button button-primary" href="/feat/cloud/">开始使用 <span aria-hidden="true">↗</span></a>
+          <a class="text-link" href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">查看 GitHub <span aria-hidden="true">↗</span></a>
+        </div>
+        <p class="hero-caption">把云原生写进编译期。</p>
+      </div>
+
+      <div class="code-stage" aria-label="Feat Cloud Java Controller 示例">
+        <div class="code-window">
+          <div class="window-bar">
+            <div class="window-dots"><i></i><i></i><i></i></div>
+            <span>HelloController.java</span>
+            <span class="window-language">JAVA</span>
+          </div>
+          <div class="code-body">
+            <div class="line-numbers" aria-hidden="true">1<br />2<br />3<br />4<br />5<br />6<br />7<br />8<br />9<br />10<br />11<br />12</div>
+            <pre><code><span class="code-annotation">@Controller</span>
+<span class="code-keyword">public class</span> <span class="code-type">HelloController</span> {
+
+    <span class="code-annotation">@RequestMapping</span>(<span class="code-string">"/hello"</span>)
+    <span class="code-keyword">public</span> String hello() {
+        <span class="code-keyword">return</span> <span class="code-string">"hello Feat Cloud"</span>;
+    }
+}</code></pre>
+          </div>
+          <div class="code-status"><span></span> A familiar way to build Java applications</div>
+        </div>
+        <div class="code-note"><span>01</span><span>从一个 Controller 开始</span></div>
+      </div>
+    </div>
+    <div class="hero-bottom"><span>SCROLL TO EXPLORE</span><span class="hero-bottom-line"></span></div>
+  </section>
+
+  <section class="intro section-shell" aria-labelledby="intro-title">
+    <div class="section-kicker">A DIFFERENT WAY TO BUILD</div>
+    <div class="intro-grid">
+      <h2 id="intro-title">开发体验保持熟悉，<br />运行方式重新思考。</h2>
+      <p>不必为了轻量而放弃熟悉的 Java 开发模型。Feat Cloud 将路由和常规 Bean 装配前移到编译期，让业务代码保持清晰，让运行时保持精简。</p>
+    </div>
+    <div class="principles">
+      <article class="principle">
+        <span class="principle-number">01</span>
+        <h3>熟悉的开发模型</h3>
+        <p>使用 Controller、Bean、字段注入等方式组织业务。</p>
+        <a href="/feat/building/first-business-application/">从第一个业务应用开始 ↗</a>
+      </article>
+      <article class="principle">
+        <span class="principle-number">02</span>
+        <h3>编译期生成</h3>
+        <p>AOT 在构建阶段解析路由与常规装配信息，并生成运行所需代码。</p>
+        <a href="/feat/cloud/runtime/">了解运行模型 ↗</a>
+      </article>
+      <article class="principle">
+        <span class="principle-number">03</span>
+        <h3>轻量运行时</h3>
+        <p>基于 smart-socket 的 HTTP 能力，不依赖 Servlet 容器模型。</p>
+        <a href="/feat/guides/">了解整体架构 ↗</a>
+      </article>
+    </div>
+  </section>
+
+  <section class="architecture" aria-labelledby="architecture-title">
+    <div class="section-shell architecture-inner">
+      <div>
+        <div class="section-kicker">THE FOUNDATION</div>
+        <h2 id="architecture-title">三层协作，<br />各司其职。</h2>
+        <p class="architecture-description">从底层网络通信，到 AI 应用能力，再到企业业务开发模型，形成清晰的技术分层。</p>
+        <a class="light-link" href="/feat/guides/">了解 Feat 技术架构 ↗</a>
+      </div>
+      <div class="architecture-stack" aria-label="Feat 技术架构">
+        <div class="stack-layer stack-cloud">
+          <div><span class="stack-index">03</span><strong>Feat Cloud</strong></div>
+          <span>企业级业务应用开发 · AOT</span>
+        </div>
+        <div class="stack-connector"></div>
+        <div class="stack-layer stack-ai">
+          <div><span class="stack-index">02</span><strong>Feat AI</strong></div>
+          <span>AI 应用开发能力</span>
+        </div>
+        <div class="stack-connector"></div>
+        <div class="stack-layer stack-core">
+          <div><span class="stack-index">01</span><strong>Feat Core</strong></div>
+          <span>HTTP Server · HTTP Client</span>
+        </div>
+        <p class="stack-footnote">Cloud 基于 AI，AI 基于 Core。</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="showcase section-shell" aria-labelledby="showcase-title">
+    <div class="showcase-copy">
+      <div class="section-kicker">BUILT WITH FEAT CLOUD</div>
+      <h2 id="showcase-title">不止一个 Hello World。</h2>
+      <p>通过 Feat Plus，看看 Feat Cloud 如何组织登录、权限、数据管理等真实业务功能。它是一个持续演进的示例项目，可用于理解应用结构与开发方式。</p>
+      <a class="button button-dark" href="/feat/building/feat-plus-case/">探索 Feat Plus <span aria-hidden="true">↗</span></a>
+    </div>
+    <div class="showcase-visual">
+      <div class="showcase-window">
+        <div class="showcase-top"><span></span><span></span><span></span><b>Feat Plus</b></div>
+        <div class="showcase-content">
+          <aside><strong>F.</strong><i></i><i></i><i></i><i></i></aside>
+          <div class="showcase-main">
+            <div class="showcase-heading"><b>工作台</b><span>欢迎回来</span></div>
+            <div class="showcase-metrics"><i></i><i></i><i></i></div>
+            <div class="showcase-table"><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+      <span class="showcase-label">APPLICATION IN PRACTICE</span>
+    </div>
+  </section>
+
+  <section class="closing">
+    <div class="section-shell closing-inner">
+      <div>
+        <div class="section-kicker">GET STARTED</div>
+        <h2>从一个业务应用开始。</h2>
+        <p>快速开始、开发指南与生产架构文档，带你逐步了解 Feat Cloud。</p>
+      </div>
+      <div class="closing-actions">
+        <a class="button button-primary" href="/feat/cloud/">阅读快速开始 ↗</a>
+        <a class="text-link" href="/feat/cloud/production-architecture/">企业生产架构指南 ↗</a>
+      </div>
+    </div>
+  </section>
+
+  <footer class="home-footer">
+    <div class="section-shell footer-inner">
+      <a class="footer-brand" href="/feat/">Feat<span>.</span></a>
+      <div class="footer-links">
+        <a href="/feat/cloud/">文档</a>
+        <a href="/feat/sponsors/">授权与赞助</a>
+        <a href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="/feat/appendix/wechat/">公众号文章</a>
+      </div>
+      <p>Feat is part of the smartboot ecosystem.</p>
+    </div>
+  </footer>
 </main>
 
 <style>
-  .home-page {
-    width: 100%;
+  :global(body) { color: #20221f; background: #fff; }
+  :global(::selection) { color: #171914; background: #e9b36d; }
+  .home-page { --ink: #20221f; --muted: #74766f; --line: #e9e8e2; --paper: #fbfaf7; --accent: #c77b35; width: 100%; overflow: hidden; color: var(--ink); }
+  .section-shell { width: min(1160px, calc(100% - 64px)); margin-inline: auto; }
+  .hero { min-height: min(790px, calc(100svh - 70px)); position: relative; display: flex; flex-direction: column; justify-content: center; padding: 86px 32px 90px; background: #f8f7f3; }
+  .hero-inner { width: min(1160px, 100%); margin: 0 auto; display: grid; grid-template-columns: .88fr 1.12fr; gap: clamp(48px, 7vw, 112px); align-items: center; }
+  .eyebrow,.section-kicker { font-size: 11px; font-weight: 700; letter-spacing: .17em; color: #9a6a3e; }
+  .eyebrow { display: flex; align-items: center; gap: 10px; margin: 0 0 30px; }
+  .eyebrow-mark { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+  .hero h1 { margin: 0; font-size: clamp(48px, 5.7vw, 76px); line-height: 1.12; letter-spacing: -.065em; font-weight: 680; }
+  .hero h1 span { color: #8a8b83; }
+  .hero-lead { margin: 35px 0 4px; font-size: 17px; font-weight: 650; letter-spacing: .01em; }
+  .hero-description { max-width: 390px; margin: 0; color: #666960; font-size: 16px; line-height: 1.9; }
+  .hero-actions { display: flex; align-items: center; gap: 26px; margin-top: 32px; }
+  .button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 20px; padding: 0 20px; font-size: 13px; font-weight: 650; text-decoration: none; transition: transform .2s ease, background .2s ease; }
+  .button:hover { transform: translateY(-2px); }
+  .button-primary { color: #fff; background: #242720; }
+  .button-primary:hover { background: #414438; }
+  .text-link { color: #33362f; font-size: 13px; font-weight: 650; text-decoration: none; }
+  .text-link:hover,.light-link:hover { color: var(--accent); }
+  .hero-caption { margin: 52px 0 0; color: #999a92; font-size: 12px; letter-spacing: .08em; }
+  .code-stage { position: relative; padding: 0 0 28px 0; }
+  .code-window { overflow: hidden; background: #20231f; color: #e8e8df; box-shadow: 0 28px 70px rgba(35,37,30,.15); }
+  .window-bar { height: 48px; display: flex; align-items: center; gap: 13px; padding: 0 18px; border-bottom: 1px solid #363a33; color: #a3a79d; font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .window-dots { display: flex; gap: 5px; }
+  .window-dots i { width: 7px; height: 7px; border-radius: 50%; background: #777b70; }
+  .window-dots i:first-child { background: #d18a6c; }.window-dots i:nth-child(2) { background: #d3b36d; }.window-dots i:nth-child(3) { background: #89a77e; }
+  .window-language { margin-left: auto; color: #72776c; font-size: 9px; letter-spacing: .12em; }
+  .code-body { display: grid; grid-template-columns: 40px 1fr; padding: 31px 25px 36px 14px; min-height: 300px; }
+  .line-numbers { color: #62675d; text-align: right; padding-right: 17px; font: 12px/2.2 ui-monospace, monospace; user-select: none; }
+  .code-body pre { margin: 0; overflow-x: auto; color: #e4e5dc; font: 13px/2.2 ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .code-annotation { color: #d8b66f; }.code-keyword { color: #d98e70; }.code-type { color: #9db5a0; }.code-string { color: #b5c78c; }
+  .code-status { display: flex; align-items: center; gap: 9px; padding: 12px 20px; border-top: 1px solid #363a33; color: #8d9387; font-size: 10px; letter-spacing: .03em; }
+  .code-status span { width: 6px; height: 6px; border-radius: 50%; background: #91a980; }
+  .code-note { position: absolute; right: -14px; bottom: 0; display: flex; gap: 12px; align-items: center; padding: 12px 16px; background: #fff; box-shadow: 0 8px 30px #20231f12; font-size: 11px; }
+  .code-note span:first-child { color: var(--accent); font-weight: 700; }
+  .hero-bottom { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 13px; color: #a4a59d; font-size: 9px; letter-spacing: .16em; }
+  .hero-bottom-line { width: 44px; height: 1px; background: #c8c8bf; }
+  .intro { padding-top: 126px; padding-bottom: 125px; }
+  .intro-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 80px; align-items: end; margin-top: 24px; }
+  .intro h2,.architecture h2,.showcase h2,.closing h2 { margin: 0; font-size: clamp(32px, 4vw, 49px); line-height: 1.28; letter-spacing: -.055em; font-weight: 650; }
+  .intro-grid > p { max-width: 430px; margin: 0 0 5px; color: var(--muted); font-size: 14px; line-height: 2; }
+  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 42px; margin-top: 76px; border-top: 1px solid var(--line); }
+  .principle { padding-top: 24px; }
+  .principle-number { color: #b4a18b; font: 12px ui-monospace, monospace; }
+  .principle h3 { margin: 26px 0 12px; font-size: 18px; letter-spacing: -.025em; }
+  .principle p { min-height: 50px; margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.9; }
+  .principle a { color: #98683e; font-size: 12px; font-weight: 650; text-decoration: none; }
+  .architecture { padding: 110px 0; background: #22251f; color: #f4f2eb; }
+  .architecture-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: 110px; align-items: center; }
+  .architecture .section-kicker { color: #c99a69; }
+  .architecture h2 { margin-top: 25px; }
+  .architecture-description { max-width: 340px; margin: 22px 0 30px; color: #b4b7ac; font-size: 13px; line-height: 2; }
+  .light-link { color: #e1bd92; font-size: 12px; font-weight: 650; text-decoration: none; }
+  .architecture-stack { max-width: 540px; width: 100%; margin-left: auto; }
+  .stack-layer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 21px 24px; border: 1px solid #50544a; background: #2b2f28; }
+  .stack-layer > div { display: flex; align-items: center; gap: 18px; }
+  .stack-index { color: #b4a18b; font: 10px ui-monospace, monospace; }
+  .stack-layer strong { font-size: 17px; letter-spacing: -.02em; }
+  .stack-layer > span { color: #b4b7ad; font-size: 11px; }
+  .stack-cloud { border-color: #a7794d; background: #34352d; }
+  .stack-connector { height: 18px; width: 1px; margin: 0 auto; background: #77796e; }
+  .stack-footnote { margin: 17px 0 0; text-align: right; color: #92968b; font-size: 10px; letter-spacing: .04em; }
+  .showcase { display: grid; grid-template-columns: .8fr 1.2fr; gap: 100px; align-items: center; padding-top: 130px; padding-bottom: 130px; }
+  .showcase .section-kicker { margin-bottom: 24px; }
+  .showcase h2 { max-width: 390px; }
+  .showcase-copy > p { max-width: 390px; margin: 20px 0 28px; color: var(--muted); font-size: 13px; line-height: 2; }
+  .button-dark { background: #252820; color: white; }
+  .showcase-visual { position: relative; padding: 20px 0 20px 20px; background: #f2f0e9; }
+  .showcase-window { overflow: hidden; background: #fff; box-shadow: 0 18px 50px #282a2217; }
+  .showcase-top { height: 40px; display: flex; align-items: center; gap: 5px; padding: 0 15px; border-bottom: 1px solid #eeeee9; }
+  .showcase-top > span { width: 6px; height: 6px; border-radius: 50%; background: #d6d4ca; }
+  .showcase-top b { margin-left: 12px; color: #55584e; font-size: 10px; }
+  .showcase-content { min-height: 240px; display: grid; grid-template-columns: 55px 1fr; }
+  .showcase-content aside { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 17px 0; background: #252820; }
+  .showcase-content aside strong { color: #e7bc8f; font-size: 14px; }.showcase-content aside i { width: 17px; height: 4px; border-radius: 4px; background: #686d60; }
+  .showcase-main { padding: 24px; background: #fbfbf9; }
+  .showcase-heading { display: flex; justify-content: space-between; align-items: center; color: #33362f; font-size: 11px; }
+  .showcase-heading span { color: #a3a59d; font-size: 9px; }
+  .showcase-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+  .showcase-metrics i { height: 53px; background: #fff; border: 1px solid #eeeee8; }
+  .showcase-table { display: grid; gap: 9px; margin-top: 15px; padding: 14px; background: #fff; border: 1px solid #eeeee8; }
+  .showcase-table i { height: 5px; width: 100%; background: #eeeee8; }.showcase-table i:nth-child(2n) { width: 78%; }
+  .showcase-label { position: absolute; right: 0; bottom: 0; padding: 9px 13px; background: #d8b28a; color: #302b24; font-size: 9px; letter-spacing: .12em; }
+  .closing { padding: 85px 0; background: #f5f3ed; }
+  .closing-inner { display: flex; align-items: end; justify-content: space-between; gap: 50px; }
+  .closing h2 { margin-top: 18px; font-size: clamp(30px, 3.5vw, 42px); }
+  .closing p { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+  .closing-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; flex-shrink: 0; }
+  .home-footer { padding: 35px 0 28px; background: #22251f; color: #f1efe8; }
+  .footer-inner { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 18px 50px; }
+  .footer-brand { font-size: 24px; font-weight: 750; letter-spacing: -.07em; }.footer-brand span { color: #d49a62; }
+  .footer-links { display: flex; justify-content: flex-end; gap: 28px; }
+  .footer-links a { color: #c2c4ba; font-size: 11px; text-decoration: none; }.footer-links a:hover { color: #e2b98e; }
+  .footer-inner > p { grid-column: 1 / -1; margin: 0; padding-top: 17px; border-top: 1px solid #41443b; color: #858a7d; font-size: 10px; }
+  @media (max-width: 900px) {
+    .hero { min-height: auto; padding-top: 90px; padding-bottom: 85px; }
+    .hero-inner { grid-template-columns: 1fr; gap: 55px; max-width: 700px; }
+    .hero-copy { max-width: 600px; }
+    .code-stage { max-width: 680px; }
+    .intro-grid,.architecture-inner,.showcase { grid-template-columns: 1fr; gap: 48px; }
+    .architecture-stack { margin: 0; max-width: 100%; }
+    .showcase { gap: 45px; }
+    .showcase-visual { max-width: 680px; width: 100%; }
   }
+  @media (max-width: 620px) {
+    .section-shell { width: min(100% - 40px, 520px); }
+    .hero { padding: 75px 20px 78px; }
+    .hero h1 { font-size: clamp(43px, 12vw, 60px); }
+    .hero-lead { margin-top: 27px; }
+    .hero-description { font-size: 14px; }
+    .hero-actions { gap: 19px; flex-wrap: wrap; }
+    .code-body { min-height: 245px; padding: 23px 12px 27px 8px; grid-template-columns: 30px 1fr; }
+    .line-numbers { padding-right: 10px; font-size: 10px; line-height: 2.25; }
+    .code-body pre { font-size: 10px; line-height: 2.25; }
+    .code-note { right: -5px; }
+    .intro { padding-top: 85px; padding-bottom: 85px; }
+    .intro-grid { gap: 22px; }
+    .intro h2,.architecture h2,.showcase h2 { font-size: 34px; }
+    .principles { grid-template-columns: 1fr; gap: 0; margin-top: 45px; }
+    .principle { padding: 22px 0 25px; border-bottom: 1px solid var(--line); }
+    .principle h3 { margin-top: 15px; }
+    .principle p { min-height: 0; margin-bottom: 14px; }
+    .architecture { padding: 82px 0; }
+    .stack-layer { align-items: flex-start; flex-direction: column; padding: 17px; gap: 8px; }
+    .stack-layer strong { font-size: 15px; }
+    .showcase { padding-top: 85px; padding-bottom: 85px; }
+    .showcase-visual { padding: 12px 0 12px 12px; }
+    .showcase-content { min-height: 195px; grid-template-columns: 42px 1fr; }
+    .showcase-main { padding: 16px; }
+    .closing { padding: 70px 0; }
+    .closing-inner { align-items: flex-start; flex-direction: column; gap: 28px; }
+    .footer-inner { grid-template-columns: 1fr; gap: 20px; }
+    .footer-links { justify-content: flex-start; flex-wrap: wrap; gap: 14px 22px; }
+    .footer-inner > p { grid-column: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
 </style>
