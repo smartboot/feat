@@ -15,7 +15,7 @@
 | # | 主题 | 现象 | 源码依据 | 应补在哪 | 状态 |
 |---|---|---|---|---|---|
 | 1 | 通用缓存 | 全站 `grep -E "缓存\|cache"` 只命中 ByteTree 字节树、静态资源 `Last-Modified`、拦截器"可用于缓存命中"，**没有业务缓存章节**；读者会以为要自己引 Caffeine/Redis | `feat-cloud/pom.xml` 已依赖 `tech.smartboot:redisun`（optional），`RedisunSerializer` 编译期注册 bean `redisun` | `cloud/cache.mdx`（新增） | 已回写 |
-| 2 | Redis 配置键 | `session.mdx`、`troubleshooting.mdx` 写 `feat.redis.host` + `port`，**这两个键无人读取**，配了等于没配 | `RedisunSerializer.serializeLoadBean` 只读 `$.feat.redis.address` / `username` / `password` / `database` | `cloud/session.mdx`、`cloud/troubleshooting.mdx` | 已回写 |
+| 2 | Redis 配置键 | `session.mdx`、`troubleshooting.mdx` 写 `feat.redis.host` + `port`，**这两个键无人读取**，配了等于没配 | `RedisunSerializer.serializeLoadBean` 只读 `$.feat.redis.address` / `username` / `password` / `database` | `cloud/session.mdx`、`practices/faq.mdx` | 已回写 |
 | 3 | Redis Session 前提 | 文档没说 `store-type: redis` 要求同时存在 `feat.redis` 块 | `CloudOptionsSerializer` L122 判断 store-type，L330 生成 `getBean("redisun")`；而 `redisun` bean 只在 `$.feat.redis != null` 时由 `RedisunSerializer` 注册 → 只配一半能编译通过、启动取不到 bean | `cloud/session.mdx` | 已回写 |
 | 4 | 计算属性不输出 | `CacheStats.getHitRate()` 没有对应字段，接口返回里静默少了 `hitRate` | 生成的 `XxxControllerCloudService` 把返回值拼成 JSON 字节，逐字段调 getter；`@PostConstruct` 的返回值不经过运行时序列化 | `cloud/cache.mdx`、`AGENTS.md` | 已回写 |
 | 5 | 启动异常被解包 | 启动期 `new IllegalStateException(msg, e)` 的 msg 在控制台看不到，只剩 `Connection refused` | `FeatException(String, Throwable)` 调用 `getRootCause(cause)`，一路解包到最底层 | `cloud/cache.mdx`、`AGENTS.md` | 已回写 |
