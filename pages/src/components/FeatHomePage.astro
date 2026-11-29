@@ -24,7 +24,7 @@
             <span class="window-language">JAVA</span>
           </div>
           <div class="code-body">
-            <div class="line-numbers" aria-hidden="true">1<br />2<br />3<br />4<br />5<br />6<br />7<br />8<br />9<br />10<br />11<br />12</div>
+            <div class="line-numbers" aria-hidden="true">1<br />2<br />3<br />4<br />5<br />6<br />7<br />8</div>
             <pre><code><span class="code-annotation">@Controller</span>
 <span class="code-keyword">public class</span> <span class="code-type">HelloController</span> &#123;
 
@@ -34,7 +34,7 @@
     &#125;
 &#125;</code></pre>
           </div>
-          <div class="code-status"><span></span> A familiar way to build Java applications</div>
+          <div class="code-status"><span></span> @Controller · @RequestMapping</div>
         </div>
         <div class="code-note"><span>01</span><span>从一个 Controller 开始</span></div>
       </div>
@@ -120,7 +120,8 @@
       <div>
         <div class="section-kicker">GET STARTED</div>
         <h2>从一个业务应用开始。</h2>
-        <p>快速开始、开发指南与生产架构文档，带你逐步了解 Feat Cloud。</p>\n        <p class="license-note">Feat Core / Feat AI 采用 Apache 2.0；企业使用 Feat Cloud，需通过项目赞助获取 License。</p>
+        <p>快速开始、开发指南与生产架构文档，带你逐步了解 Feat Cloud。</p>
+        <p class="license-note">Feat Core / Feat AI 采用 Apache 2.0；企业使用 Feat Cloud，需通过项目赞助获取 License。</p>
       </div>
       <div class="closing-actions">
         <a class="button button-primary" href="/feat/cloud/">阅读快速开始 ↗</a>
@@ -142,6 +143,26 @@
     </div>
   </footer>
 </main>
+
+
+<script>
+  const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (!motionPreference.matches && 'IntersectionObserver' in window) {
+    const revealTargets = document.querySelectorAll(
+      '.home-page .architecture-inner, .home-page .workflow-heading, .home-page .workflow-steps, .home-page .performance-inner, .home-page .closing-inner'
+    );
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+
+    revealTargets.forEach((target) => revealObserver.observe(target));
+  }
+</script>
 
 <style>
   :global(body) { color: #20221f; background: #fff; }
@@ -182,7 +203,7 @@
   .code-note span:first-child { color: var(--accent); font-weight: 700; }
   .hero-bottom { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 13px; color: #a4a59d; font-size: 9px; letter-spacing: .16em; }
   .hero-bottom-line { width: 44px; height: 1px; background: #c8c8bf; }
-  .architecture { padding: 110px 0; background: #22251f; color: #f4f2eb; }
+  .architecture { padding: 96px 0; background: #22251f; color: #f4f2eb; }
   .architecture-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: 110px; align-items: center; }
   .architecture .section-kicker { color: #c99a69; }
   .architecture h2 { margin-top: 25px; }
@@ -197,7 +218,7 @@
   .stack-cloud { border-color: #a7794d; background: #34352d; }
   .stack-connector { height: 18px; width: 1px; margin: 0 auto; background: #77796e; }
   .stack-footnote { margin: 17px 0 0; text-align: right; color: #92968b; font-size: 10px; letter-spacing: .04em; }
-  .workflow { display: grid; grid-template-columns: .8fr 1.2fr; gap: 90px; align-items: center; padding-top: 112px; padding-bottom: 112px; }
+  .workflow { display: grid; grid-template-columns: .8fr 1.2fr; gap: 90px; align-items: center; padding-top: 96px; padding-bottom: 96px; }
   .workflow-heading h2 { margin: 22px 0 0; font-size: clamp(32px, 4vw, 48px); line-height: 1.28; letter-spacing: -.055em; font-weight: 650; }
   .workflow-steps { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; align-items: center; gap: 12px; }
   .workflow-step { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
@@ -209,7 +230,7 @@
   .workflow-step strong { font-size: 15px; }
   .workflow-step > span:last-child { color: #85877f; font-size: 11px; }
   .workflow-arrow { color: #b5b5ac; font-size: 18px; text-align: center; }
-  .performance { padding: 84px 0; background: #f5f3ed; }
+  .performance { padding: 76px 0; background: #f5f3ed; }
   .performance-inner { display: flex; align-items: center; justify-content: space-between; gap: 50px; }
   .performance-copy h2 { margin: 20px 0 22px; font-size: clamp(32px, 4vw, 46px); line-height: 1.25; letter-spacing: -.055em; }
   .performance-copy a { color: #98683e; font-size: 12px; font-weight: 650; text-decoration: none; }
@@ -219,10 +240,11 @@
   .performance-result > span { display: block; margin-top: 14px; color: #9a6a3e; font-size: 11px; font-weight: 700; letter-spacing: .13em; }
   .performance-result p { margin: 22px 0 5px; color: #55584f; font-size: 12px; }
   .performance-result small { color: #898a81; font-size: 10px; }
-  .closing { padding: 85px 0; background: #f5f3ed; }
+  .closing { padding: 28px 0 76px; background: #f5f3ed; border-top: 1px solid #e6e2d8; }
   .closing-inner { display: flex; align-items: end; justify-content: space-between; gap: 50px; }
   .closing h2 { margin-top: 18px; font-size: clamp(30px, 3.5vw, 42px); }
-  .closing p { margin: 12px 0 0; color: var(--muted); font-size: 13px; }\n  .closing .license-note { margin-top: 14px; color: #898a81; font-size: 11px; }
+  .closing p { margin: 12px 0 0; color: var(--muted); font-size: 13px; }
+  .closing .license-note { margin-top: 14px; color: #898a81; font-size: 11px; }
   .closing-actions { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; flex-shrink: 0; }
   .home-footer { padding: 35px 0 28px; background: #22251f; color: #f1efe8; }
   .footer-inner { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 18px 50px; }
@@ -230,6 +252,49 @@
   .footer-links { display: flex; justify-content: flex-end; gap: 28px; }
   .footer-links a { color: #c2c4ba; font-size: 11px; text-decoration: none; }.footer-links a:hover { color: #e2b98e; }
   .footer-inner > p { grid-column: 1 / -1; margin: 0; padding-top: 17px; border-top: 1px solid #41443b; color: #858a7d; font-size: 10px; }
+
+  .hero-copy { animation: hero-arrive .7s cubic-bezier(.2,.65,.3,1) both; }
+  .code-stage { animation: hero-arrive .8s .1s cubic-bezier(.2,.65,.3,1) both; }
+  @keyframes hero-arrive {
+    from { opacity: .78; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .architecture-inner.is-visible,
+  .workflow-heading.is-visible,
+  .workflow-steps.is-visible,
+  .performance-inner.is-visible,
+  .closing-inner.is-visible {
+    animation: section-arrive .58s cubic-bezier(.2,.65,.3,1) both;
+  }
+  @keyframes section-arrive {
+    from { opacity: .88; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .code-window { transition: transform .35s cubic-bezier(.2,.65,.3,1), box-shadow .35s ease; }
+  .code-stage:hover .code-window { transform: translateY(-4px); box-shadow: 0 34px 76px rgba(35,37,30,.19); }
+  .stack-layer { transition: transform .25s ease, border-color .25s ease, background .25s ease; }
+  .stack-layer:hover { transform: translateX(5px); border-color: #c99a69; }
+  .workflow-step { transition: transform .25s ease; }
+  .workflow-step:hover { transform: translateY(-4px); }
+  .workflow-symbol { transition: border-color .25s ease, background .25s ease, box-shadow .25s ease; }
+  .workflow-step:hover .workflow-symbol {
+    border-color: #c99a69;
+    background: #fff;
+    box-shadow: 0 8px 24px rgba(32,34,31,.07);
+  }
+  .hero-bottom-line { transform-origin: left center; animation: scroll-nudge 2.4s ease-in-out infinite; }
+  @keyframes scroll-nudge {
+    0%, 100% { transform: scaleX(1); opacity: .65; }
+    50% { transform: scaleX(.62); opacity: 1; }
+  }
+  .button, .text-link, .light-link, .performance-copy a, .footer-links a {
+    transition: color .2s ease, background .2s ease, transform .2s ease;
+  }
+  .home-page a:focus-visible {
+    outline: 2px solid #c77b35;
+    outline-offset: 4px;
+  }
+
   @media (max-width: 900px) {
     .hero { min-height: auto; padding-top: 90px; padding-bottom: 85px; }
     .hero-inner { grid-template-columns: 1fr; gap: 55px; max-width: 700px; }
@@ -251,23 +316,36 @@
     .code-body pre { font-size: 10px; line-height: 2.25; }
     .code-note { right: -5px; }
         .architecture h2 { font-size: 34px; }
-    .architecture { padding: 82px 0; }
+    .architecture { padding: 72px 0; }
     .stack-layer { align-items: flex-start; flex-direction: column; padding: 17px; gap: 8px; }
     .stack-layer strong { font-size: 15px; }
-    .workflow { padding-top: 82px; padding-bottom: 82px; }
+    .workflow { padding-top: 72px; padding-bottom: 72px; }
     .workflow-steps { gap: 6px; }
     .workflow-symbol { width: 54px; height: 54px; }
     .workflow-step strong { font-size: 12px; }
     .workflow-step > span:last-child { font-size: 9px; }
     .workflow-arrow { font-size: 14px; }
-    .performance { padding: 68px 0; }
+    .performance { padding: 60px 0; }
     .performance-inner { align-items: flex-start; flex-direction: column; gap: 35px; }
     .performance-result { min-width: 0; width: 100%; padding: 25px 0 0; border-left: 0; border-top: 1px solid #dcd9cf; }
-    .closing { padding: 70px 0; }
+    .closing { padding: 24px 0 60px; }
     .closing-inner { align-items: flex-start; flex-direction: column; gap: 28px; }
     .footer-inner { grid-template-columns: 1fr; gap: 20px; }
     .footer-links { justify-content: flex-start; flex-wrap: wrap; gap: 14px 22px; }
     .footer-inner > p { grid-column: 1; }
   }
-  @media (prefers-reduced-motion: reduce) { .button { transition: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-copy, .code-stage, .hero-bottom-line,
+    .architecture-inner.is-visible, .workflow-heading.is-visible,
+    .workflow-steps.is-visible, .performance-inner.is-visible, .closing-inner.is-visible {
+      animation: none;
+    }
+    .button, .code-window, .stack-layer, .workflow-step, .workflow-symbol,
+    .text-link, .light-link, .performance-copy a, .footer-links a {
+      transition: none;
+    }
+    .button:hover, .code-stage:hover .code-window, .stack-layer:hover, .workflow-step:hover {
+      transform: none;
+    }
+  }
 </style>
