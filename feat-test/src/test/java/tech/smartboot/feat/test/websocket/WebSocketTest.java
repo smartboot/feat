@@ -36,11 +36,17 @@ public class WebSocketTest extends BastTest {
     private HttpServer bootstrap;
     private final int port = 8080;
     private int idleTimeout = 2000;
+    private final CompletableFuture<String> handshakeHeader = new CompletableFuture<>();
 
     @Before
     public void init() {
 
         bootstrap = Feat.httpServer(opts -> opts.debug(true)).httpHandler(req -> req.upgrade(new WebSocketUpgrade(idleTimeout) {
+            @Override
+            public void onHandShake(WebSocketRequest request, WebSocketResponse response) {
+                handshakeHeader.complete(this.request.getHeader("X-Feat-Test"));
+            }
+
             @Override
             public void handleTextMessage(WebSocketRequest request, WebSocketResponse response, String data) {
                 System.out.println(data);
@@ -72,6 +78,19 @@ public class WebSocketTest extends BastTest {
         });
         Assert.assertEquals(message, future.get());
         webSocketClient.close();
+    }
+
+    @Test
+    public void testCustomHandshakeHeader() throws Exception {
+        WebSocketClient webSocketClient = new WebSocketClient("ws://localhost:" + port);
+        webSocketClient.options().addHeader("X-Feat-Test", "expected");
+        try {
+            webSocketClient.connect(new WebSocketListener() {
+            });
+            Assert.assertEquals("expected", handshakeHeader.get());
+        } finally {
+            webSocketClient.close();
+        }
     }
 
     @Test
