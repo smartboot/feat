@@ -213,6 +213,15 @@ const code = [
 .hero h1{margin:0;font-size:52px;line-height:1.18;letter-spacing:-.055em;font-weight:780;color:#20211f}
 .lead{margin:19px 0 25px;font-size:20px;color:#252521;letter-spacing:.01em}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 31px;border-radius:30px;background:linear-gradient(105deg,#ef9348,#d96519);box-shadow:0 5px 12px #d86d2525;color:white;text-decoration:none;font-size:14px;font-weight:700}
+.hero-copy>.button{position:relative;isolation:isolate;overflow:hidden;transition:transform 320ms cubic-bezier(.22,.61,.36,1),box-shadow 320ms ease,background-position 420ms ease;box-shadow:0 5px 12px #d86d2525,0 0 0 0 #e4772520}
+.hero-copy>.button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,#f5a65f 0%,#e47725 48%,#d65e17 100%);background-size:200% 100%;background-position:0 50%;transition:background-position 420ms cubic-bezier(.22,.61,.36,1)}
+.hero-copy>.button span{display:inline-block;transition:transform 320ms cubic-bezier(.22,.61,.36,1)}
+.hero-copy>.button:hover{transform:translateY(-2px);background-position:100% 50%;box-shadow:0 9px 20px #d86d2538,0 0 0 4px #e4772512}
+.hero-copy>.button:hover:before{background-position:100% 50%}
+.hero-copy>.button:hover span{transform:translate(3px,-2px)}
+.hero-copy>.button:active{transform:translateY(0) scale(.98);box-shadow:0 3px 8px #d86d2528}
+.hero-copy>.button:focus-visible{outline:3px solid #e4772580;outline-offset:4px}
+@media(prefers-reduced-motion:reduce){.hero-copy>.button,.hero-copy>.button:before,.hero-copy>.button span{transition:none}}
 .hero-visual{height:286px;position:relative;display:flex;align-items:center;justify-content:center}
 .orbit{display:none}
 .orbit-art{position:absolute;width:132%;height:116%;left:-15%;top:-8%;opacity:.72;overflow:visible;pointer-events:none}
