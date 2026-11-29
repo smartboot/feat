@@ -5,7 +5,7 @@ sidebar:
     order: 2
 ---
 
-import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Aside } from '@astrojs/starlight/components';
 
 SSE 客户端基于 HttpClient 构建，用于接收服务端推送的流式事件，适合实时通知、日志流、监控指标等场景。
 
@@ -82,8 +82,8 @@ Feat.httpClient("http://localhost:8080")
                     System.out.println("默认事件: " + event.getData());
                 })
                 // 命名事件处理器
-                .onEvent("message", event -> {
-                    System.out.println("消息事件: " + event.getData());
+                .onEvent("notification", event -> {
+                    System.out.println("通知事件: " + event.getData());
                 })
                 .onEvent("notification", event -> {
                     System.out.println("通知事件: " + event.getData());
@@ -159,7 +159,7 @@ Feat.httpClient("http://localhost:8080")
 
 | 请求头 | 说明 |
 |-------|------|
-| `Accept: text/event-stream` | 必需，声明接受 SSE 格式 |
+| `Accept: text/event-stream` | 建议，声明客户端期望接收 SSE 格式 |
 | `Last-Event-ID` | 可选，断点续传时指定上次接收的事件 ID |
 | `Authorization` | 可选，认证令牌 |
 | `Cache-Control: no-cache` | 可选，禁用缓存 |
