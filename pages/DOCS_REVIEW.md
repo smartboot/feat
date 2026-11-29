@@ -348,7 +348,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - ai/index.mdx：去掉 Quick Start 中的 Starlight Tabs，改为适合连续阅读和 PDF 导出的本地 Ollama / 云端模型两种普通章节；按 Chat、Embedding、Agent、Memory、Agent Harness、工具扩展组织后续学习入口。
 - ai/chat.mdx：补充 ChatStreamListener.onChunk(ChatChunk) 结构化数据块回调，说明流式 Future 的取消行为，并明确取消后不会继续触发回调。
 - ai/agent.mdx：明确 FeatAI.agent(...) 对应 FeatAgent 的 ReAct 使用方式，并将它与 Agent Harness 的独立装配模型区分。
-- 新增 ai/agent-harness.mdx：按执行流程介绍 AgentLoop、ToolRuntime、ToolSpec、ToolPolicy、ApprovalGate、ContextEngine、SessionStore 与 Verifier；补充最小示例、预算、终态、审批、取消和恢复边界。
+- 新增 appendix/agent-harness.mdx：按执行流程介绍 AgentLoop、ToolRuntime、ToolSpec、ToolPolicy、ApprovalGate、ContextEngine、SessionStore 与 Verifier；补充最小示例、预算、终态、审批、取消和恢复边界。
 - ai/jina-ai-tool.mdx：说明现有示例使用 FeatAgent；若接入 Agent Harness，需要额外注册 ToolSpec 与 ToolRuntime。
 
 源码核对得到的关键边界：
@@ -482,3 +482,16 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 页面总数由 51 减少至 50。
 
 **验证状态：**等待本次提交触发的 Astro build；尚未完成浏览器端内容检查。
+
+
+## 2026-11-29：主线入口与技术参考边界调整
+
+- 将原 `guides/architecture.mdx`（实际内容为 HTTP 解码、ByteTree、WAF、请求体和业务分发管线）移动到 `server/request-pipeline.mdx`，避免把 Core 内部机制误放在“认识 Feat”入门页。
+- 将 Cloud、Core Server、Core Client、AI 的模块首页从自动生成侧边栏中隐藏，在“开始使用”与 Core 客户端入口中保留明确入口，消除同一快速开始页面重复出现的问题。
+- 将 Agent Harness 移至 `appendix/agent-harness.mdx)，并在标题与 AI 导读中明确其 v2.5.0 孵化状态；它不再出现在 Feat AI 的稳定学习主线上。
+- 核对 HTTP Client 与 SSE Client：虽然 HTTP Client 有 SSE 简介，但 SSE 独立页还包含事件 ID、命名事件、连接关闭、重连请求头和完整服务端测试示例，属于独立协议专题，暂不为减少页面数而强行合并。
+- 核对 Cloud 部署与生产架构：前者聚焦 Fat Jar、JRE 容器和 Native Image 交付；后者聚焦多实例状态、数据库事务、代理、健康探针与可观测性，问题边界不同，暂时保留为两篇互补指南。
+
+**页面数量：**仍为 50 篇；本批调整以归位和去重导航为主，不增加新页面。
+
+**验证状态：**最新提交的 Astro build 尚在运行；待 CI 完成后再更新最终验证结论。
