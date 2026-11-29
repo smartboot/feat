@@ -495,3 +495,11 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 **页面数量：**仍为 50 篇；本批调整以归位和去重导航为主，不增加新页面。
 
 **验证状态：**最新提交的 Astro build 尚在运行；待 CI 完成后再更新最终验证结论。
+
+
+### 本轮链接与学习路径复核
+
+- 修正 Agent Harness 移入 `appendix/agent-harness.mdx` 后，AI 导读、Agent 教程和 MCP 教程中残留的旧路径。
+- 从 AI 主学习路径中移除重复的 Agent Harness 入口，只在“孵化中的能力”部分保留一次入口。
+- 将第一个业务应用教程中的旧章节名称“Controller 与请求处理”更新为当前页面名称“HTTP 接口与响应”。
+- 这轮发现 Astro 构建成功不等于站内链接均有效；后续验收需要单独执行链接目标存在性检查。
