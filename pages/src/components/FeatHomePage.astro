@@ -19,8 +19,19 @@ const code = [
         <a class="button" href="/feat/cloud/">开始使用 <span>↗</span></a>
       </div>
       <div class="hero-visual" aria-label="Java Controller 代码示例">
-        <div class="orbit orbit-a"></div><div class="orbit orbit-b"></div>
-        <span class="orbit-point"></span>
+        <svg class="orbit-art" viewBox="0 0 680 360" aria-hidden="true">
+          <defs>
+            <linearGradient id="orbitStroke" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6c9a4" stop-opacity=".08"/><stop offset=".48" stop-color="#e99a5d" stop-opacity=".58"/><stop offset="1" stop-color="#f6d9c1" stop-opacity=".08"/></linearGradient>
+            <radialGradient id="orbitGlow"><stop stop-color="#fff5e9"/><stop offset=".35" stop-color="#f6a15c"/><stop offset="1" stop-color="#e77b2b" stop-opacity="0"/></radialGradient>
+            <filter id="orbitBlur"><feGaussianBlur stdDeviation="5"/></filter>
+          </defs>
+          <path d="M18 235C-4 150 115 88 235 28S480-24 625 31" fill="none" stroke="url(#orbitStroke)" stroke-width="3"/>
+          <path d="M40 282C85 350 205 315 285 238S455 75 650 93" fill="none" stroke="url(#orbitStroke)" stroke-width="2.5"/>
+          <path d="M85 320C-5 250 80 168 194 145S410 160 566 8" fill="none" stroke="#f4c8a6" stroke-opacity=".35" stroke-width="2"/>
+          <path d="M145 340C88 278 148 204 251 142S468 22 584 18" fill="none" stroke="#efbd96" stroke-opacity=".24" stroke-width="4"/>
+          <circle cx="90" cy="224" r="24" fill="#f4a15f" opacity=".32" filter="url(#orbitBlur)"/>
+          <circle cx="90" cy="224" r="10" fill="url(#orbitGlow)"/><circle cx="90" cy="224" r="3.2" fill="#fff8ee"/>
+        </svg>
         <div class="editor">
           <div class="editor-head"><span class="lights"><i></i><i></i><i></i></span><b>HelloController.java</b><small>JAVA</small></div>
           <div class="editor-body">
@@ -58,19 +69,25 @@ const code = [
         <svg viewBox="0 0 390 250" role="img">
           <defs>
             <linearGradient id="topFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffbf73"/><stop offset=".5" stop-color="#e88e3e"/><stop offset="1" stop-color="#9e5526"/></linearGradient>
-            <linearGradient id="sideFace" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f3a85e" stop-opacity=".8"/><stop offset="1" stop-color="#80502e" stop-opacity=".18"/></linearGradient>
+            <linearGradient id="sideFace" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc27f" stop-opacity=".9"/><stop offset=".45" stop-color="#c98247" stop-opacity=".56"/><stop offset="1" stop-color="#80502e" stop-opacity=".12"/></linearGradient>
+            <linearGradient id="glassFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0b5" stop-opacity=".58"/><stop offset=".45" stop-color="#d99456" stop-opacity=".2"/><stop offset="1" stop-color="#fff0d8" stop-opacity=".04"/></linearGradient>
+            <radialGradient id="coreLight"><stop stop-color="#fff4d5"/><stop offset=".3" stop-color="#ffb45e" stop-opacity=".9"/><stop offset="1" stop-color="#ed913d" stop-opacity="0"/></radialGradient>
             <filter id="glow"><feGaussianBlur stdDeviation="8"/></filter>
+            <filter id="softGlow"><feGaussianBlur stdDeviation="3"/></filter>
           </defs>
-          <ellipse cx="194" cy="208" rx="112" ry="17" fill="#e78e43" opacity=".15" filter="url(#glow)"/>
+          <ellipse cx="194" cy="208" rx="125" ry="23" fill="#e78e43" opacity=".2" filter="url(#glow)"/>
+          <ellipse cx="194" cy="76" rx="75" ry="34" fill="url(#coreLight)" opacity=".52" filter="url(#softGlow)"/>
           <g fill="none" stroke="#d88c4b" opacity=".24"><path d="M25 95 190 10 365 95 194 184z"/><path d="M25 132 190 47 365 132 194 221z"/></g>
           <g>
-            <path d="M83 151 193 96 307 151 194 210z" fill="#292b29" stroke="#b77c48" stroke-opacity=".6"/>
-            <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" opacity=".55"/><path d="M307 151v15l-113 58v-14z" fill="#8a633f" opacity=".28"/>
-            <path d="M83 112 193 57 307 112 194 171z" fill="#6d6255" fill-opacity=".48" stroke="#d69b62" stroke-opacity=".65"/>
-            <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" opacity=".65"/><path d="M307 112v17l-113 58v-16z" fill="#a56e3d" opacity=".38"/>
-            <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffc17c" stroke-width="1.5"/>
-            <path d="M83 72v17l111 59V132z" fill="#b66b32" opacity=".8"/><path d="M307 72v17l-113 59V132z" fill="#8e542d" opacity=".75"/>
-            <path d="M164 68 193 53 224 69 194 85z" fill="#ffe0a6" opacity=".9"/><path d="M174 69 193 59 213 69 194 79z" fill="#ed9b4e"/><path d="M184 69 193 64 203 69 194 74z" fill="#fff0c9"/>
+            <path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
+            <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" opacity=".62" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" opacity=".38" stroke="#e5ad79" stroke-opacity=".3"/>
+            <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
+            <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" opacity=".8" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" opacity=".48" stroke="#f4c08b" stroke-opacity=".35"/>
+            <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffd39d" stroke-width="2"/>
+            <path d="M83 72v17l111 59V132z" fill="#d68a49" opacity=".86" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" opacity=".82" stroke="#ffce91" stroke-opacity=".35"/>
+            <path d="M92 72 193 22 296 72" fill="none" stroke="#fff0d3" stroke-opacity=".72" stroke-width="2"/>
+            <path d="M164 68 193 53 224 69 194 85z" fill="#ffe0a6" opacity=".95"/><path d="M174 69 193 59 213 69 194 79z" fill="#ed9b4e"/><path d="M184 69 193 64 203 69 194 74z" fill="#fff8df"/>
+            <path d="M193 17 193 57" stroke="#fff1d5" stroke-opacity=".65" stroke-width="1.5"/>
           </g>
           <g fill="none" stroke="#e7a05d" stroke-width="1" opacity=".5"><path d="M83 72 45 91M307 72l34 18M83 151l-35 18M307 151l35 18"/></g>
         </svg>
@@ -86,8 +103,8 @@ const code = [
   <section class="performance">
     <div class="performance-inner">
       <div class="performance-intro"><h2>性能，自己说话。</h2><p>基于真实测试，见证轻量的力量。</p><a href="/feat/appendix/benchmark/">查看完整报告 <span>→</span></a></div>
-      <div class="metric"><strong>158,588</strong><b>Requests / Second</b></div>
-      <div class="metric"><strong>0.83ms</strong><b>Average Latency</b></div>
+      <div class="metric"><div class="metric-value"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 25 12 17l5 4 10-12M20 9h7v7" /><path d="M5 29h23" class="baseline"/></svg><strong>158,588</strong></div><b>Requests / Second</b></div>
+      <div class="metric"><div class="metric-value"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m18 2-12 17h9l-1 11 13-19h-9z" /></svg><strong>0.83ms</strong></div><b>Average Latency</b></div>
       <div class="sparkline"><svg viewBox="0 0 260 105" preserveAspectRatio="none" aria-label="性能趋势装饰曲线"><defs><linearGradient id="areaFill" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#edaa70" stop-opacity=".3"/><stop offset="1" stop-color="#edaa70" stop-opacity="0"/></linearGradient></defs><path class="area" d="M0 88 C28 88 30 64 58 68 S89 48 113 54 S147 40 166 47 S199 28 218 16 S242 12 260 4V105H0Z"/><path class="line" d="M0 88 C28 88 30 64 58 68 S89 48 113 54 S147 40 166 47 S199 28 218 16 S242 12 260 4"/><circle cx="160" cy="47" r="6"/></svg></div>
     </div>
   </section>
@@ -111,9 +128,10 @@ const code = [
 .lead{margin:19px 0 25px;font-size:20px;color:#252521;letter-spacing:.01em}
 .button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 31px;border-radius:30px;background:linear-gradient(105deg,#ef9348,#d96519);box-shadow:0 5px 12px #d86d2525;color:white;text-decoration:none;font-size:14px;font-weight:700}
 .hero-visual{height:300px;position:relative;display:flex;align-items:center;justify-content:center}
-.orbit{position:absolute;width:620px;height:215px;border:3px solid #efc9a7;opacity:.32;border-radius:50%;transform:rotate(-25deg)}
-.orbit-b{width:570px;height:160px;transform:rotate(-39deg);opacity:.38}
-.orbit-point{position:absolute;left:3%;top:55%;width:12px;height:12px;border-radius:50%;background:#f6a15c;box-shadow:0 0 12px 6px #f5a05b80}
+.orbit{display:none}
+.orbit-art{position:absolute;width:145%;height:125%;left:-20%;top:-12%;overflow:visible;pointer-events:none}
+.orbit-b{display:none}
+.orbit-point{display:none}
 .editor{z-index:1;width:100%;max-width:452px;height:270px;border:1px solid #4a4a47;border-radius:12px;background:linear-gradient(135deg,#292a29,#202120);box-shadow:0 24px 38px #29241d38;overflow:hidden}
 .editor-head{height:43px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;padding:0 14px;gap:22px;color:#eee;font-size:12px}
 .lights{display:flex;gap:7px}.lights i{width:11px;height:11px;border-radius:50%;background:#fa675d}.lights i:nth-child(2){background:#f5bd4f}.lights i:nth-child(3){background:#54c45b}
@@ -127,7 +145,7 @@ const code = [
 .workflow-intro h2,.performance-intro h2{font-size:27px;letter-spacing:-.04em;margin:0 0 11px;font-weight:750}
 .workflow-intro p,.performance-intro p{font-size:15px;color:#777;margin:0 0 17px}
 .workflow-intro a,.performance-intro a{font-size:13px;color:#d86b20;text-decoration:none;font-weight:650}
-.step{height:144px;border:1px solid #eeeae5;border-radius:15px;background:linear-gradient(145deg,#fbf9f6,#f8f5f1);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}
+.step{height:144px;border:1px solid #eeeae5;border-radius:15px;background:linear-gradient(145deg,#fbf9f6,#f8f5f1);box-shadow:0 5px 18px #7b5a3b08;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}
 .step-icon{height:46px;color:#e77925}.step-icon svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
 .step b{font-size:18px}.step small{font-size:14px;color:#777}
 .arrow{color:#bdbbb7;font-size:28px;text-align:center}
@@ -138,7 +156,8 @@ const code = [
 .architecture-copy i{display:block;width:39px;height:1px;background:#b78b66;margin:20px 0}
 .architecture-copy p{font-size:16px;line-height:1.55;color:#c8c6c0;margin:0}
 .stack-art{height:220px;display:flex;align-items:center;justify-content:center;position:relative}
-.stack-art svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 10px 12px #e48b3b18)}
+.stack-art svg{width:100%;height:100%;overflow:visible;filter:drop-shadow(0 12px 16px #e48b3b30)}
+.stack-art:after{content:"";position:absolute;inset:18% 17%;background:radial-gradient(ellipse,#f5a65b1c,transparent 68%);filter:blur(10px);pointer-events:none}
 .module-list{display:flex;flex-direction:column;gap:10px;padding-left:5px;position:relative}
 .module-list:before{content:"";position:absolute;left:-15px;top:34px;bottom:34px;width:1px;background:#b17b4e55}
 .module{height:66px;border:1px solid #ffffff24;border-radius:11px;background:linear-gradient(110deg,#ffffff0b,#ffffff05);display:flex;align-items:center;gap:13px;padding:0 14px;position:relative}
@@ -150,8 +169,11 @@ const code = [
 .performance{height:178px;background:#fff}
 .performance-inner{width:min(1048px,calc(100% - 64px));height:100%;margin:auto;display:grid;grid-template-columns:1.12fr .78fr .92fr 1fr;align-items:center;gap:20px}
 .performance-intro h2{font-size:25px;margin-bottom:10px}.performance-intro p{font-size:14px;margin-bottom:12px}
-.metric{height:112px;border-radius:15px;background:linear-gradient(130deg,#faf6f1,#f8f3ed);display:flex;flex-direction:column;justify-content:center;padding:0 24px;position:relative}
-.metric strong{font-size:34px;letter-spacing:-.04em;white-space:nowrap}.metric b{font-size:14px;color:#666;font-weight:500;margin-top:3px;white-space:nowrap}
+.metric{height:112px;border:1px solid #f4eee7;border-radius:15px;background:linear-gradient(130deg,#faf6f1,#f8f3ed);display:flex;flex-direction:column;justify-content:center;padding:0 22px;position:relative;box-shadow:0 5px 18px #6e4d2a08}
+.metric-value{display:flex;align-items:center;gap:9px}
+.metric-value svg{width:31px;height:31px;flex:none;fill:none;stroke:#e77c2b;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
+.metric-value svg .baseline{stroke:#aaa49d;stroke-width:2}
+.metric strong{font-size:33px;letter-spacing:-.04em;white-space:nowrap}.metric b{font-size:14px;color:#666;font-weight:500;margin-top:3px;white-space:nowrap}
 .sparkline{height:112px;align-self:center}.sparkline svg{width:100%;height:100%;overflow:visible}.sparkline .area{fill:url(#areaFill)}.sparkline .line{fill:none;stroke:#edaa70;stroke-width:2.5}.sparkline circle{fill:#e9a36d;stroke:#fff;stroke-width:3}
 .closing{height:100px;padding:0 40px;background:#fff}
 .closing-inner{width:min(1088px,100%);height:100%;margin:auto;border-radius:14px;background:linear-gradient(105deg,#faf4ed,#f7efe7);display:flex;align-items:center;padding:0 35px;gap:20px}
