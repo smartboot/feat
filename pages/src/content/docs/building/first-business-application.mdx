@@ -221,7 +221,7 @@ public class TaskController {
 
 第二，Controller 只负责把 HTTP 输入交给 Service，再把结果包装成 `RestResult`。任务如何生成编号、如何保存和删除，都留在 Service 中。这样以后把 Map 换成 MyBatis Mapper，Controller 的职责不需要跟着改变。
 
-路径参数使用 `/:id`，通过 `@PathParam("id")` 读取。请求体中的自定义 POJO 则可以直接作为方法参数，Feat Cloud 会根据 JSON 请求体创建对象。更多请求绑定规则见 [Controller 与请求处理](/feat/cloud/controller/)。
+路径参数使用 `/:id`，通过 `@PathParam("id")` 读取。请求体中的自定义 POJO 则可以直接作为方法参数，Feat Cloud 会根据 JSON 请求体创建对象。更多请求绑定规则见 [Controller 与请求处理](/feat/cloud/http/)。
 
 ## 启动应用
 
