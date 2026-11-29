@@ -1,0 +1,239 @@
+---
+title: Feat Cloud 生产环境部署架构与运维实践
+description: 从单实例到多实例，梳理 Feat Cloud 的数据库、Session、缓存、入口代理、日志、健康探针和交付边界
+sidebar:
+  order: 10
+---
+
+本地启动一个 Feat Cloud 应用，只能证明代码能够运行。企业真正需要评估的是：实例重启会发生什么，多实例如何共享状态，数据库连接如何管理，入口流量如何保护，故障发生后团队能否及时发现并定位。
+
+这篇文章把已有的 Feat Cloud 能力和应用侧需要承担的工程责任放到同一张图里。它不是一套开箱即用的生产部署模板，也不会把演示项目中的能力说成框架默认能力。每个环节都会说明：Feat 已经提供什么、应用还需要实现什么，以及上线前应该验证什么。
+
+## 先理解生产环境的整体结构
+
+一个常见的 Feat Cloud 业务服务可以按下面的方式组织：
+
+```mermaid
+flowchart TB
+    User[浏览器 / 移动端 / 服务调用方]
+    Proxy[负载均衡 / 反向代理]
+    subgraph App[Feat Cloud 应用实例]
+      A[实例 A]
+      B[实例 B]
+    end
+    DB[(关系型数据库)]
+    Redis[(Redis)]
+    Logs[日志采集与检索]
+    Monitor[外部监控与告警]
+
+    User --> Proxy
+    Proxy --> A
+    Proxy --> B
+    A --> DB
+    B --> DB
+    A --> Redis
+    B --> Redis
+    A --> Logs
+    B --> Logs
+    A -. 应用指标 / 探针 .-> Monitor
+    B -. 应用指标 / 探针 .-> Monitor
+```
+
+图中有一条必须记住的边界：**Feat Cloud 负责应用运行和业务开发模型，不会自动替你把数据库、Redis、负载均衡、日志平台和监控系统变成高可用集群。**这些设施需要按企业现有平台选型、配置并验证。
+
+## 从单实例开始，而不是一开始就做集群
+
+第一阶段建议先以单实例交付，确认以下事情：
+
+- 应用能够通过 Maven 构建，并以可执行 JAR 或容器方式启动。
+- Controller 路由、Bean 注入和配置文件都已按预期生成。
+- 数据库连接、事务和关键业务接口可以正常工作。
+- 日志能够被部署平台收集。
+- 进程停止后，连接和其他资源能够按应用设计释放。
+
+Feat Cloud 的注解和配置会参与编译期代码生成。完成代码修改后，应重新构建，而不是只重启旧 JAR：
+
+```bash
+mvn clean package
+java -jar target/yourapp.jar
+```
+
+打包时需要特别留意 Java ServiceLoader 使用的服务发现文件：
+
+```text
+META-INF/services/tech.smartboot.feat.cloud.CloudService
+```
+
+如果使用 `maven-shade-plugin`，必须通过 `AppendingTransformer` 合并这个文件。否则生成的 CloudService 可能在打包时被覆盖，表现为应用进程能够启动，但预期路由没有注册。完整配置见[部署与交付](/feat/cloud/deployment/)。
+
+单实例稳定后，再决定是否需要多实例。不要把“容器可以启动多个副本”当成“应用已经支持水平扩展”。
+
+## 多实例首先要解决状态共享
+
+多实例架构中，最容易被忽略的不是负载均衡，而是状态到底存在哪里。
+
+### Session：需要跨实例保持会话时使用 Redis
+
+Feat Cloud 默认使用本地内存 Session。它适合开发、单机和不要求重启保留会话的应用；实例重启后会话丢失，不同实例之间也不共享。
+
+需要多实例共享 Session 时，可以配置 Redis：
+
+```yaml title="feat-prod.yml"
+server:
+  session:
+    store-type: redis
+    timeout: 1800
+
+feat:
+  redis:
+    address: redis.internal:6379
+    password: ${REDIS_PASSWORD}
+```
+
+这里有两个容易遗漏的前提：
+
+1. `server.session.store-type: redis` 与 `feat.redis` 必须同时配置，否则生成代码会尝试获取不存在的 `redisun` Bean。
+2. `feat.redis.address` 是编译期写入生成代码的字面值，不支持 `${...}` 占位符；需要按环境区分地址时，应使用对应的 Profile 配置。密码等可选字段支持占位符。
+
+修改 Profile 配置后要重新构建。具体配置和边界见 [Session 与请求状态](/feat/cloud/session/)。
+
+### Token：Redis Session 不会自动共享你的 Token
+
+Session 和 Token 是两种不同的状态模型。应用如果自己实现了 Token 登录，必须单独确认 Token 存储是否跨实例共享、如何过期、如何注销，以及密码修改后如何使旧 Token 失效。
+
+Feat Plus 演示项目使用进程内 TokenStore，因此它适合本地体验和阅读认证流程，但不能直接作为多实例 Token 存储方案。接入 Redis Session 并不会自动把应用自定义的 TokenStore 迁移到 Redis。
+
+### 业务缓存：不要把缓存误认为持久化
+
+Feat 没有内置通用缓存抽象，也没有 `@Cacheable` 注解。业务缓存需要应用自己定义契约、后端、TTL 和主动失效规则。
+
+如果多个实例需要共享业务缓存，可以采用 Redis 后端；同时要验证缓存键前缀、过期策略、写后失效和 Redis 不可用时的处理方式。不要在 Redis 连接失败时静默切回每个实例各自的内存缓存，否则同一个业务请求可能在不同实例读到不同结果。
+
+Session 与业务缓存可以共用 Redis 服务，但建议使用不同的数据库或键前缀，并分别观察容量和访问情况。具体实现模式见[业务缓存](/feat/cloud/cache/)。
+
+## 数据库连接与事务边界
+
+数据库通常是业务服务最重要的共享状态。生产评估时，不要只验证“能查到一条记录”，还要确认连接、事务和失败路径。
+
+### 数据库接入
+
+Feat Cloud 通过 MyBatis 集成数据库。请先按[MyBatis 集成](/feat/cloud/mybatis/)配置 Mapper、数据源和 SQL，再根据当前使用的驱动与数据库版本验证连接池行为。
+
+需要特别注意：当前 AOT 对 MyBatis 数据源重建有明确支持边界，不能假设任意自定义 DataSource 配置都会被完整复制。使用外部数据源、连接池或自定义 MyBatis Configuration 时，应对照文档确认支持范围，并在目标环境验证。
+
+### 多表写入必须明确事务边界
+
+Feat Cloud 注入的 Mapper 与手动创建的 `SqlSession` 不是同一套事务上下文。注入的 Mapper 方法会自动提交；如果一个业务操作要写多张表，不能一边使用注入的 Mapper，一边以为它们会自动加入手动事务。
+
+需要事务时，应按 MyBatis 文档中的会话与事务示例创建非自动提交的 Session，在事务体内统一通过 `session.getMapper(...)` 执行操作，并负责提交、回滚和关闭 Session。不要吞掉异常后返回成功，也不要在事务外提前清理缓存。
+
+事务的具体约束和模板见 [MyBatis 集成：会话与事务](/feat/cloud/mybatis/)。
+
+### 连接数要按副本总量计算
+
+部署副本数增加时，每个实例的数据库连接池也会增加。评估时应把“实例数 × 单实例最大连接数”放在数据库的连接上限内统一核算，同时为管理连接、迁移任务和其他应用预留空间。不要只看单实例连接池配置就判断数据库容量足够。
+
+## 配置、密钥与环境隔离
+
+Feat Cloud 的配置分为启动配置、编译期配置和运行时外部值，三者不能混为一谈：
+
+| 配置来源 | 主要用途 | 变更后需要什么 |
+|---|---|---|
+| `CloudOptions` | 端口、服务加载范围、静态资源等本次启动行为 | 重新启动应用 |
+| `feat.yml` / `feat-{env}.yml` | 参与 AOT 生成的框架与集成配置 | 重新构建应用 |
+| JVM 系统属性 / 环境变量 | 运行时注入的外部值和密钥 | 按应用配置方式更新并重启或刷新使用方 |
+
+例如，数据库密码不应直接写入提交到仓库的明文配置。可以在环境配置中使用受支持的占位符，再由部署环境提供对应的系统属性或环境变量。
+
+但不能因此假设所有配置都支持运行时占位符：Redis 的 `address` 就是编译期字面值。每个配置键应以对应专题中的说明为准。
+
+Profile 的文件命名、激活方式和优先级见[启动配置与环境配置](/feat/cloud/options/)。
+
+## 入口代理、HTTPS 与请求限制
+
+企业部署通常会在 Feat Cloud 前面放置负载均衡器或反向代理。这里需要明确 TLS 在哪里终止：
+
+- **由 Feat 终止 TLS：**按 [HTTPS 配置](/feat/server/https/) 配置证书、密钥和 TLS 参数。
+- **由可信反向代理终止 TLS：**代理到应用之间的链路仍应按网络边界保护；应用若需要原始客户端 IP、外部协议或外部 Host，应明确设计可信转发头的读取和校验逻辑。
+
+不要默认 Feat 会自动信任并解析所有 `X-Forwarded-For`、`X-Forwarded-Proto` 或 `X-Forwarded-Host`。也不要把 `proxyProtocolSupport()` 当成 HTTP 转发头解析开关；它处理的是 PROXY protocol，两者不是一回事。
+
+对外服务还应检查请求体大小、Header 数量和空闲连接超时等限制，并按业务实际需要配置。WAF、BasicAuth、请求限制和 HTTPS 的边界见[安全实践](/feat/practices/security/)。
+
+## 健康检查：存活不等于就绪
+
+容器平台通常至少需要区分两个问题：
+
+- **存活检查（Liveness）：**进程是否还活着，是否需要重启。
+- **就绪检查（Readiness）：**应用是否已完成启动，并且具备处理当前业务请求的条件。
+
+数据库短暂不可用时，存活检查是否应该失败，取决于应用的恢复策略；就绪检查则通常需要检查关键依赖是否可用。不要把两个端点都写成“只返回 200”，也不要让每次探针请求执行昂贵的全量业务查询。
+
+Feat Cloud 不会因为应用引入了框架就自动拥有统一的 `/health` 和 `/ready` 端点。探针应由业务应用按自己的依赖和恢复语义实现。Feat Plus 演示项目提供了 `/api/health`（不访问数据库）和 `/api/health/ready`（执行最小数据库往返）的实现，可用于阅读应用层的组织方式，但不是框架自动注册的端点。
+
+## 日志、指标与链路追踪
+
+### 日志
+
+Feat 内置轻量日志门面，默认通过 JDK `java.util.logging` 输出到控制台。可以用 `feat.log.level` 调整级别；生产环境通常让日志输出到 stdout，再交由容器运行时、systemd 或日志采集平台统一收集。
+
+内置日志实现不提供文件滚动或 ELK 接入。若业务需要结构化日志、日志关联字段或统一日志门面，应在应用层选择并验证自己的方案。
+
+**生产环境不要开启 `debug(true)`。**它会输出完整 HTTP 原始报文，可能包含 Cookie、Authorization 和其他敏感信息，而且不受普通日志级别控制。
+
+### 指标与链路追踪
+
+当前 Feat 文档没有定义内置 Prometheus 指标端点或 OpenTelemetry Tracing 的开箱即用能力。不要假设存在 `/metrics`、自动 Trace 传播或某个未在文档中出现的注解。
+
+企业如果需要请求量、延迟分布、错误率、数据库连接池、JVM 和外部调用指标，应明确选用应用埋点、Java Agent 或现有可观测性平台，并在实际依赖组合中验证。指标采集、Trace 传播、采样和告警规则属于部署方案的一部分，不是仅靠启用 Feat Cloud 就自动获得的能力。
+
+日志的配置和调试方法见[日志与可观测性](/feat/practices/logging/)。
+
+## 用真实环境验证，而不是只看启动成功
+
+建议把下面这些验证加入项目的交付流水线或发布前检查：
+
+| 验证项 | 应该观察什么 |
+|---|---|
+| Maven 构建 | 依赖版本一致，AOT 生成代码存在 |
+| 服务启动 | Bean 装配成功，预期路由已注册 |
+| HTTP 冒烟测试 | 关键接口的成功、参数错误、未授权和资源不存在分支 |
+| 数据库故障 | 连接失败时是否明确失败，恢复后应用是否按设计恢复 |
+| 事务回滚 | 中间步骤失败时，之前的写入是否真正回滚 |
+| Session | 本地模式重启后丢失是否符合预期；Redis 模式能否跨实例读取 |
+| Token | 多实例间是否共享，注销和过期是否一致 |
+| 缓存 | 写后失效、TTL、Redis 故障和实例间一致性 |
+| 健康探针 | Liveness 与 Readiness 是否表达不同语义 |
+| 日志 | 是否能从请求或业务标识定位一次失败，是否泄露敏感数据 |
+| 代理与 TLS | 外部协议、Host、客户端 IP 和证书链是否符合实际部署拓扑 |
+
+Feat 的测试实践建议直接启动真实服务，通过 HTTP 请求验证路由、参数绑定和响应行为。Cloud 应用还应覆盖编译期装配、Profile 和数据库集成。具体方法见[测试实践](/feat/practices/testing/)。
+
+## 企业评估时应明确的边界
+
+在决定将 Feat Cloud 用于正式业务之前，建议团队逐项确认：
+
+- 是否接受编译期生成，以及构建、IDE 和 CI 是否能稳定执行对应流程。
+- 是否已验证现有数据库、驱动、连接池和 MyBatis 配置。
+- 多实例所需的 Session、Token、缓存和其他状态是否都已共享或有明确的粘性路由策略。
+- 身份认证、权限、数据范围、审计和密钥管理是否由应用实现并经过测试。
+- 入口代理、TLS、日志、指标、Trace、告警和备份恢复是否接入团队现有平台。
+- Fat Jar、容器或 Native 产物是否在目标环境完成验证。
+- Feat Cloud License 是否已在技术评估阶段确认。
+
+如果现有系统依赖大量 Spring 专属扩展，不要只根据注解外观判断迁移成本。先选一个边界清晰的业务模块，用真实数据访问、权限和部署流程做端到端 POC，再决定是否扩大使用范围。
+
+Feat Core 与 Feat AI 采用 Apache 2.0；**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License**。授权安排应在正式技术选型阶段确认，具体流程见[赞助支持](/feat/sponsors/)。
+
+## 延伸阅读
+
+- [Feat Cloud 快速开始](/feat/cloud/)
+- [MyBatis 集成与事务](/feat/cloud/mybatis/)
+- [Session 与请求状态](/feat/cloud/session/)
+- [业务缓存](/feat/cloud/cache/)
+- [启动配置与环境配置](/feat/cloud/options/)
+- [部署与交付](/feat/cloud/deployment/)
+- [安全实践](/feat/practices/security/)
+- [日志与可观测性](/feat/practices/logging/)
+- [测试实践](/feat/practices/testing/)
+- [使用 AI 开发 Feat Cloud 应用](/feat/building/ai-coding-guide/)
