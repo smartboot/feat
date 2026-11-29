@@ -1,3 +1,74 @@
-.shadow {
-    box-shadow: 0 4px 8px 0 rgba(0, 0, 0, 0.2), 0 6px 20px 0 rgba(0, 0, 0, 0.19);
+/* Feat documentation theme: shared brand colors, book-like reading surface. */
+:root {
+  --feat-orange: #e77b2d;
+  --feat-orange-deep: #c95d1b;
+  --feat-ink: #282723;
+  --feat-muted: #77716a;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --sl-color-accent-low: #f8e8dc;
+  --sl-color-accent: #d96d25;
+  --sl-color-accent-high: #8c3f12;
+  --sl-color-white: #282723;
+  --sl-color-gray-1: #393732;
+  --sl-color-gray-2: #5d5952;
+  --sl-color-gray-3: #89837b;
+  --sl-color-gray-4: #c9c2b9;
+  --sl-color-gray-5: #e9e4dd;
+  --sl-color-gray-6: #f6f3ee;
+  --sl-color-black: #ffffff;
+  --sl-color-bg: #ffffff;
+  --sl-color-bg-nav: #fbf8f4;
+  --sl-color-bg-sidebar: #f8f6f2;
+  --sl-color-hairline: #e9e3db;
+  --sl-color-hairline-light: #f0ece6;
+  --sl-color-text: #393732;
+  --sl-color-text-accent: #c95d1b;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --sl-color-accent-low: #4a2d1d;
+  --sl-color-accent: #f0a15c;
+  --sl-color-accent-high: #ffd0a8;
+  --sl-color-text-accent: #f0a15c;
+}
+
+/* Header and navigation use the same warm neutral palette as the homepage. */
+.header { border-bottom: 1px solid var(--sl-color-hairline); }
+:root[data-theme='light'] .header { background: #fbf8f4; }
+.site-title { gap: 0.65rem; font-weight: 750; letter-spacing: -0.045em; }
+.site-title img { width: 1.8rem; height: 1.8rem; }
+.sidebar-pane { border-inline-end: 1px solid var(--sl-color-hairline-light); }
+.right-sidebar { border-inline-start: 1px solid var(--sl-color-hairline-light); }
+
+/* Keep article typography quiet and comfortable for long-form reading. */
+.sl-markdown-content { line-height: 1.85; }
+.sl-markdown-content h1, .sl-markdown-content h2, .sl-markdown-content h3, .sl-markdown-content h4 {
+  color: var(--sl-color-text);
+  letter-spacing: -0.025em;
+  font-weight: 700;
+}
+.sl-markdown-content h2 { margin-top: 2.35em; padding-bottom: 0.45em; border-bottom: 1px solid var(--sl-color-hairline-light); }
+.sl-markdown-content a:not([class]) { text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 45%, transparent); text-underline-offset: 0.2em; }
+.sl-markdown-content a:not([class]):hover { text-decoration-color: currentColor; }
+.sl-markdown-content strong { color: var(--sl-color-text); }
+
+/* Warm, restrained surfaces for callouts and tables; code remains high-contrast. */
+.sl-markdown-content .expressive-code { margin-block: 1.5rem; }
+.sl-markdown-content :not(pre) > code { border: 1px solid var(--sl-color-hairline); border-radius: 0.35rem; padding: 0.12em 0.35em; }
+.sl-markdown-content blockquote { border-inline-start-color: var(--sl-color-accent); }
+.sl-markdown-content table { font-size: 0.94em; }
+.sl-markdown-content th { background: var(--sl-color-bg-sidebar); }
+.sl-markdown-content hr { border-color: var(--sl-color-hairline); }
+.pagination-links a { border-color: var(--sl-color-hairline); border-radius: 0.75rem; transition: border-color 180ms ease, background-color 180ms ease; }
+.pagination-links a:hover { border-color: var(--sl-color-accent); background: var(--sl-color-bg-sidebar); }
+
+/* Keyboard focus remains clearly visible against both themes. */
+:focus-visible { outline-color: var(--sl-color-accent); outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
 }

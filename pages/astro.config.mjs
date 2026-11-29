@@ -105,7 +105,7 @@ export default defineConfig({
                     threshold: 20,
                     borderRadius: '50',
                     showProgressRing: true,
-                    progressRingColor: '#ff6b6b',
+                    progressRingColor: '#e77b2d',
                 })
             ],
             defaultLocale: 'root',
