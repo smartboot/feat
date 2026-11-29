@@ -345,7 +345,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 本轮对照 master 当前源码、Feat AI 文档和 v2.5.0（孵化中）版本记录，调整 AI 文档的知识路径，并补充 Agent Harness 说明：
 
-- ai/index.mdx：去掉 Quick Start 中的 Starlight Tabs，改为适合连续阅读和 PDF 导出的本地 Ollama / 云端模型两种普通章节；按 Chat、Embedding、Agent、Memory、Agent Harness、工具扩展组织后续学习入口。
+- ai/index.mdx：去掉 Quick Start 中的 Starlight Tabs，改为适合连续阅读和 PDF 导出的本地 Ollama / 云端模型两种普通章节；按 Chat、Embedding、Agent、Memory、MCP 组织稳定学习入口，孵化能力单独标注。
 - ai/chat.mdx：补充 ChatStreamListener.onChunk(ChatChunk) 结构化数据块回调，说明流式 Future 的取消行为，并明确取消后不会继续触发回调。
 - ai/agent.mdx：明确 FeatAI.agent(...) 对应 FeatAgent 的 ReAct 使用方式，并将它与 Agent Harness 的独立装配模型区分。
 - 新增 appendix/agent-harness.mdx：按执行流程介绍 AgentLoop、ToolRuntime、ToolSpec、ToolPolicy、ApprovalGate、ContextEngine、SessionStore 与 Verifier；补充最小示例、预算、终态、审批、取消和恢复边界。
@@ -503,3 +503,16 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 从 AI 主学习路径中移除重复的 Agent Harness 入口，只在“孵化中的能力”部分保留一次入口。
 - 将第一个业务应用教程中的旧章节名称“Controller 与请求处理”更新为当前页面名称“HTTP 接口与响应”。
 - 这轮发现 Astro 构建成功不等于站内链接均有效；后续验收需要单独执行链接目标存在性检查。
+
+
+### 本轮追加：主线准确性与站内链接复核
+
+- 修复 Agent Harness 移至 `appendix/agent-harness.mdx` 后，AI 导读、Agent 教程和 MCP 教程残留的旧链接。
+- 删除 AI 导读中重复的 Chat / chatStream API 对照内容；完整响应、流式回调、Future 语义和取消行为以 `ai/chat.mdx` 为唯一说明入口。
+- 将 AI 导读的章节标题改为“孵化中的能力”，并明确 Agent Harness 当前属于 Feat v2.5.0 孵化范围。
+- 更新 AI 编程指南和第一个业务应用教程中的旧页面名称。
+- 对当前 50 篇 MDX 中 `/feat/...` 形式的 Markdown 站内链接逐页检查，链接目标均能对应到现存文档页或公开模板文件。该检查验证目标存在，不替代浏览器端锚点、图片和导航交互检查。
+- 对照当前 Feat Core Router、Feat Cloud AOT 和 Feat AI 源码抽查了 Router 的 HTTP 方法回退、HTTP/1.x 与 HTTP/2 处理器选择时机、拦截器同步推进边界，以及 `@Autowired` setter / 反射回退、`@Value` setter 要求和 AgentTool API。
+- 未发现需要在本轮继续合并的独立专题；当前阶段以修正事实和入口为主，不为减少页面数量强行合并。
+
+**验证状态：**最新提交 `40d6998` 的 Astro build 正在 GitHub Actions 执行；完成后再更新最终状态。
