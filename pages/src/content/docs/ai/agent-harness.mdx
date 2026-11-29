@@ -57,7 +57,7 @@ Harness 自己负责推进流程。模型循环、工具运行时、上下文策
 | SessionStore | 追加和读取一次会话的执行事件 |
 | Verifier | 在最终答案交付前执行可判定的机械检查 |
 
-这种拆分让模型协议、工具实现和业务安全策略不必全部塞进同一个 Agent 类中。
+这种拆分让模型协议、工具实现和业务安全策略不必全部塞进同一个 Agent 类中。外部 MCP Server 提供的工具也可以通过 McpTool 适配为 AgentTool，再为每个工具声明 ToolSpec 并注册到 ToolRuntime；具体见 [MCP 工具接入](/feat/ai/mcp-tools/)。
 
 ## 构建一个最小 Harness
 
