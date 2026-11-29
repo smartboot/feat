@@ -144,7 +144,7 @@ ChatModel 提供普通调用和流式调用。两者都返回 CompletableFuture�
 
 | 方法 | 返回值 | 适用场景 |
 |------|--------|----------|
-| chat(...) | CompletableFuture<ChatResponse> | 需要完整结果后再处理，如后台任务、数据提取 |
+| chat(...) | CompletableFuture&lt;ChatResponse&gt; | 需要完整结果后再处理，如后台任务、数据提取 |
 | chatStream(...) | CompletableFuture<ChatResponse>（v2.5.0 起；更早版本为 void） | 需要实时消费片段，如终端输出、前端打字机效果 |
 
 关于流式回调、取消请求和不同 API 规范的细节，请继续阅读[对话模型](/feat/ai/chat/)。
