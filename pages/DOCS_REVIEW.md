@@ -7,7 +7,7 @@
 
 Router 文档曾在 PR #9 拆分为使用、匹配、拦截器和 Session 四个主题。本次文档减法重构将这四部分重新整合为一篇「Router 与请求处理」，按请求链路组织路由注册、匹配、拦截器、异步处理和 Session；只合并文档，不修改 Router 实现代码。
 
-文档工程仍有一个构建可重复性问题：`pages/package.json` 与 `pages/package-lock.json` 的根依赖声明不一致，因此不应使用 `npm ci` 作为验证命令。GitHub Actions 使用当前工作流的安装方式构建；本轮最新提交的 CI 结果尚待完成，不能提前标记为通过。
+文档工程仍有一个构建可重复性问题：`pages/package.json` 与 `pages/package-lock.json` 的根依赖声明不一致，因此不应使用 `npm ci` 作为验证命令。GitHub Actions 使用当前工作流的安装方式构建；提交 `45fa9a3` 的 Astro build 已通过。由于锁文件漂移仍存在，不能据此推断 `npm ci` 可用。
 
 ## 已确认问题
 
@@ -515,4 +515,4 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 对照当前 Feat Core Router、Feat Cloud AOT 和 Feat AI 源码抽查了 Router 的 HTTP 方法回退、HTTP/1.x 与 HTTP/2 处理器选择时机、拦截器同步推进边界，以及 `@Autowired` setter / 反射回退、`@Value` setter 要求和 AgentTool API。
 - 未发现需要在本轮继续合并的独立专题；当前阶段以修正事实和入口为主，不为减少页面数量强行合并。
 
-**验证状态：**最新提交 `40d6998` 的 Astro build 正在 GitHub Actions 执行；完成后再更新最终状态。
+**验证状态：**提交 `45fa9a3` 的 GitHub Actions Astro build 已通过。尚未完成浏览器端人工检查，也未检查最终部署产物中的 `llms.txt` / `llms-full.txt`。
