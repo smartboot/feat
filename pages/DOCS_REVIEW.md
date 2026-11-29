@@ -358,6 +358,8 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - AgentHarness.resumeAsync(...) 目前是 best-effort 重建，原生 tool_calls 的完整配对关系尚不能无损恢复。
 - cancel(sessionId) 在下一步边界生效；SimpleToolRuntime 的超时不会强制终止工具内部线程。
 - NativeToolCallLoop 当前每轮只消费第一个 tool_call。
+- Harness 预算在 step 边界检查；maxMillis 不会强制中断进行中的模型或工具调用。Token 预算使用模型响应携带的 Usage，Provider 未返回用量时该步按 0 计入。
+- HarnessResult.isResumable() 仅对 MAX_STEPS、BUDGET_EXCEEDED、CANCELLED、DENIED 返回 true；UNVERIFIED 和 ERROR 不可续跑。
 - ToolSpec 默认 Effect 是 READ；写操作和命令执行必须显式声明副作用等级，不能依赖默认注册行为。
 - 默认 ApprovalGate.DENY_ALL；默认 Verifier.NONE 不执行外部机械验收。
 - ChatStreamListener 当前包含 onChunk(ChatChunk)，旧文档只介绍了文本、推理、完成和错误回调。
