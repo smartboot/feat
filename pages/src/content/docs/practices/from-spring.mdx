@@ -5,8 +5,6 @@ sidebar:
   order: 6
 ---
 
-import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
-
 Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发模型刻意保持了熟悉的形状：Controller、Bean、依赖注入、配置文件都在。这一页给你一张逐项对照的地图，并标出**不能照搬**的差异点——这些才是迁移时的真实成本所在。
 
 ## 注解对照表
@@ -26,8 +24,7 @@ Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发
 
 一个最小对照示例：
 
-<Tabs>
-<TabItem value="spring" label="Spring Boot">
+### Spring Boot 写法
 
 ```java
 @RestController
@@ -44,8 +41,7 @@ public class UserController {
 }
 ```
 
-</TabItem>
-<TabItem value="feat" label="Feat Cloud">
+### Feat Cloud 写法
 
 ```java
 @Controller("users")
@@ -54,15 +50,14 @@ public class UserController {
     @Autowired
     private UserService userService;
 
-    @RequestMapping("/:id")
+    @RequestMapping(value = "/:id", method = RequestMethod.GET)
     public RestResult<User> get(@PathParam("id") Long id) {
         return RestResult.ok(userService.find(id));
     }
 }
 ```
 
-</TabItem>
-</Tabs>
+两段代码表达的是同一件事：读取用户 ID，调用同一个业务服务，再返回用户数据。差异不只在注解名称：Feat Cloud 的类级路径前缀写在 `@Controller("users")`，HTTP 方法通过 `RequestMapping.method` 指定，统一响应体使用 `RestResult`。此外，Feat Cloud 的路由和常规装配代码在编译期生成。
 
 ## 配置体系对照
 
