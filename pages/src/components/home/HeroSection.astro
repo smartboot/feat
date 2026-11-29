@@ -3,21 +3,25 @@ import TerminalEditor from './TerminalEditor.astro';
 
 const javaCode = `<span class="keyword">package</span> <span class="class">com.example</span>;
 
-<span class="keyword">import</span> <span class="class">tech.smartboot.feat.Feat</span>;
+<span class="keyword">import</span> <span class="class">tech.smartboot.feat.cloud.annotation.Controller</span>;
+<span class="keyword">import</span> <span class="class">tech.smartboot.feat.cloud.annotation.RequestMapping</span>;
 
-<span class="comment">// 一个最小的 Feat Core 服务示例</span>
-<span class="keyword">public</span> <span class="keyword">class</span> <span class="class">HelloWorld</span> {
+<span class="comment">// 一个最小的 Feat Cloud Controller</span>
+<span class="keyword">public</span> <span class="keyword">class</span> <span class="class">HelloController</span> {
 
-    <span class="keyword">public</span> <span class="keyword">static</span> <span class="keyword">void</span> <span class="function">main</span>(<span class="type">String</span>[] args) {
-        <span class="class">Feat</span>.<span class="function">httpServer</span>()
-                .<span class="function">httpHandler</span>(request -> request.<span class="function">getResponse</span>().<span class="function">write</span>(<span class="string">"Hello Feat"</span>))
-                .<span class="function">listen</span>(<span class="number">8080</span>);
+    <span class="annotation">@Controller</span>
+    <span class="keyword">public</span> <span class="keyword">class</span> <span class="class">HelloController</span> {
+
+        <span class="annotation">@RequestMapping</span>(<span class="string">"/hello"</span>)
+        <span class="keyword">public</span> <span class="type">String</span> <span class="function">hello</span>() {
+            <span class="keyword">return</span> <span class="string">"hello Feat Cloud"</span>;
+        }
     }
 }`;
 
 const codeFiles = [
   {
-    name: 'HelloWorld.java',
+    name: 'HelloController.java',
     icon: 'java' as const,
     content: javaCode,
     lineCount: javaCode.split('\n').length,
@@ -34,17 +38,17 @@ const codeFiles = [
     <div class="hero-content">
       <div class="hero-badge">
         <span class="badge-dot"></span>
-        <span>面向 AI 时代的 Java 应用开发</span>
+        <span>面向企业 Java 业务应用开发</span>
       </div>
       <h1 class="hero-title">
-        <span class="title-highlight">Feat</span>
-        <span class="title-sub">Java Web 服务开发框架</span>
+        <span class="title-highlight">Feat Cloud</span>
+        <span class="title-sub">把云原生写进编译期</span>
       </h1>
 
       <p class="hero-tagline">
-        轻量 HTTP Runtime，编译期生成业务应用。
+        用熟悉的 Controller、Bean 和依赖注入组织业务代码。
         <span class="tagline-divider"></span>
-        <span class="tagline-secondary">从网络服务、AI 能力到企业级 Web 应用，沿着一条清晰的技术路径构建。</span>
+        <span class="tagline-secondary">Feat Cloud 建立在 Feat AI 与 Feat Core 之上，把路由和常规装配前移到编译期。</span>
       </p>
 
       <div class="availability-pills" aria-label="开源许可与项目支持">
@@ -56,8 +60,8 @@ const codeFiles = [
 
 
       <div class="hero-actions">
-        <a href="./guides/" class="btn btn-primary">
-          <span>认识 Feat</span>
+        <a href="./cloud/" class="btn btn-primary">
+          <span>开始使用 Feat Cloud</span>
           <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M5 12h14M12 5l7 7-7 7"/>
           </svg>
@@ -82,7 +86,7 @@ const codeFiles = [
             <span></span>
             <span></span>
           </div>
-          <span class="code-filename">HelloWorld.java</span>
+          <span class="code-filename">HelloController.java</span>
         </div>
         <div class="code-content">
           <TerminalEditor files={codeFiles} defaultFile={0} />
