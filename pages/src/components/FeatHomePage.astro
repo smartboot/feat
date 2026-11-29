@@ -139,7 +139,7 @@ const code = [
 .editor-body{padding:17px 24px}
 .code-row{height:29px;display:grid;grid-template-columns:38px 1fr;align-items:center;font:14px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
 .code-row>span{color:#9b9b95}.code-row code{color:#eee;font:inherit}
-.tok-annotation,.tok-keyword{color:#f0a15c}.tok-type{color:#a7d8df}.tok-string{color:#c6d98d}
+:global(.tok-annotation),:global(.tok-keyword){color:#f0a15c}:global(.tok-type){color:#a7d8df}:global(.tok-string){color:#c6d98d}
 .workflow{height:214px;border-top:1px solid #eeeae5;background:#fff}
 .workflow-inner{width:min(1048px,calc(100% - 64px));height:100%;margin:auto;display:grid;grid-template-columns:230px minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:12px}
 .workflow-intro h2,.performance-intro h2{font-size:27px;letter-spacing:-.04em;margin:0 0 11px;font-weight:750}
