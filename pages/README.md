@@ -64,6 +64,7 @@ pages/
 - 新发现的文档缺口登记到仓库根目录的 `pages/DOCS_GAPS.md`；全量审查结论记录在 `pages/DOCS_REVIEW.md`。
 - 页面内容尽量保持 Markdown/PDF 友好，避免为了网页交互而引入不必要的复杂组件。
 - `starlight-llms-txt` 会从文档内容生成面向 AI 工具的索引文件；新增、移动或重命名页面后，应检查构建产物中的 `llms.txt` 与 `llms-full.txt`。
+- 面向 Feat Cloud 业务项目的 AI 编程指南位于 `building/ai-coding-guide.mdx`；可复制的项目级 `AGENTS.md` 模板位于 `public/feat-cloud-AGENTS.md`。注意它与仓库根目录供框架贡献者使用的 `AGENTS.md` 不是同一份文件。
 
 ## 部署
 

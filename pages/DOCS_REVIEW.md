@@ -406,3 +406,16 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 当前文档树原有 54 篇 MDX，本轮新增 1 篇 Feat Plus 案例页，合计 55 篇。此前记录的 52 篇属于 2026-11-28 当时的历史盘点数字，不应覆盖为当前统计。
 
 **尚未验证：**本轮修改通过 GitHub 文件 API 写入分支，尚未执行本地 npm ci 或 Astro 构建。需要通过 PR CI 验证 Astro / Starlight 配置、页面编译、侧边栏和 llms.txt 生成；如 CI 不覆盖全部页面链接，还需另行检查。
+
+
+## 2026-11-29：AI 辅助 Feat Cloud 开发入口
+
+本轮将“开发者可读”与“AI 编程助手可用”作为同一套教材的目标，不另建一份脱离正文的 API 知识库。
+
+- 新增 `building/ai-coding-guide.mdx`：说明 AI 如何读取官方 `llms.txt` / `llms-full.txt`、确认项目版本和依赖、遵守 Feat Cloud 与 Spring Boot 的 API 边界，并按计划、编译、检查生成代码、启动和 HTTP 验证的顺序交付。
+- 新增静态文件 `pages/public/feat-cloud-AGENTS.md`：供业务项目直接复制为项目根目录的 `AGENTS.md`。它与仓库根目录现有的框架贡献者 `AGENTS.md` 区分，明确业务项目的授权、编码、构建和验证约束。
+- 在 Cloud 快速开始与业务应用学习入口加入 AI 编程指南链接。
+- 将 AI 编程指南加入 Starlight LLM 自定义知识集合。根目录 `llms.txt` / `llms-full.txt` 继续由 `starlight-llms-txt` 从 MDX 自动生成，不手工维护副本。
+- 当前文档树从 PR #50 合并后的 55 篇 MDX 增至 56 篇；可下载的 AGENTS 模板是静态资源，不计入 MDX 页数。
+
+**尚未验证：**本轮尚未执行 Astro 构建。需要通过 GitHub Actions 检查 MDX 编译、静态模板复制、侧边栏生成，以及新增 LLM 自定义集合是否被正确生成。业务模板本身不是可执行项目，不以单独编译作为验证方式。

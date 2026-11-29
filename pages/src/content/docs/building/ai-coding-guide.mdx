@@ -1,0 +1,195 @@
+---
+title: 使用 AI 开发 Feat Cloud 应用
+description: 为 Claude Code、Codex 等 AI 编程助手提供一套基于官方文档、真实 API 和可运行验证的 Feat Cloud 开发流程
+sidebar:
+  order: 3
+---
+
+AI 编程助手可以快速生成项目结构、Controller、Service 和数据访问代码。但使用一个不熟悉的框架时，代码“看起来合理”并不代表它真的能编译，更不代表运行时行为符合框架设计。
+
+Feat Cloud 尤其需要注意这一点。它使用熟悉的 Java 注解组织业务代码，但路由和常规装配由编译期处理器生成；它不是 Spring Boot 的兼容实现。AI 如果只根据 Spring 经验补全代码，很容易生成不存在的注解、错误的配置键，或者遗漏重新构建这一步。
+
+这篇指南的目标不是让 AI 替开发者做所有决定，而是让 AI **先获取正确的 Feat 知识，再生成代码，并用编译和运行结果证明代码可用**。
+
+## 先给 AI 正确的知识入口
+
+不要只对 AI 说“你会 Spring Boot，照着写就行”。开始任务前，先让它读取 Feat 的官方资料：
+
+- [Feat 文档索引 llms.txt](https://smartboot.tech/feat/llms.txt)：了解文档主题、模块和入口。
+- [Feat 全量文档 llms-full.txt](https://smartboot.tech/feat/llms-full.txt)：检索具体 API、配置、示例和限制。
+- [Feat Cloud 快速开始](/feat/cloud/)：确认项目依赖和最小启动方式。
+- [构建第一个业务应用](/feat/building/first-business-application/)：理解 Controller、Service 和 Bean 如何组成业务链路。
+- [编译期工作模型](/feat/cloud/runtime/)：理解代码生成、服务加载和重新构建要求。
+- [Bean 与依赖注入](/feat/cloud/bean/)与[Controller 与请求处理](/feat/cloud/controller/)：查找最常用的开发 API。
+- [故障排查](/feat/cloud/troubleshooting/)：遇到启动或生成问题时定位原因。
+
+llms 文件由文档站点构建时自动生成。维护文档时应修改对应的 Markdown / MDX 源文件，不要手工维护一份与页面内容分离的 llms 副本。
+
+### 给 AI 的第一条指令
+
+可以先把下面这段发给 AI 编程助手：
+
+> 我要使用 Feat Cloud 开发 Java 业务应用。请先阅读 Feat 官方文档索引 https://smartboot.tech/feat/llms.txt，并根据任务继续读取 https://smartboot.tech/feat/llms-full.txt 中相关章节。
+>
+> 不要把 Feat Cloud 当成 Spring Boot。开始编码前，先确认当前项目使用的 Feat 版本、依赖和现有代码结构；所有注解、配置键和 API 都必须能在当前版本的官方文档或源码中找到依据。文档没有说明时，不要猜测，先查源码或提出需要确认的问题。
+>
+> 实现时给出完整文件和必要的 Maven 配置。完成后执行 Maven 编译和相关测试；如果应用可以启动，再用 HTTP 请求验证关键接口。请报告实际执行过的命令、结果和未验证的部分，不要把“生成了代码”说成“功能已经验证”。
+
+## AI 开始编码前，先确认项目状态
+
+对于已有项目，AI 不应该先覆盖文件或重建工程。它应先检查：
+
+1. `pom.xml` 中 Feat 相关依赖、版本和 scope。
+2. 当前使用的是 Feat Cloud 还是 Feat Core。两者的编程模型不同。
+3. 项目 JDK、Maven 版本和目录结构。
+4. 已有的 `feat.yml`、Profile 配置、数据库访问和测试方式。
+5. 当前代码是否已经使用某个 Feat 版本的特定 API。
+
+对于新项目，先按[Feat Cloud 快速开始](/feat/cloud/)建立最小工程。依赖版本应使用官方文档或 Maven Central 中已经发布、且彼此一致的版本；不要把仓库开发分支中的 SNAPSHOT 版本直接当成正式发布版本，也不要混用不同版本的 `feat-cloud` 与 `feat-cloud-starter`。
+
+## 让 AI 避免最常见的框架误用
+
+Feat Cloud 的注解设计有意保持直观，但不能据此推断 Spring API 也存在。下面这些差异应该作为 AI 的硬约束：
+
+| 需求 | Feat Cloud 的写法 | 不要生成 |
+|---|---|---|
+| 声明 HTTP Controller | `@Controller` | `@RestController` |
+| 映射 HTTP 方法 | `@RequestMapping(value = "/x", method = RequestMethod.GET)` | `@GetMapping`、`@PostMapping` |
+| 读取路径参数 | `@PathParam("id")`，路径写 `/:id` 或 `/{id}` | `@PathVariable` |
+| 读取查询 / 表单 / JSON 字段 | `@Param("name")` | `@RequestParam` |
+| 声明受管理对象 | 类或工厂方法使用 `@Bean` | `@Service`、`@Component`、`@Repository` |
+| 注入 Bean | 字段上使用 `@Autowired` | 构造器注入或把注解放在 setter 上 |
+| 注入配置 | `@Value("${app.name}")` | `@Value("app.name")` |
+| 配置文件 | `feat.yml`、`feat-dev.yml` 等 | `application.yml` |
+| 请求上下文 | `tech.smartboot.feat.router.Context` | `HttpServletRequest`、`HttpServletResponse` |
+| 启动入口 | `FeatCloud.cloudServer().listen()` | Spring Application 启动方式 |
+
+这些是高频边界，不是完整 API 列表。遇到事务、Session、缓存、异步响应、拦截器等具体需求时，仍应读取对应专题，不能只根据这张表补全实现。
+
+### Bean 注入要同时考虑字段和 setter
+
+Feat Cloud 的 `@Autowired` 标在字段上，Bean 默认名称由类名首字母小写得到，注入按字段名查找。推荐为字段提供同名、同类型的 setter，让编译期生成代码直接调用 setter：
+
+```java
+@Bean
+public class TaskService {
+    public void createTask() {
+        // 业务逻辑
+    }
+}
+
+@Controller
+public class TaskController {
+    @Autowired
+    private TaskService taskService;
+
+    public void setTaskService(TaskService taskService) {
+        this.taskService = taskService;
+    }
+}
+```
+
+不要为了迎合其他框架的习惯擅自改成构造器注入，也不要把 `@Autowired` 放到 setter 方法上。更完整的名称匹配、注入顺序和生命周期说明见 [Bean 与依赖注入](/feat/cloud/bean/)。
+
+## 按照可验证的步骤完成任务
+
+建议让 AI 按照下面的节奏工作，而不是一次性生成大量未经验证的文件。
+
+### 1. 先给出实现计划
+
+先列出要新增或修改的文件、涉及的 Feat API、数据结构和验证方式。对于认证、权限、事务、数据范围等有安全影响的需求，先说明边界和关键决策，再开始实现。
+
+### 2. 先实现最小闭环
+
+先完成一个可以从 HTTP 请求进入 Controller、调用 Service 并返回结果的路径。确认这条路径能够编译和运行后，再增加数据库、缓存、认证、权限或第三方集成。
+
+不要为了展示功能而一次引入多个未经验证的组件。每增加一个基础设施，都应有对应配置、失败处理和验证步骤。
+
+### 3. 修改编译期输入后重新构建
+
+`@Controller`、`@Bean`、`@Autowired`、`@Value` 和 `feat.yml` 等内容参与编译期生成。修改后应重新构建：
+
+```bash
+mvn clean compile
+```
+
+只重启旧进程或旧 jar，不会让旧的生成代码自动更新。遇到配置修改没有生效时，优先检查是否重新生成了代码。
+
+### 4. 检查生成结果和启动日志
+
+构建后检查：
+
+- `target/generated-sources/annotations/` 下是否出现 Feat Cloud 生成的服务代码。
+- 启动日志中是否出现预期的路由注册信息。
+- Bean 是否成功装配，应用是否完成启动。
+- 修改的配置是否进入实际运行结果。
+
+如果生成代码不存在，不要先通过增加反射、手动注册路由等方式绕开问题；先检查 `feat-cloud-starter`、Maven 注解处理器和当前构建流程。
+
+### 5. 用真实请求验证业务行为
+
+对新增接口至少准备一组成功请求和一组失败请求。涉及数据库时，验证写入、读取、更新、删除和事务失败场景；涉及权限时，验证无身份、无权限和越权访问；涉及多实例时，明确验证状态是否真的共享。
+
+如果只执行了 `mvn compile`，就只能报告“编译通过”，不能报告接口或生产行为已经验证。
+
+## 可以直接复用的任务提示词
+
+下面的提示词适合在项目已有 Feat Cloud 工程中使用。将方括号中的需求替换为实际任务：
+
+```text
+请在当前项目中使用 Feat Cloud 实现：[描述业务需求]。
+
+开始前：
+1. 阅读项目根目录的 AGENTS.md（如果存在）。
+2. 检查 pom.xml，确认 Feat 版本、依赖 scope、JDK 和 Maven 版本。
+3. 阅读 Feat 官方 llms.txt，并检索 llms-full.txt 中与本任务相关的章节。
+4. 检查现有代码结构和配置，不要覆盖已有实现。
+5. 先列出实现计划、需要修改的文件和验证步骤。
+
+编码约束：
+- 只使用当前 Feat 版本真实存在的 API，不根据 Spring Boot 经验猜注解或配置。
+- Controller 负责 HTTP 输入输出，业务规则放在 Service。
+- Bean 使用 @Bean；依赖注入使用字段 @Autowired，并提供匹配的 setter。
+- 配置使用 feat.yml 和 Feat 支持的 @Value 占位符。
+- 不引入 Servlet API，不虚构全局异常处理、自动配置或其他框架能力。
+- 不硬编码密码、Token、数据库凭据或生产密钥。
+- 不修改或绕过 Feat Cloud License 校验。
+
+交付要求：
+- 给出完整、可编译的文件，不只给伪代码或局部片段。
+- 更新必要的配置、README 和测试。
+- 执行 mvn clean compile 和相关测试。
+- 在应用可运行时，用 HTTP 请求验证关键路径。
+- 最后列出实际验证结果、未验证项和已知限制。
+- 如果官方文档和当前源码都无法确认某个 API，不要编造实现，明确指出缺少的依据。
+```
+
+## 把项目规则放进 AGENTS.md
+
+每次开启新会话时重新解释框架约束，会浪费上下文，也容易让 AI 回到熟悉但不适用的 Spring 习惯。更稳妥的方式是在应用仓库根目录维护一份项目级 `AGENTS.md`，让编程助手在开始工作前自动读取项目约定。
+
+可以直接使用这份 [Feat Cloud 项目级 AGENTS.md 模板](/feat/feat-cloud-AGENTS.md)，复制到你自己的应用仓库根目录，再按项目实际情况补充数据库、目录结构、测试命令和部署约束。
+
+这份模板是给**使用 Feat Cloud 开发应用的仓库**使用的，不是 Feat 框架源码仓库的贡献者指南。若你正在修改 Feat 框架本身，应继续遵循仓库根目录现有的 `AGENTS.md`。
+
+## 让教材和 AI 形成反馈闭环
+
+AI 能否稳定生成 Feat 代码，最终应该看结果，而不是看它是否能复述文档。一个有效的反馈闭环是：
+
+1. AI 根据官方文档生成一个具体功能。
+2. Maven 编译、测试和 HTTP 验证暴露真实问题。
+3. 区分是 AI 使用错误、示例不完整、文档缺口还是框架实现问题。
+4. 将可复现的文档问题登记到仓库的 `DOCS_GAPS.md`，确认后回写权威页面。
+5. 后续再用同一任务验证 AI 是否能正确生成。
+
+这样，开发者和 AI 使用的是同一套持续改进的知识，而不是一份容易过时的提示词集合。
+
+## 生产与授权边界
+
+AI 生成的代码仍然需要开发者审查。特别是身份认证、权限判断、数据范围、SQL、文件访问、密钥管理和事务边界，不能因为代码通过编译就视为安全。
+
+Feat Core 与 Feat AI 采用 Apache 2.0；**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License**。AI 不应通过删除、跳过或伪造授权校验来让项目启动。应在项目评估阶段确认授权安排，而不是等到部署前才处理。
+
+---
+
+AI 可以帮助团队更快地写出第一版代码，但能否长期维护，取决于知识是否准确、边界是否清楚，以及每次修改是否经过验证。对 Feat Cloud 来说，最好的 AI 编程体验不是“让 AI 猜得更像 Spring”，而是让它真正理解 Feat 的工作方式。

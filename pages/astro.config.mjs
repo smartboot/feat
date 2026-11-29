@@ -62,6 +62,11 @@ export default defineConfig({
                             paths: ['cloud/index.mdx'],
                         },
                         {
+                            label: 'AI 辅助开发 Feat Cloud',
+                            description: '让 AI 编程助手依据官方知识生成、编译和验证 Feat Cloud 应用',
+                            paths: ['building/ai-coding-guide.mdx'],
+                        },
+                        {
                             label: '构建业务应用',
                             description: '从第一个接口到完整业务案例',
                             paths: ['building/**'],
