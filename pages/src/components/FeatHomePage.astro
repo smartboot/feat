@@ -426,6 +426,8 @@ const code = [
 .architecture-inner[data-active] .plate{opacity:.58;filter:saturate(.72)}
 .architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:saturate(1)}
 .stack-art .layer-logo{opacity:.58;transition:opacity 360ms ease,filter 420ms ease}
+/* Idle logos follow their corresponding layer emphasis: Cloud is primary, AI and Core are subdued. */
+.stack-art .logo-cloud{opacity:1}
 .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
 .stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
 .stack-art .plate .active-surface{opacity:0;transition:opacity 420ms ease,fill-opacity 420ms ease,stroke-width 420ms ease}
