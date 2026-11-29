@@ -144,20 +144,26 @@ const code = [
   const title = architecture?.querySelector('[data-architecture-title]');
   const defaultDescription = description?.textContent;
   const defaultTitle = title?.textContent;
+  let copyTimer = 0;
   let copyFrame = 0;
   const updateCopy = (nextTitle, nextDescription) => {
     if (!description || !title) return;
+    window.clearTimeout(copyTimer);
     cancelAnimationFrame(copyFrame);
+
+    // Let the outgoing copy finish fading before replacing its content.
     title.classList.add('is-changing');
     description.classList.add('is-changing');
-    copyFrame = requestAnimationFrame(() => {
+    copyTimer = window.setTimeout(() => {
       title.textContent = nextTitle;
       description.textContent = nextDescription;
-      requestAnimationFrame(() => {
+      // Commit the new content in its hidden state, then animate it in.
+      void title.offsetWidth;
+      copyFrame = requestAnimationFrame(() => {
         title.classList.remove('is-changing');
         description.classList.remove('is-changing');
       });
-    });
+    }, 190);
   };
   const activate = (module) => {
     if (!architecture || !module) return;
@@ -278,8 +284,9 @@ const code = [
 .architecture-inner[data-active="core"] .layer-core{transform:translateY(4px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
 .architecture-inner[data-active="ai"] .layer-ai{transform:translateY(-3px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
 .architecture-inner[data-active="cloud"] .layer-cloud{transform:translateY(-4px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
-.architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:opacity 300ms ease,transform 300ms ease}
-.architecture-copy [data-architecture-title].is-changing,.architecture-copy [data-architecture-description].is-changing{opacity:.28;transform:translateY(3px)}
+.architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:opacity 260ms cubic-bezier(.22,.61,.36,1),transform 260ms cubic-bezier(.22,.61,.36,1),filter 260ms ease;will-change:opacity,transform}
+.architecture-copy [data-architecture-title].is-changing,.architecture-copy [data-architecture-description].is-changing{opacity:0;transform:translateY(7px);filter:blur(2px)}
+.architecture-copy [data-architecture-title]{display:block;min-height:1.2em}
 .architecture-copy [data-architecture-description]{min-height:48px;max-width:290px;white-space:normal}
 .module[aria-pressed="true"]{border-color:#e8a66e;background:linear-gradient(110deg,#ffffff15,#ffffff09);box-shadow:inset 0 0 0 1px #e8a66e18}
 .module:focus-visible{outline:2px solid #e8a66e;outline-offset:3px}
@@ -287,5 +294,5 @@ const code = [
 .module:hover,.module:focus-visible{border-color:#e8a66e;background:#ffffff16;transform:translateX(2px);outline:none}
 .orbit-art circle:first-of-type{animation:orbit-pulse 3.8s ease-in-out infinite}
 @keyframes orbit-pulse{0%,100%{opacity:.22}50%{opacity:.55}}
-@media(prefers-reduced-motion:reduce){.editor,.code-row,.orbit-art circle:first-of-type{animation:none}.code-row{opacity:1}.step[data-reveal]{opacity:1;transform:none;transition:none}.step,.module,.stack-art .layer{transition:none}}
+@media(prefers-reduced-motion:reduce){.editor,.code-row,.orbit-art circle:first-of-type{animation:none}.code-row{opacity:1}.step[data-reveal]{opacity:1;transform:none;transition:none}.step,.module,.stack-art .layer,.architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:none}.architecture-copy [data-architecture-title].is-changing,.architecture-copy [data-architecture-description].is-changing{opacity:1;transform:none;filter:none}}
 </style>
