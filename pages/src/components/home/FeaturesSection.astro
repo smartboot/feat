@@ -76,27 +76,27 @@ const pathways = [
         <div class="comparison-code">
           <span>Spring Boot</span>
           <pre><code>@RestController
-public class HelloController {
+public class HelloController &#123;
 
     @GetMapping("/hello")
-    public String hello() {
+    public String hello() &#123;
         return "hello";
-    }
-}</code></pre>
+    &#125;
+&#125;</code></pre>
         </div>
         <div class="comparison-code">
           <span>Feat Cloud</span>
           <pre><code>@Controller
-public class HelloController {
+public class HelloController &#123;
 
     @RequestMapping(
         value = "/hello",
         method = RequestMethod.GET
     )
-    public String hello() {
+    public String hello() &#123;
         return "hello";
-    }
-}</code></pre>
+    &#125;
+&#125;</code></pre>
         </div>
       </div>
       <a class="comparison-link" href="/feat/practices/from-spring/">查看迁移边界与更多代码对照 <span aria-hidden="true">→</span></a>
