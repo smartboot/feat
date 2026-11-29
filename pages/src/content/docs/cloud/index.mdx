@@ -20,6 +20,8 @@ Feat Cloud 的设计重点是：
 - **不依赖 Servlet 容器模型。** Cloud 建立在 Feat Core 的 HTTP Server 之上，不需要引入 Tomcat 这类 Servlet 容器才能处理请求。
 - **为 AI 应用保留组合空间。** Feat Cloud 依赖 Feat AI；当业务需要模型对话、流式输出或工具协作时，可以在同一技术体系中接入这些能力。
 
+如果你计划借助 Claude Code、Codex 等 AI 编程助手构建应用，可以先阅读[使用 AI 开发 Feat Cloud 应用](/feat/building/ai-coding-guide/)。其中包含官方知识入口、项目级 AGENTS.md 模板，以及从生成代码到编译和接口验证的工作流程。
+
 这并不意味着 Feat Cloud 是 Spring Boot 的完全替代品。它没有照搬 Spring 的全部扩展点和生态，编译期配置也意味着修改相关注解或配置后需要重新构建。迁移前应先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)并核对项目依赖。
 
 ## 模块关系与工作边界
