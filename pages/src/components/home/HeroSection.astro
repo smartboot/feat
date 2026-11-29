@@ -7,15 +7,12 @@ const javaCode = `<span class="keyword">package</span> <span class="class">com.e
 <span class="keyword">import</span> <span class="class">tech.smartboot.feat.cloud.annotation.RequestMapping</span>;
 
 <span class="comment">// 一个最小的 Feat Cloud Controller</span>
+<span class="annotation">@Controller</span>
 <span class="keyword">public</span> <span class="keyword">class</span> <span class="class">HelloController</span> {
 
-    <span class="annotation">@Controller</span>
-    <span class="keyword">public</span> <span class="keyword">class</span> <span class="class">HelloController</span> {
-
-        <span class="annotation">@RequestMapping</span>(<span class="string">"/hello"</span>)
-        <span class="keyword">public</span> <span class="type">String</span> <span class="function">hello</span>() {
-            <span class="keyword">return</span> <span class="string">"hello Feat Cloud"</span>;
-        }
+    <span class="annotation">@RequestMapping</span>(<span class="string">"/hello"</span>)
+    <span class="keyword">public</span> <span class="type">String</span> <span class="function">hello</span>() {
+        <span class="keyword">return</span> <span class="string">"hello Feat Cloud"</span>;
     }
 }`;
 
