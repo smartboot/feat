@@ -48,11 +48,7 @@ Feat Cloud 不是 Spring Boot 的 API 兼容层。它保留熟悉的 Controller�
 
 ### 我需要在 Java 服务中使用 AI 能力
 
-从 [Feat AI 快速开始](/feat/ai/)开始。Feat AI 提供模型对话、流式输出、Embedding、Agent 和工具协作能力；如果你正在开发业务应用，通常可以在了解 Feat Cloud 主线后再按需接入。
-
-### 我想把 AI 能力接入 Java
-
-从 [Feat AI 快速开始](/feat/ai/) 开始。先连接一个模型并拿到第一段响应，再根据需求学习 Agent、Embedding 和 Memory。若要把已有业务能力开放给 AI 工具调用，可以继续阅读 [MCP 服务](/feat/cloud/mcp/)。
+从 [Feat AI 快速开始](/feat/ai/)开始。Feat AI 提供模型对话、流式输出、Embedding、Agent 和工具协作能力；如果你正在开发业务应用，通常可以在了解 Feat Cloud 主线后再按需接入。若要把已有业务能力开放给 AI 工具调用，可以继续阅读 [Feat Cloud MCP 服务](/feat/cloud/mcp/)。
 
 ### 我想从现有 Spring 项目迁移
 
@@ -63,7 +59,7 @@ Feat Cloud 不是 Spring Boot 的 API 兼容层。它保留熟悉的 Controller�
 如果你希望系统学习，而不是只查某个 API，可以按下面的顺序前进：
 
 1. 认识 Feat，理解 Core、AI、Cloud 的依赖关系。
-2. 选择 Core 或 Cloud，完成第一个可运行的 HTTP 应用。
+2. 以 Feat Cloud 为主线，完成第一个可运行的业务 HTTP 应用；只有需要更底层控制时再转向 Core。
 3. 如果选择 Cloud，跟随[构建第一个业务应用](/feat/building/first-business-application/)把 Controller、Bean 和 Service 组合起来。
 4. 需要持久化时，继续阅读 [MyBatis 集成](/feat/cloud/mybatis/)；需要会话、缓存或外部服务时，再进入对应章节。
 5. 应用跑通后，回到[请求处理管线](/feat/guides/architecture/)和[编译期工作模型](/feat/cloud/runtime/)，理解框架如何执行。
