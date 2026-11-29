@@ -82,17 +82,20 @@ const code = [
             <path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
             <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" opacity=".62" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" opacity=".38" stroke="#e5ad79" stroke-opacity=".3"/>
           <path class="active-surface" d="M83 151 193 96 307 151 194 210z" fill="#ffbd7d" fill-opacity=".28" stroke="#ffe0bd" stroke-width="2.2" stroke-opacity=".95"/>
+            <path class="active-frame" d="M83 151 193 96 307 151 194 210z M83 151v15l111 58 113-58v-15 M194 224v-14" />
           </g>
           <g class="plate plate-ai">
             <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
             <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" opacity=".8" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" opacity=".48" stroke="#f4c08b" stroke-opacity=".35"/>
           <path class="active-surface" d="M83 112 193 57 307 112 194 171z" fill="#ffbd7d" fill-opacity=".28" stroke="#ffe0bd" stroke-width="2.2" stroke-opacity=".95"/>
+            <path class="active-frame" d="M83 112 193 57 307 112 194 171z M83 112v17l111 58 113-58v-17 M194 187v-16" />
           </g>
           <g class="plate plate-cloud">
             <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffd39d" stroke-width="2"/>
             <path d="M83 72v17l111 59V132z" fill="#d68a49" opacity=".86" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" opacity=".82" stroke="#ffce91" stroke-opacity=".35"/>
             <path d="M92 72 193 22 296 72" fill="none" stroke="#fff0d3" stroke-opacity=".72" stroke-width="2"/>
           <path class="active-surface" d="M83 72 193 17 307 72 194 132z" fill="#ffbd7d" fill-opacity=".28" stroke="#fff0d3" stroke-width="2.4" stroke-opacity="1"/>
+            <path class="active-frame" d="M83 72 193 17 307 72 194 132z M83 72v17l111 59 113-59V72 M194 148v-16" />
           </g>
           <g class="layer-logos" fill="none" stroke-linecap="round" stroke-linejoin="round">
             <g class="layer-logo logo-cloud" transform="translate(194 70)">
@@ -424,9 +427,11 @@ const code = [
 .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
 .stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
 .stack-art .plate .active-surface{opacity:0;transition:opacity 420ms ease,fill-opacity 420ms ease,stroke-width 420ms ease}
+.stack-art .plate .active-frame{fill:none;stroke:#fff0d3;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-opacity:0;opacity:0;filter:drop-shadow(0 0 5px #ffbd78) drop-shadow(0 0 12px #ff9b4d);transition:opacity 420ms ease,stroke-opacity 420ms ease}
 .architecture-inner[data-active] .stack-art .plate{opacity:0;filter:saturate(.45) brightness(.82);transform:translateY(0) scale(.985)}
 .architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:brightness(1.72) saturate(1.55) drop-shadow(0 0 10px #ffbd78) drop-shadow(0 0 24px #ff9b4dcc);transform:translateY(-8px) scale(1.075)}
 .architecture-inner[data-active="cloud"] .plate-cloud .active-surface,.architecture-inner[data-active="ai"] .plate-ai .active-surface,.architecture-inner[data-active="core"] .plate-core .active-surface{opacity:1;fill-opacity:.58;stroke-width:3.6}
+.architecture-inner[data-active="cloud"] .plate-cloud .active-frame,.architecture-inner[data-active="ai"] .plate-ai .active-frame,.architecture-inner[data-active="core"] .plate-core .active-frame{opacity:1;stroke-opacity:1}
 .architecture-inner[data-active="cloud"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-ai,.architecture-inner[data-active="core"] .logo-core{opacity:1;filter:drop-shadow(0 0 9px currentColor)}
 .architecture-inner[data-active="cloud"] .logo-cloud .logo-glyph,.architecture-inner[data-active="ai"] .logo-ai .logo-glyph,.architecture-inner[data-active="core"] .logo-core .logo-glyph{transform:scale(1.3)}
 .architecture-inner[data-active="cloud"] .logo-ai,.architecture-inner[data-active="cloud"] .logo-core,.architecture-inner[data-active="ai"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-core,.architecture-inner[data-active="core"] .logo-cloud,.architecture-inner[data-active="core"] .logo-ai{opacity:0}
