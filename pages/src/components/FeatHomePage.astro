@@ -42,34 +42,6 @@
     <div class="hero-bottom"><span>SCROLL TO EXPLORE</span><span class="hero-bottom-line"></span></div>
   </section>
 
-  <section class="intro section-shell" aria-labelledby="intro-title">
-    <div class="section-kicker">A DIFFERENT WAY TO BUILD</div>
-    <div class="intro-grid">
-      <h2 id="intro-title">开发体验保持熟悉，<br />运行方式重新思考。</h2>
-      <p>不必为了轻量而放弃熟悉的 Java 开发模型。Feat Cloud 将路由和常规 Bean 装配前移到编译期，让业务代码保持清晰，让运行时保持精简。</p>
-    </div>
-    <div class="principles">
-      <article class="principle">
-        <span class="principle-number">01</span>
-        <h3>熟悉的开发模型</h3>
-        <p>使用 Controller、Bean、字段注入等方式组织业务。</p>
-        <a href="/feat/building/first-business-application/">从第一个业务应用开始 ↗</a>
-      </article>
-      <article class="principle">
-        <span class="principle-number">02</span>
-        <h3>编译期生成</h3>
-        <p>AOT 在构建阶段解析路由与常规装配信息，并生成运行所需代码。</p>
-        <a href="/feat/cloud/runtime/">了解运行模型 ↗</a>
-      </article>
-      <article class="principle">
-        <span class="principle-number">03</span>
-        <h3>轻量运行时</h3>
-        <p>基于 smart-socket 的 HTTP 能力，不依赖 Servlet 容器模型。</p>
-        <a href="/feat/guides/">了解整体架构 ↗</a>
-      </article>
-    </div>
-  </section>
-
   <section class="architecture" aria-labelledby="architecture-title">
     <div class="section-shell architecture-inner">
       <div>
@@ -210,16 +182,6 @@
   .code-note span:first-child { color: var(--accent); font-weight: 700; }
   .hero-bottom { position: absolute; bottom: 25px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 13px; color: #a4a59d; font-size: 9px; letter-spacing: .16em; }
   .hero-bottom-line { width: 44px; height: 1px; background: #c8c8bf; }
-  .intro { padding-top: 126px; padding-bottom: 125px; }
-  .intro-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 80px; align-items: end; margin-top: 24px; }
-  .intro h2,.architecture h2,.closing h2 { margin: 0; font-size: clamp(32px, 4vw, 49px); line-height: 1.28; letter-spacing: -.055em; font-weight: 650; }
-  .intro-grid > p { max-width: 430px; margin: 0 0 5px; color: var(--muted); font-size: 14px; line-height: 2; }
-  .principles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 42px; margin-top: 76px; border-top: 1px solid var(--line); }
-  .principle { padding-top: 24px; }
-  .principle-number { color: #b4a18b; font: 12px ui-monospace, monospace; }
-  .principle h3 { margin: 26px 0 12px; font-size: 18px; letter-spacing: -.025em; }
-  .principle p { min-height: 50px; margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.9; }
-  .principle a { color: #98683e; font-size: 12px; font-weight: 650; text-decoration: none; }
   .architecture { padding: 110px 0; background: #22251f; color: #f4f2eb; }
   .architecture-inner { display: grid; grid-template-columns: .85fr 1.15fr; gap: 110px; align-items: center; }
   .architecture .section-kicker { color: #c99a69; }
@@ -273,7 +235,7 @@
     .hero-inner { grid-template-columns: 1fr; gap: 55px; max-width: 700px; }
     .hero-copy { max-width: 600px; }
     .code-stage { max-width: 680px; }
-    .intro-grid,.architecture-inner,.workflow { grid-template-columns: 1fr; gap: 48px; }
+    .architecture-inner,.workflow { grid-template-columns: 1fr; gap: 48px; }
     .architecture-stack { margin: 0; max-width: 100%; }
     .workflow-steps { max-width: 680px; }
   }
@@ -288,13 +250,7 @@
     .line-numbers { padding-right: 10px; font-size: 10px; line-height: 2.25; }
     .code-body pre { font-size: 10px; line-height: 2.25; }
     .code-note { right: -5px; }
-    .intro { padding-top: 85px; padding-bottom: 85px; }
-    .intro-grid { gap: 22px; }
-    .intro h2,.architecture h2 { font-size: 34px; }
-    .principles { grid-template-columns: 1fr; gap: 0; margin-top: 45px; }
-    .principle { padding: 22px 0 25px; border-bottom: 1px solid var(--line); }
-    .principle h3 { margin-top: 15px; }
-    .principle p { min-height: 0; margin-bottom: 14px; }
+        .architecture h2 { font-size: 34px; }
     .architecture { padding: 82px 0; }
     .stack-layer { align-items: flex-start; flex-direction: column; padding: 17px; gap: 8px; }
     .stack-layer strong { font-size: 15px; }
