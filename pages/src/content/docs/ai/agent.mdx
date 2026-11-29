@@ -1,124 +1,96 @@
 ---
-title: Agent 工具
-description: 用 Feat AI 的 Agent 机制组织模型与工具协作，而不是只做单次问答
+title: Agent 与工具
+description: 从普通对话走向工具调用，理解 FeatAgent 的 ReAct 执行方式
 sidebar:
     order: 2
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+如果说 ChatModel 解决的是“如何向模型提问”，那么 Agent 进一步解决的是：当问题需要外部信息或多步操作时，如何让模型选择工具、读取执行结果，再决定下一步做什么。
 
-如果说前面的对话模型是在回答"模型能不能说话"，那么 Agent 这页解决的是下一步问题：
+例如，用户问“帮我看看这个项目最近有哪些待处理问题”。模型只凭自身参数知识无法回答，它需要调用 GitHub 查询工具，再根据工具返回的数据组织答案。
 
-> 当模型需要去读网页、调工具、分步完成任务时，该怎么组织它？
+## 先从一个最小 Agent 开始
 
-Feat AI 的 Agent 是建立在 ReAct 思路上的：模型先做判断，再调用工具，再根据工具结果继续推进。
+Feat AI 提供 FeatAgent。通过 FeatAI.agent(...) 创建 Agent，并在配置中指定模型、迭代上限和工具。
 
-Agent 让模型能够调用工具、读取外部信息、分步完成任务。当普通对话模型回答不了需要实时数据的问题，或者任务本身需要多步骤执行时，就需要引入 Agent 机制。如果你当前只是普通问答、摘要、翻译或单次生成，[对话模型](/feat/ai/chat/) 已经足够。
-
-## 先看一个最小 Agent
-
-```java title="AgentDemo.java"
+~~~java
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.agent.FeatAgent;
 import tech.smartboot.feat.ai.chat.ChatModelVendor;
+import tech.smartboot.feat.ai.agent.tools.WebPageReaderTool;
 
 public class AgentDemo {
     public static void main(String[] args) throws Exception {
         FeatAgent agent = FeatAI.agent(opts -> {
             opts.chatOptions().model(ChatModelVendor.GiteeAI.Qwen2_5_72B_Instruct);
             opts.maxIterations(10);
-            opts.tool(new tech.smartboot.feat.ai.agent.tools.WebPageReaderTool());
+            opts.tool(new WebPageReaderTool());
         });
 
         String result = agent.execute(
-                "从 https://smartboot.tech/smart-mqtt/ 中给我看看这款产品的定价是多少"
+                "读取 https://smartboot.tech/ 并介绍这个网站"
         ).get();
 
         System.out.println(result);
     }
 }
-```
+~~~
 
-这段代码的重点只有两件事：
+这个例子中，Agent 有一个模型和一个网页读取工具。它会根据任务决定是否调用工具，并把工具执行结果纳入后续决策。
 
-- 先给 Agent 一个对话模型
-- 再给它至少一个它能调用的工具
+如果任务只是问答、摘要、翻译或单次生成，直接使用 [ChatModel](/feat/ai/chat/) 更简单，没有必要为了使用 Agent 而使用 Agent。
 
-没有工具时，Agent 只是"会多想一点"的模型；有了工具之后，它才真正开始具备完成复杂任务的能力。
+## Agent 与 ChatModel 的区别
 
-## Agent 和普通 ChatModel 的区别
+ChatModel 负责一次模型交互。它不会自动替应用决定何时调用业务工具，也不会替应用维护跨请求的对话状态。
 
-### ChatModel
+FeatAgent 在模型交互之外增加了一个 ReAct 执行循环：
 
-适合：
+1. 将用户任务交给模型。
+2. 根据模型输出判断是继续思考、调用工具，还是给出最终答案。
+3. 如果需要调用工具，就执行对应的 AgentTool。
+4. 将工具结果交回模型，继续下一轮，直到得到最终答案或达到迭代上限。
 
-- 单次问答
-- 提示词生成
-- 普通对话
+因此，Agent 不只是“更强的 ChatModel”，而是模型与工具之间的调度过程。
 
-### FeatAgent
+## 注册工具
 
-适合：
+工具是 Agent 能够影响外部世界的入口。Feat AI 使用 AgentTool 描述工具能力，接口需要提供：
 
-- 需要外部信息的任务
-- 多步骤任务
-- 要把"推理"和"执行"串起来的场景
+- 工具名称：供模型在工具列表中识别。
+- 工具描述：告诉模型工具适合解决什么问题。
+- 参数 Schema：描述模型应该传入哪些参数。
+- execute(...)：真正执行工具逻辑，并以 CompletableFuture<String> 返回结果。
 
-所以不要把 Agent 理解成"更强的对话模型"，它更像是"对话模型 + 工具调度层"。
+Feat AI 内置了网页读取、搜索和文件操作等工具。可以先使用内置工具理解调用过程，再将自己的 HTTP 服务、第三方 API 或领域能力封装为 AgentTool。
 
-## 什么时候该开始注册工具
+例如，Jina AI 网页读取示例展示了如何实现一个自定义工具：[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)。
 
-这是 Agent 是否真正有用的分界点。
+## 控制 Agent 的执行范围
 
-常见工具包括：
+Agent 的工具越多，能做的事情越多，同时也越需要控制边界。
 
-- 网页读取
-- 搜索
-- 文件操作
+对于 FeatAgent，可以先从少量、职责清晰的工具开始，并通过 maxIterations(...) 限制一次任务最多进行多少轮推理与工具调用。不要把迭代上限无限调高来掩盖工具描述不清、模型不适配或任务定义含糊的问题。
 
-在 Feat AI 里，你可以把工具注册到 `AgentOptions` 上：
+FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完整的工具权限治理、人工审批和机械验收机制。对于涉及写入、命令执行、预算控制或长任务恢复的场景，应进一步了解 [Agent Harness](/feat/ai/agent-harness/)。
 
-```java title="RegisterTools.java"
-import tech.smartboot.feat.ai.agent.tools.SearchTool;
-import tech.smartboot.feat.ai.agent.tools.WebPageReaderTool;
-import tech.smartboot.feat.ai.agent.tools.FileOperationTool;
+## FeatAgent 与 Agent Harness 如何选择
 
-opts.tool(new SearchTool());
-opts.tool(new WebPageReaderTool());
-opts.tool(new FileOperationTool());
-```
+两者不是同一个 API 的新旧写法，而是面向不同复杂度的执行模型：
 
-Feat AI 内置了这些工具，所以你完全可以先从现成工具开始，而不是立刻写自定义工具。需要把自己的 HTTP 服务、第三方 API 或领域能力接入 Agent 时，可以继续阅读[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)，了解如何实现 `AgentTool`。
+| | FeatAgent | Agent Harness |
+|---|---|---|
+| 主要用途 | 快速构建 ReAct Agent | 显式编排复杂 Agent 执行过程 |
+| 创建方式 | FeatAI.agent(...) | new AgentHarness(new HarnessOptions(...)) |
+| 工具接入 | AgentTool | AgentTool + ToolSpec + ToolRuntime |
+| 执行治理 | 迭代次数、Hook 等 | 预算、工具策略、审批、超时、输出截断 |
+| 上下文与事件 | Agent 记忆配置 | ContextEngine、SessionStore、事件轨迹 |
+| 结果验收 | 由应用自行处理 | 可配置 Verifier |
+
+Agent Harness 当前处于 v2.5.0 孵化阶段。它的组件边界、默认行为和已知限制见 [Agent Harness](/feat/ai/agent-harness/)。
 
 ## 一个容易踩的坑
 
-做 Agent 时，不要一开始就追求"大而全工具箱"。更稳的方式通常是：
+不要一开始就给 Agent 注册一个“大而全”的工具箱。先让它只负责一类明确任务，确认模型能够正确理解工具描述、参数 Schema 和返回内容，再逐步扩展。
 
-1. 先让一个 Agent 只接一两个工具
-2. 确认它真的能稳定完成任务
-3. 再继续加工具和更复杂的提示策略
-
-否则你最后很可能不知道到底是模型问题、工具问题，还是调度策略问题。`maxIterations` 用于限制一次任务的推理/工具循环次数，默认值为 20；任务越复杂不代表越应该无限提高这个值。
-
-## 常见问题
-
-### Agent 总是在空想，不调用工具
-
-优先检查：
-
-1. 你是否真的注册了工具
-2. 任务本身是否明确暗示需要外部信息
-3. 模型能力是否足以理解当前工具描述
-
-### Agent 能调用工具，但结果质量一般
-
-这通常不是一个单点问题。可能涉及：
-
-- 模型本身
-- 工具描述是否清楚
-- 工具返回内容是否可消费
-- 提示策略是否过弱或过乱
-
-### 我是不是应该先学 Agent 再学 Chat
-
-不建议。如果你还没把普通模型调用用熟，Agent 的排错成本会高很多。
+如果 Agent 总是在空想、不调用工具，先检查工具是否注册、任务是否确实需要外部信息，以及模型是否支持当前工具调用方式。工具能被调用但结果质量一般时，还需要检查工具描述、参数定义和返回内容是否足够清楚。
