@@ -51,9 +51,9 @@ Controller 方法接收自定义 POJO 时，调用方需要发送 JSON 请求体
 
 ### 配置里的占位符怎么用？
 
-@Value("${key}") 从配置解析，同时兼容 JVM 参数和环境变量；优先级、默认值语法和特殊配置边界见[启动配置与环境配置](/feat/cloud/options/)。
+`@Value("${key}")` 从配置解析，同时兼容 JVM 参数和环境变量；优先级、默认值语法和特殊配置边界见[启动配置与环境配置](/feat/cloud/options/)。
 
-注意：@Value("key") 不带 ${} 注入的是字面量字符串。字段注入写法见[Bean 与依赖注入](/feat/cloud/bean/)。
+注意：`@Value("key")` 不带 `${}` 注入的是字面量字符串。字段注入写法见[Bean 与依赖注入](/feat/cloud/bean/)。
 
 ## 打包与部署问题
 
@@ -95,7 +95,7 @@ options.proxyProtocolSupport() 启用的是 PROXY protocol，不是对 X-Forward
 
 ### 流式输出怎么实现？
 
-使用 chatStream(...) 和 ChatStreamListener 回调逐段接收，见[对话模型](/feat/ai/chat/)。注意 v2.5.0 起该方法返回值变为 CompletableFuture<ChatResponse>。
+使用 `chatStream(...)` 和 `ChatStreamListener` 回调逐段接收，见[对话模型](/feat/ai/chat/)。注意 v2.5.0 起该方法返回值变为 `CompletableFuture<ChatResponse>`。
 
 ### 工具调用怎么做？
 
