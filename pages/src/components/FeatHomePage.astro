@@ -78,20 +78,30 @@ const code = [
           <ellipse cx="194" cy="208" rx="125" ry="23" fill="#e78e43" opacity=".2" filter="url(#glow)"/>
           <ellipse cx="194" cy="76" rx="75" ry="34" fill="url(#coreLight)" opacity=".52" filter="url(#softGlow)"/>
           <g fill="none" stroke="#d88c4b" opacity=".24"><path d="M25 95 190 10 365 95 194 184z"/><path d="M25 132 190 47 365 132 194 221z"/></g>
-          <g class="layer layer-core">
-<path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
+          <g class="plate plate-core">
+            <path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
             <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" opacity=".62" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" opacity=".38" stroke="#e5ad79" stroke-opacity=".3"/>
-            <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
           </g>
-          <g class="layer layer-ai">
+          <g class="plate plate-ai">
+            <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
             <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" opacity=".8" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" opacity=".48" stroke="#f4c08b" stroke-opacity=".35"/>
+          </g>
+          <g class="plate plate-cloud">
             <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffd39d" stroke-width="2"/>
             <path d="M83 72v17l111 59V132z" fill="#d68a49" opacity=".86" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" opacity=".82" stroke="#ffce91" stroke-opacity=".35"/>
-          </g>
-          <g class="layer layer-cloud">
             <path d="M92 72 193 22 296 72" fill="none" stroke="#fff0d3" stroke-opacity=".72" stroke-width="2"/>
-            <path d="M164 68 193 53 224 69 194 85z" fill="#ffe0a6" opacity=".95"/><path d="M174 69 193 59 213 69 194 79z" fill="#ed9b4e"/><path d="M184 69 193 64 203 69 194 74z" fill="#fff8df"/>
-            <path d="M193 17 193 57" stroke="#fff1d5" stroke-opacity=".65" stroke-width="1.5"/>
+          </g>
+          <g class="layer-logos" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <g class="layer-logo logo-cloud" transform="translate(194 70)" stroke="#fff0d3" stroke-width="2.8">
+              <path d="M-15 5h28a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-7 9 9 9 0 0 0 0 9z"/>
+            </g>
+            <g class="layer-logo logo-ai" transform="translate(194 113)" stroke="#ffd09b" stroke-width="2.5">
+              <path d="M0-17V17M-17 0H17M-12-12 12 12M12-12-12 12"/>
+              <circle r="5" fill="#ffd09b" stroke="none"/>
+            </g>
+            <g class="layer-logo logo-core" transform="translate(194 157)" stroke="#e4c9ad" stroke-width="2.5">
+              <path d="m0-16 16 9v18L0 20-16 11V-7zM-16-7 0 2 16-7M0 2v18"/>
+            </g>
           </g>
           <g fill="none" stroke="#e7a05d" stroke-width="1" opacity=".5"><path d="M83 72 45 91M307 72l34 18M83 151l-35 18M307 151l35 18"/></g>
         </svg>
@@ -404,11 +414,13 @@ const code = [
 .step{transition:border-color 220ms ease,box-shadow 220ms ease,transform 220ms ease}
 .step:hover{border-color:#edc39f;box-shadow:0 9px 24px #c8793520;transform:translateY(-3px)}
 .stack-art .layer{transform-box:fill-box;transform-origin:center;transition:transform 320ms ease,opacity 320ms ease,filter 320ms ease}
-.stack-art .layer{opacity:1;filter:saturate(.92);transition:transform 620ms cubic-bezier(.22,.61,.36,1),filter 620ms cubic-bezier(.22,.61,.36,1)}
-.architecture-inner[data-active] .stack-art .layer{opacity:1}
-.architecture-inner[data-active="core"] .layer-core{transform:translateY(4px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
-.architecture-inner[data-active="ai"] .layer-ai{transform:translateY(-3px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
-.architecture-inner[data-active="cloud"] .layer-cloud{transform:translateY(-4px);filter:brightness(1.13) saturate(1.04) drop-shadow(0 2px 4px #ffb36b35)}
+.stack-art .plate{opacity:1;filter:saturate(.72);transform-box:fill-box;transform-origin:center;transition:opacity 420ms ease,filter 520ms ease,transform 520ms cubic-bezier(.22,.61,.36,1)}
+.stack-art .layer-logo{opacity:.2;transform-box:fill-box;transform-origin:center;transition:opacity 360ms ease,filter 420ms ease,transform 520ms cubic-bezier(.22,.61,.36,1)}
+.stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
+.architecture-inner[data-active] .stack-art .plate{opacity:.16;filter:saturate(.35)}
+.architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:brightness(1.18) saturate(1.12) drop-shadow(0 0 9px #ffb36b65);transform:translateY(-3px)}
+.architecture-inner[data-active="cloud"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-ai,.architecture-inner[data-active="core"] .logo-core{opacity:1;filter:drop-shadow(0 0 7px currentColor);transform:scale(1.12)}
+.architecture-inner[data-active="cloud"] .logo-ai,.architecture-inner[data-active="cloud"] .logo-core,.architecture-inner[data-active="ai"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-core,.architecture-inner[data-active="core"] .logo-cloud,.architecture-inner[data-active="core"] .logo-ai{opacity:.08}
 .architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:opacity 260ms cubic-bezier(.22,.61,.36,1),transform 260ms cubic-bezier(.22,.61,.36,1),filter 260ms ease;will-change:opacity,transform}
 .architecture-copy [data-architecture-title].is-changing,.architecture-copy [data-architecture-description].is-changing{opacity:0;transform:translateY(7px);filter:blur(2px)}
 .architecture-copy [data-architecture-title]{display:block;min-height:1.2em}
