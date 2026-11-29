@@ -49,9 +49,9 @@ const code = [
         <p>编译期生成，让应用更轻。</p>
         <a href="/feat/cloud/">了解更多 <span>→</span></a>
       </div>
-      <div class="step"><div class="step-icon laptop"><svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="27" rx="3"/><path d="M3 39h42l-3 4H6zM17 17l-5 4 5 4m14-8 5 4-5 4m-5-10-4 13"/></svg></div><b>业务代码</b><small>Controller · Bean</small></div>
+      <div class="step" data-reveal><div class="step-icon laptop"><svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="27" rx="3"/><path d="M3 39h42l-3 4H6zM17 17l-5 4 5 4m14-8 5 4-5 4m-5-10-4 13"/></svg></div><b>业务代码</b><small>Controller · Bean</small></div>
       <span class="arrow">→</span>
-      <div class="step"><div class="step-icon"><svg viewBox="0 0 48 48"><path d="M24 5l4 3 5-1 2 5 5 3-2 5 2 5-5 3-2 5-5-1-4 3-4-3-5 1-2-5-5-3 2-5-2-5 5-3 2-5 5 1z"/><circle cx="24" cy="22" r="7"/></svg></div><b>编译期处理</b><small>生成所需元数据</small></div>
+      <div class="step" data-reveal><div class="step-icon"><svg viewBox="0 0 48 48"><path d="M24 5l4 3 5-1 2 5 5 3-2 5 2 5-5 3-2 5-5-1-4 3-4-3-5 1-2-5-5-3 2-5-2-5 5-3 2-5 5 1z"/><circle cx="24" cy="22" r="7"/></svg></div><b>编译期处理</b><small>生成所需元数据</small></div>
       <span class="arrow">→</span>
       <div class="step"><div class="step-icon"><svg viewBox="0 0 48 48"><path d="M27 7c7-4 13-3 15-3 0 3 1 9-3 16L25 34l-11-1-1-11z"/><circle cx="30" cy="15" r="4"/><path d="M13 24 6 31l1 8 8 1 7-7M20 35l-2 8M11 26l-8 2"/></svg></div><b>轻量运行</b><small>快速启动与执行</small></div>
     </div>
@@ -78,13 +78,17 @@ const code = [
           <ellipse cx="194" cy="208" rx="125" ry="23" fill="#e78e43" opacity=".2" filter="url(#glow)"/>
           <ellipse cx="194" cy="76" rx="75" ry="34" fill="url(#coreLight)" opacity=".52" filter="url(#softGlow)"/>
           <g fill="none" stroke="#d88c4b" opacity=".24"><path d="M25 95 190 10 365 95 194 184z"/><path d="M25 132 190 47 365 132 194 221z"/></g>
-          <g>
-            <path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
+          <g class="layer layer-core">
+<path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
             <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" opacity=".62" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" opacity=".38" stroke="#e5ad79" stroke-opacity=".3"/>
             <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
+          </g>
+          <g class="layer layer-ai">
             <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" opacity=".8" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" opacity=".48" stroke="#f4c08b" stroke-opacity=".35"/>
             <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffd39d" stroke-width="2"/>
             <path d="M83 72v17l111 59V132z" fill="#d68a49" opacity=".86" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" opacity=".82" stroke="#ffce91" stroke-opacity=".35"/>
+          </g>
+          <g class="layer layer-cloud">
             <path d="M92 72 193 22 296 72" fill="none" stroke="#fff0d3" stroke-opacity=".72" stroke-width="2"/>
             <path d="M164 68 193 53 224 69 194 85z" fill="#ffe0a6" opacity=".95"/><path d="M174 69 193 59 213 69 194 79z" fill="#ed9b4e"/><path d="M184 69 193 64 203 69 194 74z" fill="#fff8df"/>
             <path d="M193 17 193 57" stroke="#fff1d5" stroke-opacity=".65" stroke-width="1.5"/>
@@ -93,9 +97,9 @@ const code = [
         </svg>
       </div>
       <div class="module-list">
-        <div class="module"><span class="module-icon cloud-icon"><svg viewBox="0 0 40 40"><path d="M10 28h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-1 16z"/></svg></span><div><b>Feat Cloud</b><small>企业级业务应用开发 · AOT</small></div></div>
-        <div class="module"><span class="module-icon ai-icon"><svg viewBox="0 0 40 40"><path d="M20 4v32M4 20h32M9 9l22 22m0-22L9 31"/><circle cx="20" cy="20" r="5"/></svg></span><div><b>Feat AI</b><small>AI 应用开发能力</small></div></div>
-        <div class="module"><span class="module-icon core-icon"><svg viewBox="0 0 40 40"><path d="m20 4 15 8v16l-15 8-15-8V12zM5 12l15 9 15-9M20 21v15"/></svg></span><div><b>Feat Core</b><small>HTTP Server · HTTP Client</small></div></div>
+        <div class="module" data-layer="cloud" tabindex="0"><span class="module-icon cloud-icon"><svg viewBox="0 0 40 40"><path d="M10 28h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-1 16z"/></svg></span><div><b>Feat Cloud</b><small>企业级业务应用开发 · AOT</small></div></div>
+        <div class="module" data-layer="ai" tabindex="0"><span class="module-icon ai-icon"><svg viewBox="0 0 40 40"><path d="M20 4v32M4 20h32M9 9l22 22m0-22L9 31"/><circle cx="20" cy="20" r="5"/></svg></span><div><b>Feat AI</b><small>AI 应用开发能力</small></div></div>
+        <div class="module" data-layer="core" tabindex="0"><span class="module-icon core-icon"><svg viewBox="0 0 40 40"><path d="m20 4 15 8v16l-15 8-15-8V12zM5 12l15 9 15-9M20 21v15"/></svg></span><div><b>Feat Core</b><small>HTTP Server · HTTP Client</small></div></div>
       </div>
     </div>
   </section>
@@ -114,6 +118,35 @@ const code = [
   </section>
   <footer class="footer"><b>Feat.</b><span class="divider"></span><p>Feat is part of the smartboot ecosystem.</p><nav><a href="/feat/cloud/">文档</a><a href="/feat/sponsors/">赞助</a><a href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">GitHub</a></nav></footer>
 </main>
+
+<script>
+  const revealItems = document.querySelectorAll('[data-reveal]');
+  if ('IntersectionObserver' in window) {
+    const revealObserver = new IntersectionObserver((entries, observer) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('is-visible');
+          observer.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.2 });
+    revealItems.forEach((item, index) => {
+      item.style.setProperty('--reveal-delay', `${index * 110}ms`);
+      revealObserver.observe(item);
+    });
+  } else {
+    revealItems.forEach((item) => item.classList.add('is-visible'));
+  }
+  const architecture = document.querySelector('.architecture-inner');
+  architecture?.querySelectorAll('[data-layer]').forEach((module) => {
+    const activate = () => architecture.dataset.active = module.dataset.layer;
+    const deactivate = () => delete architecture.dataset.active;
+    module.addEventListener('mouseenter', activate);
+    module.addEventListener('mouseleave', deactivate);
+    module.addEventListener('focus', activate);
+    module.addEventListener('blur', deactivate);
+  });
+</script>
 
 <style>
 :global(body){background:#fff;color:#242522}
@@ -182,4 +215,24 @@ const code = [
 .footer{height:58px;width:min(1088px,calc(100% - 64px));margin:auto;display:flex;align-items:center;gap:28px;color:#888}.footer>b{font-size:17px;color:#222}.footer .divider{height:18px;width:1px;background:#ccc}.footer p{font-size:12px;margin:0}.footer nav{margin-left:auto;display:flex;gap:25px}.footer a{font-size:12px;color:#777;text-decoration:none}
 @media(max-width:850px){.hero{height:auto;min-height:650px;padding:55px 0 35px}.hero-inner{grid-template-columns:1fr;gap:8px}.hero h1{font-size:46px}.hero-visual{height:300px}.workflow{height:auto;padding:35px 0}.workflow-inner{grid-template-columns:1fr 25px 1fr;gap:12px}.workflow-intro{grid-column:1/-1;margin-bottom:8px}.workflow .step:last-child{grid-column:3}.workflow .arrow:nth-of-type(2){display:none}.architecture{height:auto;padding:0 18px}.architecture-inner{grid-template-columns:1fr 1fr;padding:25px}.architecture-copy{grid-column:1/-1}.stack-art{height:200px}.module-list{padding-left:0}.module-list:before,.module:before{display:none}.performance{height:auto;padding:30px 0}.performance-inner{grid-template-columns:1fr 1fr}.performance-intro{grid-column:1/-1}.sparkline{display:none}.closing{padding:0 20px}.footer{width:calc(100% - 40px)}}
 @media(max-width:560px){.hero-inner,.workflow-inner,.performance-inner{width:calc(100% - 40px)}.hero h1{font-size:40px}.lead{font-size:16px}.editor{height:250px}.editor-body{padding:14px 13px}.code-row{font-size:10px;height:27px}.workflow-inner{grid-template-columns:1fr;gap:10px}.workflow-intro{grid-column:auto}.step{height:120px}.workflow .arrow{display:none}.workflow .step:last-child{grid-column:auto}.architecture-inner{grid-template-columns:1fr;padding:24px 20px}.architecture-copy h2{font-size:32px}.stack-art{height:190px}.module-list{padding:0}.module{height:60px}.performance-inner{grid-template-columns:1fr 1fr;gap:12px}.metric{height:95px;padding:0 12px}.metric strong{font-size:27px}.metric b{font-size:11px}.performance-intro{grid-column:1/-1}.closing{height:90px;padding:0 12px}.closing-inner{padding:0 12px;gap:10px}.leaf{width:45px;height:45px}.leaf svg{width:30px}.closing-inner h2{font-size:19px}.closing-inner p{font-size:11px}.closing-inner .button{font-size:11px;padding:0 11px}.footer{height:auto;min-height:70px;flex-wrap:wrap;gap:10px;padding:15px 0}.footer p{order:3;width:100%}.footer nav{gap:12px}}
+
+.editor{animation:editor-arrive 700ms cubic-bezier(.2,.7,.2,1) both}
+.code-row{opacity:0;animation:code-appear 420ms ease-out forwards}
+.code-row:nth-child(1){animation-delay:180ms}.code-row:nth-child(2){animation-delay:270ms}.code-row:nth-child(3){animation-delay:360ms}.code-row:nth-child(4){animation-delay:450ms}.code-row:nth-child(5){animation-delay:540ms}.code-row:nth-child(6){animation-delay:630ms}.code-row:nth-child(7){animation-delay:720ms}
+@keyframes editor-arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes code-appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.step[data-reveal]{opacity:0;transform:translateY(9px);transition:opacity 520ms ease-out,transform 520ms cubic-bezier(.2,.7,.2,1);transition-delay:var(--reveal-delay,0ms)}
+.step[data-reveal].is-visible{opacity:1;transform:translateY(0)}
+.step{transition:border-color 220ms ease,box-shadow 220ms ease,transform 220ms ease}
+.step:hover{border-color:#edc39f;box-shadow:0 9px 24px #c8793520;transform:translateY(-3px)}
+.stack-art .layer{transform-box:fill-box;transform-origin:center;transition:transform 320ms ease,opacity 320ms ease,filter 320ms ease}
+.architecture-inner[data-active="core"] .layer-ai,.architecture-inner[data-active="core"] .layer-cloud,.architecture-inner[data-active="ai"] .layer-core,.architecture-inner[data-active="ai"] .layer-cloud,.architecture-inner[data-active="cloud"] .layer-core,.architecture-inner[data-active="cloud"] .layer-ai{opacity:.38}
+.architecture-inner[data-active="core"] .layer-core{transform:translateY(5px);filter:brightness(1.2)}
+.architecture-inner[data-active="ai"] .layer-ai{transform:translateY(-4px);filter:brightness(1.2)}
+.architecture-inner[data-active="cloud"] .layer-cloud{transform:translateY(-6px);filter:brightness(1.18)}
+.module{transition:border-color 220ms ease,background 220ms ease,transform 220ms ease}
+.module:hover,.module:focus-visible{border-color:#e8a66e;background:#ffffff16;transform:translateX(3px);outline:none}
+.orbit-art circle:first-of-type{animation:orbit-pulse 3.8s ease-in-out infinite}
+@keyframes orbit-pulse{0%,100%{opacity:.22}50%{opacity:.55}}
+@media(prefers-reduced-motion:reduce){.editor,.code-row,.orbit-art circle:first-of-type{animation:none}.code-row{opacity:1}.step[data-reveal]{opacity:1;transform:none;transition:none}.step,.module,.stack-art .layer{transition:none}}
 </style>
