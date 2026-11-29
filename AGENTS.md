@@ -1,5 +1,7 @@
 # AGENTS.md — Feat
 
+本文件约束 **Feat 框架源码仓库** 的开发工作。如果你要在自己的业务仓库中使用 Feat Cloud 编程，请参考[AI 辅助开发指南](https://smartboot.tech/feat/building/ai-coding-guide/)并复制[业务项目 AGENTS.md 模板](https://smartboot.tech/feat/feat-cloud-AGENTS.md)；不要把本文件整份当成业务项目模板。
+
 Feat 是一个 Java Web 服务框架（JDK 8+ / Maven）。写代码前先确认用哪一层：
 
 | 层 | 启动入口 | 编程模型 |
