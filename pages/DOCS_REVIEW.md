@@ -476,7 +476,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 ### 本批追加：自定义 Jina 工具示例并入 Agent 教程
 
-- 将原 `ai/jina-ai-tool.mdx` 的核心示例并入 `ai/agent.mdx)，作为自定义 AgentTool 的完整示例。
+- 将原 `ai/jina-ai-tool.mdx` 的核心示例并入 `ai/agent.mdx`，作为自定义 AgentTool 的完整示例。
 - 更新 AI 导读与 MCP 工具章节中的入口链接，删除单独的 Jina 示例页。
 - 该示例是具体第三方服务的工具实现，不再独立占据一个主文档页面。
 - 页面总数由 51 减少至 50。
@@ -488,7 +488,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 - 将原 `guides/architecture.mdx`（实际内容为 HTTP 解码、ByteTree、WAF、请求体和业务分发管线）移动到 `server/request-pipeline.mdx`，避免把 Core 内部机制误放在“认识 Feat”入门页。
 - 将 Cloud、Core Server、Core Client、AI 的模块首页从自动生成侧边栏中隐藏，在“开始使用”与 Core 客户端入口中保留明确入口，消除同一快速开始页面重复出现的问题。
-- 将 Agent Harness 移至 `appendix/agent-harness.mdx)，并在标题与 AI 导读中明确其 v2.5.0 孵化状态；它不再出现在 Feat AI 的稳定学习主线上。
+- 将 Agent Harness 移至 `appendix/agent-harness.mdx`，并在标题与 AI 导读中明确其 v2.5.0 孵化状态；它不再出现在 Feat AI 的稳定学习主线上。
 - 核对 HTTP Client 与 SSE Client：虽然 HTTP Client 有 SSE 简介，但 SSE 独立页还包含事件 ID、命名事件、连接关闭、重连请求头和完整服务端测试示例，属于独立协议专题，暂不为减少页面数而强行合并。
 - 核对 Cloud 部署与生产架构：前者聚焦 Fat Jar、JRE 容器和 Native Image 交付；后者聚焦多实例状态、数据库事务、代理、健康探针与可观测性，问题边界不同，暂时保留为两篇互补指南。
 
