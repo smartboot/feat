@@ -91,7 +91,7 @@ public class VectorMemoryDemo {
 向量记忆需要两个外部依赖：一个 **EmbeddingModel**（把文本转向量，见 [Embedding](/feat/ai/embedding/)）和一个 **VectorStore**。内置支持 Chroma 和 Milvus（`ChromaVectorStore` / `MilvusVectorStore`）。
 
 <Aside type="caution">
-向量记忆示例必须设置稳定的 `sessionId`。当前 `VectorMemory` 写入时会为未设置的消息填充默认会话标识，但检索过滤使用配置中的 sessionId；不设置会话 ID 时，写入与检索条件可能不一致。另请确认向量库集合维度与 Embedding 模型实际输出维度一致。
+向量记忆示例必须设置稳定的 `sessionId`。当前 `VectorMemory` 写入时会为未设置的消息填充默认会话标识，但检索过滤使用配置中的 sessionId；不设置会话 ID 时，写入与检索条件可能不一致。另请确认向量库集合维度与 Embedding 模型实际输出维度一致。当前 Feat 的 `EmbeddingModel` 请求体固定传入 `dimensions=1`，但 Provider 是否按该字段返回向量取决于具体实现；接入前应先检查实际 `vector.length`，详见 [Embedding 的实现限制](/feat/ai/embedding/)。
 </Aside>
 
 选型时先确认数据隔离和持久化需求：内存记忆适合单用户开发验证；需要多用户隔离和跨实例共享时，应使用经过验证的外部向量存储，并显式配置 sessionId。
