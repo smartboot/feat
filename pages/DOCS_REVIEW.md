@@ -516,3 +516,11 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 未发现需要在本轮继续合并的独立专题；当前阶段以修正事实和入口为主，不为减少页面数量强行合并。
 
 **验证状态：**提交 `45fa9a3` 的 GitHub Actions Astro build 已通过。尚未完成浏览器端人工检查，也未检查最终部署产物中的 `llms.txt` / `llms-full.txt`。
+
+
+### 本轮追加：PDF 阅读体验检查
+
+- 检查构建产物后发现 5 篇文档仍使用 Starlight Tabs：Core Server 快速开始、Core Client 快速开始、HTTP Client 请求体示例、Core 部署方式、静态资源目录。
+- 将这些切换内容改为连续的小节，分别保留浏览器与 curl、Maven 与 Gradle、JSON / 表单 / 原始 Body、Fat Jar / 普通 jar + classpath、文件目录 / classpath 的完整内容。
+- 目的不是移除所有网页组件，而是避免关键示例因选项未展开而在 PDF 或纯文本阅读中缺失。
+- 5 篇页面已确认不再包含 `Tabs` / `TabItem`；待最新 CI 构建后复查最终产物。
