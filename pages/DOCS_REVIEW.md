@@ -365,10 +365,11 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - ChatStreamListener 当前包含 onChunk(ChatChunk)，旧文档只介绍了文本、推理、完成和错误回调。
 - EmbeddingModel.embed(...) 请求体当前固定写入 dimensions=1。这属于运行时实现风险，不能通过文档文字消除；需要另行检查 Provider 兼容性、返回向量维度及 VectorStore 配置。
 
-本轮仅修改文档，没有修改运行时代码。验证状态：已逐项对照相关 Java 源码与版本记录；尚未执行 Astro 构建或示例 Maven 编译，不能将文档构建和示例编译标记为通过。
+本轮仅修改文档，没有修改运行时代码。验证状态：已逐项对照相关 Java 源码与版本记录。GitHub Actions 文档 workflow #457 在 PR #48 的合并预览提交上通过 Astro 构建；首次构建发现 chat.mdx 的泛型尖括号被 MDX 解析为 JSX，改为 HTML 实体后重跑通过。Maven 示例编译尚未执行。
 
 
 ### MCP Client 补充复核
 
 - 新增 ai/mcp-tools.mdx：区分 MCP Client（Feat AI 连接外部 MCP Server）与 MCP Server（Feat Cloud 对外暴露业务能力）；对照 McpClient、McpTool 和 McpProtocol 源码补充初始化、工具注册、分页、多模态结果降级与协议版本边界。
 - MCP 侧的实现边界：McpTool.register(...) 只读取工具列表第一页；图片、音频和资源链接结果目前会转成占位文本；当前客户端支持 MCP 2025-11-25 与 2025-06-18，尚未支持 2026-07-28。
+- .github/workflows/pages.yml：增加 pull_request 触发，限定 pages/** 变更；PR 只执行构建，不执行 GitHub Pages 部署。
