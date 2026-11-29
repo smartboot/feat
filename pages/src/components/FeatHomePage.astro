@@ -419,9 +419,11 @@ const code = [
 .step{transition:border-color 220ms ease,box-shadow 220ms ease,transform 220ms ease}
 .step:hover{border-color:#edc39f;box-shadow:0 9px 24px #c8793520;transform:translateY(-3px)}
 .stack-art .layer{transform-box:fill-box;transform-origin:center;transition:transform 320ms ease,opacity 320ms ease,filter 320ms ease}
-.stack-art .plate{opacity:1;filter:saturate(.72);transform-box:fill-box;transform-origin:center;transition:opacity 360ms ease,filter 520ms ease}
-/* Keep every layer visible; the selected layer stays solid while inactive layers recede. */
-.architecture-inner[data-active="cloud"] .plate-ai,.architecture-inner[data-active="cloud"] .plate-core,.architecture-inner[data-active="ai"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-core,.architecture-inner[data-active="core"] .plate-cloud,.architecture-inner[data-active="core"] .plate-ai{opacity:.58}
+.stack-art .plate{opacity:.58;filter:saturate(.72);transform-box:fill-box;transform-origin:center;transition:opacity 360ms ease,filter 520ms ease}
+/* Idle state: Cloud is the visual anchor; AI and Core remain visible but subdued. */
+.stack-art .plate-cloud{opacity:1;filter:saturate(1)}
+/* On interaction, subdue every layer first, then restore only the active layer. */
+.architecture-inner[data-active] .plate{opacity:.58;filter:saturate(.72)}
 .architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:saturate(1)}
 .stack-art .layer-logo{opacity:.58;transition:opacity 360ms ease,filter 420ms ease}
 .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
