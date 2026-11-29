@@ -88,7 +88,7 @@ router.route("/users/:userId/orders/:orderId", ctx -> {
 
 例如，请求 `/users/42` 时，`ctx.pathParam("id")` 返回 `42`。参数名来自路由定义，大小写敏感。
 
-Core Router 使用 `:paramName` 语法，不使用花括号形式 `{paramName}`。注意这里讨论的是 Feat Core Router；Feat Cloud Controller 的路径声明语法另见 [Controller 路由](/feat/cloud/controller/)。
+Core Router 使用 `:paramName` 语法，不使用花括号形式 `{paramName}`。注意这里讨论的是 Feat Core Router；Feat Cloud Controller 的路径声明语法另见 [Controller 路由](/feat/cloud/http/)。
 
 ## 异步路由处理器
 
