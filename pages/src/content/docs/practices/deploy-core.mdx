@@ -11,8 +11,7 @@ import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
 
 ## 打包方式
 
-<Tabs>
-<TabItem value="fatjar" label="Fat Jar">
+#### Fat Jar
 
 用 `maven-shade-plugin` 打可执行 jar。Core 应用没有 `CloudService` 服务发现文件需要合并，配置比 Cloud 应用更简单：
 
@@ -45,8 +44,7 @@ java -jar target/app.jar
 如果应用同时引入了依赖 `META-INF/services` 的库（如 Nacos 客户端），仍需按[部署与交付](/feat/cloud/deployment/)的方式为对应服务发现文件加 `AppendingTransformer`。纯 Core 应用没有这条负担。
 </Aside>
 
-</TabItem>
-<TabItem value="thinjar" label="普通 jar + classpath">
+#### 普通 jar + classpath
 
 开发期直接在 IDE 运行 `main` 方法即可。也可以用 `mvn dependency:copy-dependencies` 把依赖拷出来，用 `java -cp` 启动，适合不想打 Fat Jar 的场景：
 
@@ -54,9 +52,6 @@ java -jar target/app.jar
 mvn dependency:copy-dependencies -DoutputDirectory=lib
 java -cp "target/classes:lib/*" com.example.Application
 ```
-
-</TabItem>
-</Tabs>
 
 ## Docker 交付
 
