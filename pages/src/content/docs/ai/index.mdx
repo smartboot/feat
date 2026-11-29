@@ -135,14 +135,3 @@ Feat AI 的能力不是一组必须全部启用的组件。选择学习顺序时
 Agent Harness 面向需要显式管理工具权限、人工审批、执行预算、上下文和结果验收的复杂任务。它当前列入 Feat v2.5.0 孵化范围，不属于稳定 API；只有在确认所用依赖版本包含相关实现后，才应评估使用。
 
 阅读：[Agent Harness（孵化中）](/feat/appendix/agent-harness/)
-
-## 完整响应与流式响应
-
-chat(...) 返回 CompletableFuture。v2.5.0 起，chatStream(...) 也返回 CompletableFuture，同时继续通过 ChatStreamListener 持续交付增量内容；更早版本的 chatStream(...) 返回 void。
-
-| 方法 | 返回值 | 适用场景 |
-|------|--------|----------|
-| chat(...) | CompletableFuture&lt;ChatResponse&gt; | 需要完整结果后再处理，如后台任务、数据提取 |
-| chatStream(...) | CompletableFuture&lt;ChatResponse&gt;（v2.5.0 起；更早版本为 void） | 需要实时消费片段，如终端输出、前端打字机效果 |
-
-关于流式回调、取消请求和不同 API 规范的细节，请继续阅读[对话模型](/feat/ai/chat/)。
