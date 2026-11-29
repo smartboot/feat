@@ -16,7 +16,7 @@ const code = [
         <p class="eyebrow">JAVA APPLICATION FRAMEWORK</p>
         <h1>让 Java 应用<br />更轻，也更从容。</h1>
         <p class="lead">熟悉的开发方式，轻量的运行时。</p>
-        <a class="button" href="/feat/cloud/">开始使用 <span>↗</span></a>
+        <a class="button" href="/feat/guides/">认识 Feat <span>↗</span></a>
       </div>
       <div class="hero-visual" aria-label="Java Controller 代码示例">
         <svg class="orbit-art" viewBox="0 0 680 360" aria-hidden="true">
@@ -47,7 +47,7 @@ const code = [
       <div class="workflow-intro">
         <h2>从代码到运行。</h2>
         <p>编译期生成，让应用更轻。</p>
-        <a href="/feat/cloud/">了解更多 <span>→</span></a>
+        <a href="/feat/cloud/runtime/">理解编译期模型 <span>→</span></a>
       </div>
       <div class="step" data-reveal><div class="step-icon laptop"><svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="27" rx="3"/><path d="M3 39h42l-3 4H6zM17 17l-5 4 5 4m14-8 5 4-5 4m-5-10-4 13"/></svg></div><b>业务代码</b><small>Controller · Bean</small></div>
       <span class="arrow">→</span>
@@ -116,22 +116,24 @@ const code = [
   <section class="closing">
     <div class="closing-inner">
       <div class="closing-copy">
-        <p class="closing-eyebrow">READY TO BUILD?</p>
+        <div class="closing-kicker"><img src="/feat/feat-mark.svg" alt="" /><span class="closing-brand-name">Feat</span><span class="closing-eyebrow">READY TO BUILD?</span></div>
         <h2>让下一个 Java 应用，轻装上阵。</h2>
         <p>从熟悉的开发方式开始，逐步用上 Feat 的轻量运行能力。</p>
       </div>
       <div class="closing-actions">
-        <a class="button closing-primary" href="/feat/cloud/">开始使用 <span>↗</span></a>
+        <a class="button closing-primary" href="/feat/building/first-business-application/">构建第一个应用 <span>↗</span></a>
         <a class="closing-secondary" href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">查看源码 <span>↗</span></a>
       </div>
     </div>
   </section>
   <footer class="footer">
     <div class="footer-inner">
-      <div class="footer-brand"><b>Feat<span>.</span></b><p>轻量、高性能的 Java 应用框架</p></div>
+      <div class="footer-brand"><div class="footer-brand-lockup"><img src="/feat/feat-mark.svg" alt="" /><b>Feat</b></div><p>轻量、高性能的 Java 应用框架</p></div>
       <nav aria-label="页脚导航">
-        <a href="/feat/cloud/">开发文档</a>
-        <a href="/feat/appendix/benchmark/">性能测试</a>
+        <a href="/feat/cloud/">Feat Cloud</a>
+        <a href="/feat/server/">Feat Core</a>
+        <a href="/feat/ai/">Feat AI</a>
+        <a href="/feat/appendix/benchmark/">性能报告</a>
         <a href="/feat/sponsors/">赞助 Feat</a>
         <a href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">GitHub <span>↗</span></a>
       </nav>
@@ -295,7 +297,10 @@ const code = [
 .closing:after{content:"";position:absolute;width:430px;height:260px;right:7%;top:-125px;background:radial-gradient(ellipse,#efb27c24,transparent 68%);pointer-events:none}
 .closing-inner{position:relative;z-index:1;width:min(1088px,100%);min-height:184px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:32px}
 .closing-copy{min-width:0}
-.closing-eyebrow{margin:0 0 10px;color:#c66b2c;font-size:11px;font-weight:750;letter-spacing:.13em}
+.closing-kicker{display:flex;align-items:center;gap:8px;margin:0 0 10px}
+.closing-kicker img{width:22px;height:22px;display:block}
+.closing-brand-name{font-size:15px;font-weight:780;letter-spacing:-.045em;color:#282723}
+.closing-eyebrow{margin:0 0 0 5px;padding-left:13px;border-left:1px solid #e4cbb6;color:#c66b2c;font-size:10px;font-weight:750;letter-spacing:.13em}
 .closing-inner h2{font-size:30px;line-height:1.25;margin:0 0 9px;letter-spacing:-.045em;font-weight:760;color:#282723}
 .closing-inner p:not(.closing-eyebrow){margin:0;color:#77716a;font-size:14px;line-height:1.6}
 .closing-actions{display:flex;align-items:center;gap:23px;flex:none}
@@ -311,10 +316,11 @@ const code = [
 .footer{background:#fff}
 .footer-inner{width:min(1088px,calc(100% - 64px));min-height:88px;margin:auto;display:flex;align-items:center;gap:28px}
 .footer-brand{display:flex;align-items:center;gap:15px;white-space:nowrap}
-.footer-brand>b{font-size:22px;letter-spacing:-.06em;color:#242522}
-.footer-brand>b span{color:#e47725}
+.footer-brand-lockup{display:flex;align-items:center;gap:7px}
+.footer-brand-lockup img{width:26px;height:26px;display:block}
+.footer-brand-lockup b{font-size:22px;letter-spacing:-.06em;color:#242522}
 .footer-brand p{margin:0;padding-left:15px;border-left:1px solid #e8e3dd;color:#89847e;font-size:12px}
-.footer nav{margin-left:auto;display:flex;align-items:center;gap:27px}
+.footer nav{margin-left:auto;display:flex;align-items:center;gap:21px}
 .footer a{font-size:12px;color:#77716a;text-decoration:none;transition:color 180ms ease}
 .footer a:hover{color:#d66c24}
 .footer a span{display:inline-block;transition:transform 180ms ease}
