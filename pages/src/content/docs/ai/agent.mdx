@@ -2,7 +2,7 @@
 title: Agent 与工具
 description: 从普通对话走向工具调用，理解 FeatAgent 的 ReAct 执行方式
 sidebar:
-    order: 2
+    order: 3
 ---
 
 如果说 ChatModel 解决的是“如何向模型提问”，那么 Agent 进一步解决的是：当问题需要外部信息或多步操作时，如何让模型选择工具、读取执行结果，再决定下一步做什么。
@@ -60,7 +60,7 @@ FeatAgent 在模型交互之外增加了一个 ReAct 执行循环：
 - 工具名称：供模型在工具列表中识别。
 - 工具描述：告诉模型工具适合解决什么问题。
 - 参数 Schema：描述模型应该传入哪些参数。
-- execute(...)：真正执行工具逻辑，并以 CompletableFuture<String> 返回结果。
+- execute(...)：真正执行工具逻辑，并以 CompletableFuture&lt;String&gt; 返回结果。
 
 Feat AI 内置了网页读取、搜索和文件操作等工具。可以先使用内置工具理解调用过程，再将自己的 HTTP 服务、第三方 API 或领域能力封装为 AgentTool。
 
