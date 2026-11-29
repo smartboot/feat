@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-这页讲的是一个非常具体的场景：当 Agent 需要读网页，而模型本身又拿不到实时网页内容时，如何补一个"网页读取工具"。
+这页讲的是一个非常具体的场景：当 Agent 需要读网页，而模型本身又拿不到实时网页内容时，如何补一个“网页读取工具”。示例通过 FeatAI.agent(...) 使用 FeatAgent。如果要把同一个 AgentTool 接入 Agent Harness，还需要为它声明 ToolSpec，并注册到 ToolRuntime；具体装配方式见 [Agent Harness](/feat/ai/agent-harness/)。
 
 Jina AI 提供了一个很直接的能力：把网页 URL 转成结构化文本。对于 Agent 来说，这种能力刚好适合被包装成工具。
 
