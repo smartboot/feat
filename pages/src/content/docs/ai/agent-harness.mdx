@@ -208,7 +208,7 @@ HarnessOptions 可以为每次运行设置上限：
 | maxTokens | 200000 | Token 总预算 |
 | maxMillis | 600000 | 单次运行最长时间 |
 
-预算在每次运行时独立创建，不应把一个会话的预算理解为所有并发任务共享的全局计数。
+预算在每次运行时独立创建，不应把一个会话的预算理解为所有并发任务共享的全局计数。预算在 step 边界检查，不会在模型请求或工具执行进行中强制中断；因此 maxMillis 是运行时长上限判断，不是硬实时终止器。Token 预算依赖模型响应中的 Usage 数据，Provider 未返回用量时该步会按 0 计入，实际消耗可能被低估。
 
 HarnessResult.getStatus() 是判断运行结果的主要入口：
 
@@ -247,7 +247,7 @@ Harness 提供以下操作：
 - resumeAsync(sessionId)：读取事件并尝试重建执行上下文。
 - SessionStore.load(sessionId)：读取指定会话的事件轨迹，供应用分析或审计。
 
-恢复能力目前是 best-effort。现有实现会从事件流重建文本轨迹，但尚不能精确恢复原生 tool_calls 的完整配对关系。因此，不应把它理解成任意时刻都能无损恢复的事务机制。
+恢复能力目前是 best-effort。现有实现会从事件流重建文本轨迹，但尚不能精确恢复原生 tool_calls 的完整配对关系。因此，不应把它理解成任意时刻都能无损恢复的事务机制。HarnessResult.isResumable() 当前只对 MAX_STEPS、BUDGET_EXCEEDED、CANCELLED 和 DENIED 返回 true；UNVERIFIED 与 ERROR 不属于可续跑终态。即使状态允许续跑，也仍受事件存储是否持久化及当前重建能力限制。
 
 ## 结果验收
 
