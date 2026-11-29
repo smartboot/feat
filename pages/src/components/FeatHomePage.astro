@@ -420,17 +420,17 @@ const code = [
 .stack-art .layer-logo{opacity:.2;transition:opacity 360ms ease,filter 420ms ease}
 .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
 .stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
-.stack-art .plate .active-surface{opacity:0;transition:opacity 420ms ease}.architecture-inner[data-active] .stack-art .plate{opacity:.48;filter:saturate(.58) brightness(.96)}
-.architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:brightness(1.5) saturate(1.34) drop-shadow(0 0 17px #ffb36bb0);transform:translateY(-5px) scale(1.045)}
-.architecture-inner[data-active="cloud"] .plate-cloud .active-surface,.architecture-inner[data-active="ai"] .plate-ai .active-surface,.architecture-inner[data-active="core"] .plate-core .active-surface{opacity:1}
+.stack-art .plate .active-surface{opacity:0;transition:opacity 420ms ease,fill-opacity 420ms ease,stroke-width 420ms ease}.architecture-inner[data-active] .stack-art .plate{opacity:.26;filter:saturate(.38) brightness(.76)}
+.architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:brightness(1.72) saturate(1.55) drop-shadow(0 0 10px #ffbd78) drop-shadow(0 0 24px #ff9b4dcc);transform:translateY(-8px) scale(1.075)}
+.architecture-inner[data-active="cloud"] .plate-cloud .active-surface,.architecture-inner[data-active="ai"] .plate-ai .active-surface,.architecture-inner[data-active="core"] .plate-core .active-surface{opacity:1;fill-opacity:.58;stroke-width:3.6}
 .architecture-inner[data-active="cloud"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-ai,.architecture-inner[data-active="core"] .logo-core{opacity:1;filter:drop-shadow(0 0 9px currentColor)}
 .architecture-inner[data-active="cloud"] .logo-cloud .logo-glyph,.architecture-inner[data-active="ai"] .logo-ai .logo-glyph,.architecture-inner[data-active="core"] .logo-core .logo-glyph{transform:scale(1.3)}
-.architecture-inner[data-active="cloud"] .logo-ai,.architecture-inner[data-active="cloud"] .logo-core,.architecture-inner[data-active="ai"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-core,.architecture-inner[data-active="core"] .logo-cloud,.architecture-inner[data-active="core"] .logo-ai{opacity:.05}
+.architecture-inner[data-active="cloud"] .logo-ai,.architecture-inner[data-active="cloud"] .logo-core,.architecture-inner[data-active="ai"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-core,.architecture-inner[data-active="core"] .logo-cloud,.architecture-inner[data-active="core"] .logo-ai{opacity:.14}
 .architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:opacity 260ms cubic-bezier(.22,.61,.36,1),transform 260ms cubic-bezier(.22,.61,.36,1),filter 260ms ease;will-change:opacity,transform}
 .architecture-copy [data-architecture-title].is-changing,.architecture-copy [data-architecture-description].is-changing{opacity:0;transform:translateY(7px);filter:blur(2px)}
 .architecture-copy [data-architecture-title]{display:block;min-height:1.2em}
 .architecture-copy [data-architecture-description]{min-height:48px;max-width:290px;white-space:normal}
-.module[aria-pressed="true"]{border-color:#e8a66e;background:linear-gradient(110deg,#ffffff15,#ffffff09);box-shadow:inset 0 0 0 1px #e8a66e18}
+.module[aria-pressed="true"]{border-color:#ffb875;background:linear-gradient(105deg,#e98b3b35,#f4b4771c);box-shadow:inset 0 0 0 1px #ffc58a55,0 0 20px #e98b3b26;transform:translateX(3px)}.module[aria-pressed="true"]:after{content:"SELECTED";margin-left:auto;padding:4px 7px;border:1px solid #e9a66d70;border-radius:4px;color:#ffd1a6;font-size:9px;font-weight:750;letter-spacing:.08em;white-space:nowrap}.module[aria-pressed="true"] b{color:#fff4e8}.module[aria-pressed="true"] small{color:#f0c49d}
 .module:focus-visible{outline:2px solid #e8a66e;outline-offset:3px}
 .module{transition:border-color 360ms cubic-bezier(.22,.61,.36,1),background 360ms cubic-bezier(.22,.61,.36,1),transform 360ms cubic-bezier(.22,.61,.36,1),box-shadow 360ms ease}
 .module:hover,.module:focus-visible{border-color:#e8a66e;background:#ffffff16;transform:translateX(2px);outline:none}
