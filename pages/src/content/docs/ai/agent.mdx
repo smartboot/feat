@@ -64,7 +64,7 @@ FeatAgent 在模型交互之外增加了一个 ReAct 执行循环：
 
 Feat AI 内置了网页读取、搜索和文件操作等工具。可以先使用内置工具理解调用过程，再将自己的 HTTP 服务、第三方 API 或领域能力封装为 AgentTool。
 
-例如，Jina AI 网页读取示例展示了如何实现一个自定义工具：[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)。
+例如，Jina AI 网页读取示例展示了如何实现一个自定义工具：[自定义 Jina AI 网页读取工具](/feat/ai/jina-ai-tool/)。如果工具已经由独立服务通过 MCP 暴露，可以使用 [MCP 工具接入](/feat/ai/mcp-tools/) 将远程工具注册给 Agent。
 
 ## 控制 Agent 的执行范围
 
