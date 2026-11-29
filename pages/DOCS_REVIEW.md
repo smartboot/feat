@@ -340,3 +340,27 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 本轮改动涉及 `feat-core/src/main/java/tech/smartboot/feat/core/server/handler/HttpStaticResourceHandler.java` 与 `feat-test` 下的静态资源测试和测试资源，并同步修正文档中已经过时的 gzip / 路径安全说明。
 
 **验证状态：**GitHub Actions 在 commit `18c6e6e` 上完成定向测试：两个 `HttpStaticResourceHandlerTest` 类共 6 项测试，0 failures、0 errors、0 skipped。Core 编译、Feat Static 构建和 Redis Session Demo 构建均成功。Windows、macOS、Ubuntu 三个平台的 Native 构建均成功；性能基准任务在合并时仍在执行，Astro 构建未执行。
+
+## 2026-11-29：Feat AI 学习路径与 Agent Harness 文档复核
+
+本轮对照 master 当前源码、Feat AI 文档和 v2.5.0（孵化中）版本记录，调整 AI 文档的知识路径，并补充 Agent Harness 说明：
+
+- ai/index.mdx：去掉 Quick Start 中的 Starlight Tabs，改为适合连续阅读和 PDF 导出的本地 Ollama / 云端模型两种普通章节；按 Chat、Embedding、Agent、Memory、Agent Harness、工具扩展组织后续学习入口。
+- ai/chat.mdx：补充 ChatStreamListener.onChunk(ChatChunk) 结构化数据块回调，说明流式 Future 的取消行为，并明确取消后不会继续触发回调。
+- ai/agent.mdx：明确 FeatAI.agent(...) 对应 FeatAgent 的 ReAct 使用方式，并将它与 Agent Harness 的独立装配模型区分。
+- 新增 ai/agent-harness.mdx：按执行流程介绍 AgentLoop、ToolRuntime、ToolSpec、ToolPolicy、ApprovalGate、ContextEngine、SessionStore 与 Verifier；补充最小示例、预算、终态、审批、取消和恢复边界。
+- ai/jina-ai-tool.mdx：说明现有示例使用 FeatAgent；若接入 Agent Harness，需要额外注册 ToolSpec 与 ToolRuntime。
+
+源码核对得到的关键边界：
+
+- Agent Harness 当前列入 v2.5.0 孵化范围，不应写成所有已发布版本均可用。
+- HarnessOptions 默认使用 InMemorySessionStore；当前仓库没有 JsonlSessionStore 实现，进程重启后默认事件轨迹会丢失。
+- AgentHarness.resumeAsync(...) 目前是 best-effort 重建，原生 tool_calls 的完整配对关系尚不能无损恢复。
+- cancel(sessionId) 在下一步边界生效；SimpleToolRuntime 的超时不会强制终止工具内部线程。
+- NativeToolCallLoop 当前每轮只消费第一个 tool_call。
+- ToolSpec 默认 Effect 是 READ；写操作和命令执行必须显式声明副作用等级，不能依赖默认注册行为。
+- 默认 ApprovalGate.DENY_ALL；默认 Verifier.NONE 不执行外部机械验收。
+- ChatStreamListener 当前包含 onChunk(ChatChunk)，旧文档只介绍了文本、推理、完成和错误回调。
+- EmbeddingModel.embed(...) 请求体当前固定写入 dimensions=1。这属于运行时实现风险，不能通过文档文字消除；需要另行检查 Provider 兼容性、返回向量维度及 VectorStore 配置。
+
+本轮仅修改文档，没有修改运行时代码。验证状态：已逐项对照相关 Java 源码与版本记录；尚未执行 Astro 构建或示例 Maven 编译，不能将文档构建和示例编译标记为通过。
