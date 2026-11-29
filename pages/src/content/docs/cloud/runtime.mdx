@@ -1,75 +1,112 @@
 ---
-title: 编译期工作模型
-description: 理解 Feat Cloud 为什么把注解、配置和装配提前生成成 CloudService，以及修改后为什么需要重新构建
+title: 编译期工作模型与 AOT 机制
+description: 从注解处理、CloudService 生成到应用生命周期，理解 Feat Cloud 如何把装配工作前移到编译期
 sidebar:
-    order: 1
+  order: 1
 ---
 
-import SponsorAside from '../../../components/SponsorAside.astro';
+快速开始里，一个 Controller 方法变成了可访问的 HTTP 路由。这背后最重要的不是某个 API，而是 Feat Cloud 的工作模型：开发时用注解表达意图，编译期生成普通 Java 代码，运行时加载这些生成结果。
 
-<SponsorAside />
+理解这一点之后，Controller、Bean、Profile、MyBatis 和部署中的许多行为都会更容易判断。
 
+## 为什么把工作前移到编译期
 
-快速开始里，一个 `@Controller` 方法变成了可访问的 HTTP 路由。
-这背后最重要的不是某个 API，而是 Feat Cloud 的工作模型：开发时用注解表达意图，编译期生成普通 Java 代码，运行时加载这些生成结果。
+在常见的 Java Web 框架中，应用启动时通常需要扫描类和注解、解析 Controller、建立路由映射、注入依赖，并生成或缓存运行时元数据。
 
-理解这一点之后，后面的 Controller、Bean、Profile、MyBatis、MCP 和部署问题都会更容易判断。
-![注解代码经编译期处理生成 CloudService 并注册到 Router 的示意图](./img/runtime_1.png)
-## 从注解到 `CloudService`
+Feat Cloud 选择把其中一部分工作提前到编译期完成。这样做的目标不是增加一个额外的运行时容器，而是让运行时少做动态分析，直接执行已经生成的装配代码。
 
-当项目执行 `mvn compile` 时，`feat-cloud-starter` 中的注解处理器会读取 `@Controller`、`@Bean`、`@Autowired`、`@RequestMapping` 等注解，并生成 `CloudService` 实现类。
+这也意味着，Feat Cloud 的注解不只是运行时标记。它们同时也是编译期代码生成器的输入。
+
+## 从注解到 CloudService
+
+当项目执行 Maven 编译时，feat-cloud-starter 中的注解处理器会读取 Feat Cloud 关心的注解，例如 Controller、Bean、Autowired、RequestMapping，并生成 CloudService 实现类。
 
 这些生成类承担几类工作：
 
 - 创建 Controller 和 Bean 实例
 - 为字段注入依赖
 - 调用初始化方法
-- 把 URL 路由注册到 `Router`
+- 把 URL 路由注册到 Router
 - 在应用关闭时释放资源
 
-所以运行时并不需要重新理解一遍你的注解。  
-它只要通过 `ServiceLoader` 找到这些生成类，然后按固定生命周期调用即可。
+所以运行时并不需要重新理解一遍你的注解。它只要通过 ServiceLoader 找到这些生成类，然后按固定生命周期调用即可。
 
-## 启动生命周期
+## 编译期到底生成了什么
 
-Feat Cloud 启动时，`ApplicationContext` 会通过 `ServiceLoader` 加载生成的 `CloudService`，然后分阶段调用它们。每个阶段都会先处理完所有服务，再进入下一阶段：
+从仓库结构可以看到这套机制涉及几个关键模块：
 
-1. `loadBean(...)`：创建类级 Bean，并注册到应用上下文
-2. `loadMethodBean(...)`：调用工厂方法，创建并注册方法级 Bean
-3. `autowired(...)`：按生成代码完成依赖注入
-4. `postConstruct(...)`：执行 Bean 初始化逻辑
-5. `router(...)`：注册 HTTP 路由
+- feat-cloud-aot：提供编译期注解处理器和代码生成逻辑。
+- feat-cloud-starter：应用工程引入的编译期依赖，负责把 AOT 处理能力接入 Maven 编译过程。
+- feat-cloud：负责运行期加载和执行生成的服务。
 
-![](./img/runtime_2.png)
+编译期处理器的入口是 tech.smartboot.feat.cloud.aot.FeatAnnotationProcessor。它处理 Feat Cloud 关心的注解，并生成服务类和服务描述文件。
+
+最终生成的不是一份等待运行时解释的元数据，而是可执行的 CloudService 实现。你在 target/generated-sources/annotations 中可能看到 UserControllerCloudService、UserMapperCloudService、FeatApplication 等生成类。
+
+## 生成代码如何参与应用启动
+
+应用启动时，ApplicationContext 通过 ServiceLoader 加载生成的 CloudService，然后分阶段调用它们。每个阶段都会先处理完所有服务，再进入下一阶段：
+
+1. loadBean：创建类级 Bean，并注册到应用上下文。
+2. loadMethodBean：调用工厂方法，创建并注册方法级 Bean。
+3. autowired：按生成代码完成依赖注入。
+4. postConstruct：执行 Bean 初始化逻辑。
+5. router：注册 HTTP 路由。
 
 这个顺序解释了很多行为：为什么类级 Bean 要先创建，方法级 Bean 才能通过参数取得依赖；为什么依赖注入发生在初始化之前；也解释了为什么路由要等初始化完成后才注册。
 
-### 应用关闭阶段
+应用关闭时，Feat Cloud 会调用各个 CloudService 的销毁方法，生成代码再执行对应 Bean 上的 PreDestroy 方法，释放应用持有的资源。销毁阶段不属于启动阶段，而是与应用生命周期对应的资源清理过程。
 
-`destroy()` 不属于启动流程。应用关闭时，Feat Cloud 会调用各个 `CloudService` 的销毁方法，生成代码再执行对应 Bean 上的 `@PreDestroy` 方法，释放应用持有的资源。
+## 以 Controller 为例理解代码生成
 
-因此，可以把整个生命周期理解为：启动时完成创建、装配、初始化和路由注册；关闭时执行资源清理。
+当你写下一个普通控制器，编译期不会只记住“这里有个 Controller”。它会生成对应的 CloudService 类，并在其中明确写出：
+
+- 如何实例化这个 Controller
+- 如何把它注册进应用上下文
+- 如何把声明的 URL 和请求方法注册到 Router
+- 如何把请求参数绑定到 Controller 方法
+- 如何将方法返回值写入 HTTP 响应
+
+所以从运行期视角看，它接手到的已经不是一个待解析的 Controller 类，而是一段已经具备执行逻辑的 CloudService。
+
+Bean、Mapper 和 CloudOptions 也会参与这套编译期处理。MyBatis 集成能够生成 Mapper 相关服务；配置文件中的一部分值也会被解析并写入生成代码。因此，不能把 Feat Cloud 的 AOT 简化成“只扫描 Controller”。
 
 ## 这对开发方式意味着什么
 
 编译期生成带来的好处很直接：
 
-- 启动时少做扫描和反射
+- 启动时少做扫描和动态解析
 - 路由和装配逻辑更接近普通方法调用
 - 更容易进入 Native Image 路线
-- 配置错误更容易在构建阶段暴露
+- 部分配置问题可以在构建阶段暴露
 
-它也带来一个边界：当你修改 Controller、Bean 或 `feat.yml` 这类编译期输入后，需要重新编译。  
-如果只重启已经打好的 jar，生成代码不会自动变化。
+它也带来一个边界：当你修改 Controller、Bean 或 feat.yml 这类编译期输入后，需要重新编译。如果只重启已经打好的 jar，生成代码不会自动变化。
 
-## 修改后为什么要重新构建
+本地开发时，IDE 要真正触发 Maven 编译；部署前，也要重新执行构建命令：
 
-Controller、Bean、`feat.yml` 和 MCP 声明都是编译期输入。你改了这些内容之后，旧 jar 里的生成代码不会自动变化。
+    mvn clean package
 
-所以本地开发时，IDE 要真正触发 Maven 编译；部署前，也要重新执行构建命令：
+如果遇到“代码明明改了，路由或配置却没变化”，第一反应应该是检查生成代码有没有更新，而不是只重启应用。
 
-```bash title="重新生成并打包"
-mvn clean package
-```
+## AOT 与 Native Image 的关系
 
-如果你遇到“代码明明改了，路由或配置却没变化”，第一反应应该是检查生成代码有没有更新，而不是只重启应用。
+Feat Cloud 的 AOT 和 GraalVM Native Image 是两件不同的事。
+
+Feat Cloud AOT 是框架自己的编译期代码生成：它把部分注解解析、对象装配和路由注册逻辑提前生成成 Java 服务类。
+
+Native Image 则是 GraalVM 对整个应用进行静态分析和提前编译，生成不依赖传统 JVM 启动方式的可执行文件。
+
+Feat Cloud 的生成代码减少了框架自身对运行时扫描和动态代理的依赖，使 Native Image 更容易进行静态分析。但这不代表应用中的第三方库也天然支持 Native Image。反射、动态代理、资源加载和 JNI 仍可能需要额外配置。
+
+如果你关心的是交付形态和构建流程，请继续阅读[部署与交付](/feat/cloud/deployment/)中的 Native 优化路线。
+
+## 什么时候需要回来看这一章
+
+如果你只是正常使用 Feat Cloud，不需要先理解所有生成细节。遇到下面这些情况时，再回来看这一章会更有帮助：
+
+- 修改了注解或 feat.yml，但运行结果没有变化。
+- 想知道 target/generated-sources/annotations 中的类为什么存在。
+- 想理解 Bean 创建、依赖注入、初始化和路由注册的先后顺序。
+- 准备研究 Feat Cloud 的 AOT 实现或 Native Image 兼容性。
+
+日常开发中更常用的入口仍然是[HTTP 接口与响应](/feat/cloud/http/)和[Bean 与依赖注入](/feat/cloud/bean/)。
