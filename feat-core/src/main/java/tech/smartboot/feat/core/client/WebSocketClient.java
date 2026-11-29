@@ -239,6 +239,8 @@ public class WebSocketClient {
         request.setUri(uri);
         request.setMethod(HttpMethod.GET);
         request.setProtocol(HttpProtocol.HTTP_11.getProtocol());
+        // Apply caller-supplied handshake headers before protocol-mandated headers.
+        options.getHeaders().forEach(request::addHeader);
         request.addHeader(HeaderName.HOST, hostHeader);
         request.addHeader(HeaderName.UPGRADE, HeaderValue.Upgrade.WEBSOCKET);
         request.setHeader(HeaderName.CONNECTION, HeaderValue.Connection.UPGRADE);
