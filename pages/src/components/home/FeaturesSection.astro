@@ -66,6 +66,42 @@ const pathways = [
       ))}
     </div>
 
+    <div class="comparison-panel">
+      <div class="comparison-heading">
+        <span class="section-label">Spring Boot → Feat Cloud</span>
+        <h3>同一个 HTTP 接口，代码形状并不陌生</h3>
+        <p>下面用同一个 GET 接口展示两种写法。注解形式相近，但不代表 API 或整个生态兼容；Feat Cloud 的路由与常规装配由编译期生成。</p>
+      </div>
+      <div class="comparison-grid">
+        <div class="comparison-code">
+          <span>Spring Boot</span>
+          <pre><code>@RestController
+public class HelloController {
+
+    @GetMapping("/hello")
+    public String hello() {
+        return "hello";
+    }
+}</code></pre>
+        </div>
+        <div class="comparison-code">
+          <span>Feat Cloud</span>
+          <pre><code>@Controller
+public class HelloController {
+
+    @RequestMapping(
+        value = "/hello",
+        method = RequestMethod.GET
+    )
+    public String hello() {
+        return "hello";
+    }
+}</code></pre>
+        </div>
+      </div>
+      <a class="comparison-link" href="/feat/practices/from-spring/">查看迁移边界与更多代码对照 <span aria-hidden="true">→</span></a>
+    </div>
+
     <div class="pathway-panel">
       <div class="pathway-heading">
         <span class="section-label">继续了解</span>
@@ -195,6 +231,73 @@ const pathways = [
     text-decoration: underline;
   }
 
+  .comparison-panel {
+    margin-top: 3rem;
+    padding: 2rem;
+    border-radius: 18px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+  }
+
+  .comparison-heading h3 {
+    margin: 0.8rem 0 0.4rem;
+    color: #172033;
+    font-size: 1.4rem;
+  }
+
+  .comparison-heading p {
+    max-width: 52rem;
+    margin: 0;
+    color: #64748b;
+    line-height: 1.7;
+  }
+
+  .comparison-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1.5rem;
+  }
+
+  .comparison-code {
+    min-width: 0;
+    overflow: hidden;
+    border-radius: 12px;
+    background: #172033;
+  }
+
+  .comparison-code > span {
+    display: block;
+    padding: 0.75rem 1rem;
+    color: #cbd5e1;
+    font-size: 0.8rem;
+    font-weight: 700;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+
+  .comparison-code pre {
+    overflow-x: auto;
+    margin: 0;
+    padding: 1rem;
+    color: #e2e8f0;
+    font-size: 0.82rem;
+    line-height: 1.65;
+  }
+
+  .comparison-link {
+    display: inline-flex;
+    gap: 0.4rem;
+    margin-top: 1.25rem;
+    color: #b45309;
+    font-weight: 650;
+    font-size: 0.9rem;
+    text-decoration: none;
+  }
+
+  .comparison-link:hover {
+    text-decoration: underline;
+  }
+
   .pathway-panel {
     margin-top: 3.5rem;
     padding-top: 2rem;
@@ -228,7 +331,8 @@ const pathways = [
 
   @media (max-width: 900px) {
     .features-grid,
-    .pathway-grid {
+    .pathway-grid,
+    .comparison-grid {
       grid-template-columns: 1fr;
     }
 
