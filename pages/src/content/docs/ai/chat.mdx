@@ -143,6 +143,7 @@ chatModel.chat("你好").thenAccept(rsp -> {
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.chat.ChatModel;
 import tech.smartboot.feat.ai.chat.ChatStreamListener;
+import tech.smartboot.feat.ai.chat.entity.ChatChunk;
 
 ChatModel chatModel = FeatAI.chatModel(opts -> opts.model("Qwen2.5-72B-Instruct"));
 
@@ -154,9 +155,9 @@ chatModel.chatStream("根据以下关键词生成一首藏头诗：情,人,节,�
 });
 ```
 
-### 完整回调：接收完成事件和推理内容
+### 完整回调：接收文本、推理与完成事件
 
-`ChatStreamListener` 提供四个回调方法，按需重写：
+ChatStreamListener 提供文本增量、推理内容、结构化数据块、完成和错误等回调。只消费文本时实现 onStreamResponse(...) 即可；需要网关透传上游元数据时，再实现 onChunk(...)：
 
 ```java title="FullListenerExample.java"
 chatModel.chatStream("介绍一下 Feat 框架", new ChatStreamListener() {
@@ -237,7 +238,7 @@ chatModel.chat("你好").whenComplete((rsp, ex) -> {
 
 ### 流式调用的错误
 
-流式错误通过 `ChatStreamListener.onError(...)` 回调处理。默认实现是 `printStackTrace`，生产环境务必重写：
+流式错误通过 ChatStreamListener.onError(...) 回调处理。默认实现是 printStackTrace，生产环境务必重写。v2.5.0 起，chatStream(...) 返回的 CompletableFuture&lt;ChatResponse&gt; 也会以异常完成；调用方可以同时使用回调处理实时错误、使用 Future 统一处理终态：
 
 ```java title="StreamErrorHandling.java"
 chatModel.chatStream("你好", new ChatStreamListener() {
@@ -253,6 +254,28 @@ chatModel.chatStream("你好", new ChatStreamListener() {
     }
 });
 ```
+
+### 结构化数据块回调
+
+当前版本还提供 onChunk(ChatChunk)。每解析出一个上游数据帧时都会调用，数据块可能包含模型标识、文本或推理增量、工具调用增量、结束原因和 Token 用量。不同模型服务商返回的字段并不完全相同，未提供的字段为 null。
+
+~~~java
+@Override
+public void onChunk(ChatChunk chunk) {
+    if (chunk.getFinishReason() != null) {
+        System.out.println("结束原因: " + chunk.getFinishReason());
+    }
+    if (chunk.getToolCalls() != null) {
+        // 可读取工具调用增量，适合网关或代理场景
+    }
+}
+~~~
+
+普通聊天界面通常只需要 onStreamResponse(...)；只有需要透传上游数据帧或处理工具调用增量时，才需要关注 onChunk(...)。
+
+### 取消流式请求
+
+v2.5.0 起，流式调用返回的 Future 支持 cancel(true)。取消会关闭底层连接并中止上游请求；取消后不会继续触发 onStreamResponse、onCompletion 或 onError 回调。对于网关或代理场景，这可以避免客户端已经断开后仍持续消耗上游资源。
 
 ### HTTP 状态码异常
 

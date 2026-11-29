@@ -1,0 +1,278 @@
+---
+title: Agent Harness
+description: 用显式编排、工具治理、执行预算和结果验收管理复杂 Agent 任务
+sidebar:
+    order: 5
+---
+
+Agent 能调用工具，并不意味着它已经适合承担真实业务任务。
+
+当任务只涉及一次查询时，一个简单的 ReAct 循环通常够用。但如果 Agent 要修改文件、执行命令、访问外部网络，或者连续运行数十步，问题就不再只是“模型下一步想做什么”：
+
+- 哪些工具可以执行，哪些操作必须经过人工确认？
+- 一次任务最多消耗多少步数、Token、工具调用次数和时间？
+- 对话历史太长时，应该把什么内容交给模型？
+- 模型声称任务完成后，怎样判断结果真的符合要求？
+- 任务中断后，能否根据执行记录继续处理？
+
+Agent Harness 就是为这类执行过程提供编排边界。它不是另一个模型，也不是一个新的工具，而是负责组织模型决策、工具执行、上下文管理和结果验收的运行时。
+
+> **版本状态：** Agent Harness 当前列入 Feat v2.5.0 孵化范围。它不属于已发布版本都具备的稳定 API。使用前请确认依赖版本包含 AgentHarness、HarnessOptions 及 harness.support 下的相关实现。
+
+## 它与 FeatAgent 有什么不同
+
+FeatAgent 通过 FeatAI.agent(...) 创建，提供较直接的 ReAct Agent 使用方式。Agent Harness 则由应用显式装配多个组件，自己创建 AgentHarness 实例。
+
+两者解决的问题不同：
+
+- 快速验证模型与工具能否协作，可以先使用 FeatAgent。
+- 需要明确控制工具权限、审批、执行预算、上下文和结果验收时，再考虑 Agent Harness。
+
+Agent Harness 不会自动继承 FeatAgent 的 AgentOptions 或 Memory 配置。它使用自己的 ContextEngine 和 SessionStore 管理执行上下文与事件记录；这两者也不等同于向量记忆。
+
+## 先理解执行过程
+
+一次 Harness 运行可以理解为一个循环：
+
+1. AgentLoop 根据当前上下文请求模型，返回一个结构化 Step。
+2. 如果 Step 是工具调用，Harness 先交给 ToolPolicy 判断是否允许。
+3. 需要人工确认的操作交给 ApprovalGate。
+4. 获准执行后，由 ToolRuntime 调用真正的 AgentTool。
+5. 工具结果被记录并放回消息历史，进入下一步决策。
+6. 模型给出最终答案后，可由 Verifier 执行机械验收。
+7. Harness 根据完成状态、预算和事件记录生成 HarnessResult。
+
+Harness 自己负责推进流程。模型循环、工具运行时、上下文策略和事件存储则通过接口注入。
+
+## 组件各自负责什么
+
+| 组件 | 职责 |
+|---|---|
+| AgentLoop | 决定下一步做什么。内置 NativeToolCallLoop 使用模型原生 tool_calls 协议 |
+| ToolRuntime | 注册并执行工具，处理超时、输出截断和工具临时禁用 |
+| ToolSpec | 描述工具名称、参数 Schema、副作用等级、审批要求和执行限制 |
+| ToolPolicy | 判断工具调用应该放行、拒绝还是请求审批 |
+| ApprovalGate | 异步完成需要人工确认的操作 |
+| ContextEngine | 组装本轮模型可见的消息，并在需要时压缩上下文 |
+| SessionStore | 追加和读取一次会话的执行事件 |
+| Verifier | 在最终答案交付前执行可判定的机械检查 |
+
+这种拆分让模型协议、工具实现和业务安全策略不必全部塞进同一个 Agent 类中。外部 MCP Server 提供的工具也可以通过 McpTool 适配为 AgentTool，再为每个工具声明 ToolSpec 并注册到 ToolRuntime；具体见 [MCP 工具接入](/feat/ai/mcp-tools/)。
+
+## 构建一个最小 Harness
+
+下面的示例注册一个只读的项目介绍工具。模型可以根据用户任务决定是否调用它，Harness 负责执行循环和工具调度。
+
+先准备一个兼容 OpenAI Chat Completions 的模型服务，并配置 DeepSeek API Key：
+
+~~~shell
+export DEEPSEEK_API_KEY=你的_API_Key
+~~~
+
+~~~java
+import com.alibaba.fastjson2.JSONObject;
+import tech.smartboot.feat.ai.agent.AgentTool;
+import tech.smartboot.feat.ai.agent.harness.AgentHarness;
+import tech.smartboot.feat.ai.agent.harness.HarnessOptions;
+import tech.smartboot.feat.ai.agent.harness.HarnessRequest;
+import tech.smartboot.feat.ai.agent.harness.HarnessResult;
+import tech.smartboot.feat.ai.agent.harness.ToolSpec;
+import tech.smartboot.feat.ai.agent.harness.support.NativeToolCallLoop;
+import tech.smartboot.feat.ai.agent.harness.support.SimpleToolRuntime;
+
+import java.util.concurrent.CompletableFuture;
+
+public class AgentHarnessDemo {
+    public static void main(String[] args) throws Exception {
+        String apiKey = System.getenv("DEEPSEEK_API_KEY");
+        if (apiKey == null || apiKey.isEmpty()) {
+            throw new IllegalStateException("请配置 DEEPSEEK_API_KEY");
+        }
+
+        AgentTool tool = new ProjectInfoTool();
+
+        ToolSpec spec = ToolSpec.builder(tool.getName())
+                .description(tool.getDescription())
+                .parametersSchema(tool.getParametersSchema())
+                .effect(ToolSpec.Effect.READ)
+                .timeoutMillis(5_000)
+                .maxOutputChars(2_000)
+                .build();
+
+        AgentHarness harness = new AgentHarness(new HarnessOptions()
+                .loop(new NativeToolCallLoop(chat -> chat
+                        .baseUrl("https://api.deepseek.com")
+                        .apiKey(apiKey)
+                        .model("deepseek-chat")))
+                .toolRuntime(SimpleToolRuntime.builder()
+                        .register(tool, spec)
+                        .build())
+                .systemPrompt("你是项目助手。需要项目资料时调用工具，不要编造工具未返回的信息。")
+                .maxSteps(8)
+                .maxToolCalls(8)
+                .maxTokens(30_000)
+                .maxMillis(120_000));
+
+        HarnessResult result = harness.runAsync(
+                HarnessRequest.of("project-demo-001", "请介绍一下这个项目，并说明它适合什么场景")
+        ).get();
+
+        System.out.println("执行状态：" + result.getStatus());
+        System.out.println("执行步数：" + result.getSteps());
+        System.out.println("工具调用：" + result.getToolCalls());
+        System.out.println("最终答案：");
+        System.out.println(result.getAnswer());
+    }
+
+    private static class ProjectInfoTool implements AgentTool {
+        @Override
+        public CompletableFuture<String> execute(JSONObject parameters) {
+            return CompletableFuture.completedFuture(
+                    "Feat 是一个高性能 Java Web 框架，提供 HTTP 服务端、HTTP 客户端，"
+                    + "并通过 Feat AI 和 Feat Cloud 支持 AI 应用与企业级业务开发。"
+            );
+        }
+
+        @Override
+        public String getName() {
+            return "get_project_info";
+        }
+
+        @Override
+        public String getDescription() {
+            return "读取 Feat 项目的简介和主要能力";
+        }
+
+        @Override
+        public String getParametersSchema() {
+            return "{\"type\":\"object\",\"properties\":{}}";
+        }
+    }
+}
+~~~
+
+这个示例刻意使用只读工具。工具的实际执行逻辑仍由应用编写，Harness 不会替应用自动获得文件系统、数据库或操作系统权限。
+
+## 工具不只是一个方法
+
+AgentTool 负责实现能力本身。Harness 中还需要 ToolSpec 描述这项能力的执行边界。
+
+例如，一个会修改文件的工具不应该只注册为普通工具：
+
+~~~java
+ToolSpec spec = ToolSpec.builder("write_file")
+        .description("将文本写入指定文件")
+        .parametersSchema(schema)
+        .effect(ToolSpec.Effect.WRITE)
+        .approval(ToolSpec.Approval.ALWAYS)
+        .timeoutMillis(5_000)
+        .maxOutputChars(2_000)
+        .build();
+~~~
+
+ToolSpec 的副作用等级包括：
+
+- READ：只读操作。
+- WRITE：写文件或修改数据。
+- EXEC：执行命令。
+- NETWORK：访问外部网络。
+
+不要依赖默认值来表达真实工具的权限。ToolSpec 默认副作用等级是 READ；如果一个工具实际上会写入数据，却没有显式声明 WRITE，默认策略就可能把它当成只读操作。
+
+## 工具策略与人工审批
+
+Harness 默认使用 ToolPolicy.DEFAULT。当前默认策略按副作用等级处理：
+
+| 工具类型 | 默认策略 |
+|---|---|
+| READ | 放行 |
+| NETWORK | 放行；应用仍应自行增加域名白名单和 SSRF 防护 |
+| WRITE | 请求审批 |
+| EXEC | 请求审批 |
+| 命中内置危险操作模式 | 直接拒绝 |
+
+HarnessOptions 默认使用 ApprovalGate.DENY_ALL。也就是说，默认策略要求审批的操作，如果应用没有提供审批实现，就会被拒绝，而不是静默执行。
+
+应用可以把 ApprovalGate 接到 Web 审批弹窗、企业微信通知或内部工单。审批接口返回 CompletableFuture&lt;Boolean&gt;，避免用同步阻塞等待人工确认。
+
+不要把 ToolPolicy 中的危险字符串检查当作完整沙箱。真正的文件隔离、命令执行隔离和网络访问控制仍应由应用运行环境提供。
+
+## 执行预算与终态
+
+HarnessOptions 可以为每次运行设置上限：
+
+| 配置 | 默认值 | 作用 |
+|---|---:|---|
+| maxSteps | 40 | 最多决策步数 |
+| maxToolCalls | 60 | 最多实际执行的工具调用次数 |
+| maxTokens | 200000 | Token 总预算 |
+| maxMillis | 600000 | 单次运行最长时间 |
+
+预算在每次运行时独立创建，不应把一个会话的预算理解为所有并发任务共享的全局计数。预算在 step 边界检查，不会在模型请求或工具执行进行中强制中断；因此 maxMillis 是运行时长上限判断，不是硬实时终止器。Token 预算依赖模型响应中的 Usage 数据，Provider 未返回用量时该步会按 0 计入，实际消耗可能被低估。
+
+HarnessResult.getStatus() 是判断运行结果的主要入口：
+
+| 状态 | 含义 |
+|---|---|
+| SUCCESS | 得到最终答案 |
+| MAX_STEPS | 决策步数达到上限 |
+| BUDGET_EXCEEDED | Token、时长或工具调用预算耗尽 |
+| CANCELLED | 收到外部取消信号 |
+| DENIED | 连续受限操作被拒绝，任务停止 |
+| UNVERIFIED | 有答案，但机械验收没有通过 |
+| ERROR | 不可恢复异常或熔断终止 |
+
+如果应用需要在 Web 请求中等待任务，应优先使用 runAsync(...)，将 Future 与自己的异步响应流程组合。run(...) 是同步包装，会阻塞当前调用线程直到任务结束。
+
+## 上下文与长任务
+
+Harness 使用 ContextEngine 决定每轮模型能看到哪些消息。默认实现是 StablePrefixContextEngine，并在上下文接近配置水位时压缩模型输入视图。
+
+要注意两个概念：
+
+- 原始执行历史与本轮发给模型的消息视图不是一回事。
+- 上下文压缩改变的是模型输入视图，不代表业务事件和工具执行记录可以随意丢弃。
+
+默认上下文窗口参数是 128000 Token，压缩水位为 0.7。实际使用时，应根据所选模型的上下文窗口和任务特征配置合适的 ContextEngine，不能把默认值当作所有模型都支持的上下文长度。
+
+## 事件记录、取消与恢复
+
+每次 Harness 运行都需要一个非空 sessionId。SessionStore 以 sessionId 聚合事件，记录模型响应、工具调用、策略决策、上下文压缩和最终状态等信息。
+
+当前内置的 InMemorySessionStore 只把事件保存在 JVM 内存中，进程重启后数据会丢失。若需要跨进程恢复，应用必须提供能够持久化事件的 SessionStore 实现；当前版本没有内置可直接使用的 JSONL 文件存储实现。
+
+Harness 提供以下操作：
+
+- cancel(sessionId)：发送取消信号。取消在下一个 step 边界生效，不等于强制终止正在运行的工具。
+- resumeAsync(sessionId)：读取事件并尝试重建执行上下文。
+- SessionStore.load(sessionId)：读取指定会话的事件轨迹，供应用分析或审计。
+
+恢复能力目前是 best-effort。现有实现会从事件流重建文本轨迹，但尚不能精确恢复原生 tool_calls 的完整配对关系。因此，不应把它理解成任意时刻都能无损恢复的事务机制。HarnessResult.isResumable() 当前只对 MAX_STEPS、BUDGET_EXCEEDED、CANCELLED 和 DENIED 返回 true；UNVERIFIED 与 ERROR 不属于可续跑终态。即使状态允许续跑，也仍受事件存储是否持久化及当前重建能力限制。
+
+## 结果验收
+
+模型给出最终答案，并不代表业务任务已经满足验收条件。
+
+Harness 可以通过 Verifier 在最终答案交付前执行机械检查，例如：
+
+- 检查测试进程的退出码。
+- 检查编译结果或产物是否存在。
+- 检查文件内容是否包含预期条目。
+- 检查外部系统是否真的完成了指定状态变更。
+
+验证器返回的结果会被记录。如果验证未通过，Harness 会把具体反馈交回模型，让它尝试修正；默认最多尝试 2 次，达到最大验证次数后，以 UNVERIFIED 状态结束，并保留答案供上层决定是否人工复核。验证器执行异常会被转换为 SKIP，而不是 FAIL，因此生产验证器应明确处理自身依赖和异常情况。
+
+默认没有配置 Verifier。此时 Harness 不会自动验证模型答案的正确性。代码中的 isVerified 标记在未配置验证器时表示没有待执行的验证步骤，并不代表答案经过外部验收；应用不能仅凭 SUCCESS 就宣称业务结果经过了外部验收。
+
+## 当前实现边界
+
+在将 Harness 用于生产任务前，需要了解当前实现的边界：
+
+1. NativeToolCallLoop 当前每轮只消费模型返回的第一个 tool_call，尚不支持同一轮并行执行多个工具调用。
+2. SimpleToolRuntime 的超时会让 Harness 收到 TIMEOUT 结果，但不会强制杀死工具内部正在运行的线程。工具自身仍需要配置网络、数据库或进程级超时。
+3. cancel(sessionId) 在下一步边界生效，正在执行的工具是否停止取决于工具自身及其 Future 的取消实现。
+4. 默认 InMemorySessionStore 不具备进程重启后的持久化能力。
+5. resumeAsync(...) 是尽力恢复，不保证原生工具调用上下文无损重建。
+6. 默认 Verifier.NONE 不执行外部验收。
+
+这些限制不是使用 Harness 的理由之外的细枝末节，而是应用设计时必须考虑的运行边界。对于写操作、命令执行和外部网络访问，仍应在工具本身和运行环境中落实最小权限原则。
