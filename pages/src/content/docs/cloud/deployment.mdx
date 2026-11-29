@@ -121,6 +121,8 @@ docker run -p 8080:8080 yourapp:latest
 
 到这里，已经完成了最常见的服务交付路线。Native Image 是另一条优化路线，不建议一开始就作为默认目标。
 
+如果你需要从单实例进一步评估多实例部署、Session / Token 状态共享、数据库事务、健康探针和可观测性，请先阅读[Feat Cloud 生产环境部署架构与运维实践](/feat/cloud/production-architecture/)；它会把部署之外的运行责任一起说明。
+
 ## Native 优化路线
 
 只有当 JRE 版本已经稳定，且启动速度、内存或镜像体积真的成为问题时，再进入 Native Image。
