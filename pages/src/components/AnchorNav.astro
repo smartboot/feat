@@ -1,10 +1,10 @@
 ---
 const navItems = [
-  { id: 'hero', label: '首页', icon: 'home' },
-  { id: 'features', label: '特色', icon: 'features' },
-  { id: 'performance', label: '性能', icon: 'performance' },
-  { id: 'pricing', label: '协议', icon: 'pricing' },
-  { id: 'articles', label: '文章', icon: 'articles' },
+  { id: 'hero', label: 'Feat Cloud', icon: 'home' },
+  { id: 'features', label: '开发模型', icon: 'features' },
+  { id: 'performance', label: '性能数据', icon: 'performance' },
+  { id: 'articles', label: '技术文章', icon: 'articles' },
+  { id: 'pricing', label: '许可与支持', icon: 'pricing' },
   { id: 'ecosystem', label: '生态', icon: 'ecosystem' },
 ];
 
@@ -39,7 +39,7 @@ const icons = {
   document.addEventListener('DOMContentLoaded', () => {
     const nav = document.getElementById('anchor-nav');
     const navItems = document.querySelectorAll('.nav-item');
-    const sections = ['hero', 'features', 'performance', 'pricing', 'articles', 'ecosystem'];
+    const sections = ['hero', 'features', 'performance', 'articles', 'pricing', 'ecosystem'];
     
     let isScrolling = false;
     let scrollTimeout: number;

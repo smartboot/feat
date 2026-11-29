@@ -1,6 +1,6 @@
 # 文档站点评审记录
 
-> 最近核对：2026-11-28  
+> 最近核对：2026-11-29  
 > 范围：文档站点工程配置、Router 文档重构后的状态，以及 Feat Cloud Bean、Controller、响应序列化、MyBatis、启动配置与许可口径的源码核对。本文记录已核实的问题，不把尚未执行的构建或尚未逐篇检查的内容标记为通过。
 
 ## 当前结论
@@ -391,3 +391,18 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 本轮未修改 Feat 运行时代码。源码核对范围包括 `RequestMapping`、`Controller`、`CloudOptions`、`FeatCloud`、`LicenseLoader` 与相关 Cloud 文档。
 
 **验证状态：**已检查修改页面的文档结构、关键授权词句和内部链接目标；尚未执行 `npm ci`、`npm run build`、MyBatis 教程 Maven 编译或端到端重启验证。需要通过 PR 文档构建工作流验证 Astro / MDX 构建；H2 文件数据库行为仍需在实际示例工程中运行验证。
+
+
+## 2026-11-29：官网首页与 Cloud-first 阅读路径
+
+本轮基于当前 master 重新核对首页组件、性能报告、Starlight 侧边栏、LLM 文档集合和 Feat Plus README，并在独立分支调整：
+
+- 首页首屏改为 Feat Cloud 定位，示例切换为可在快速开始中对应的 Controller / RequestMapping 代码，主入口指向 Cloud 快速开始。
+- 移除旧 F/E/A/T 产品口号，以及把全项目描述为 Apache 2.0、百万级 QPS、冷启动低于 100ms 和“超越 Vert.x”等缺少当前首页证据支撑的表述。
+- 性能区域改用现有 benchmark.mdx 中 Hello World 与 JSON 响应 RPS 数据，保留测试参数和“轻量接口基准不能代表真实业务性能”的边界说明；旧 performance.svg 启动时间和内存数据不再作为首页证据展示。
+- 侧边栏与 LLM 文档集合调整为 Cloud 快速开始、业务教程、Cloud 开发指南、生产实践优先；Core 与 AI 保留为底层能力和按需入口。
+- 新增 Feat Plus 进阶案例页，并明确 README 已披露的 H2 内存数据库、进程内令牌、无数据库迁移机制和演示账号限制。该案例用于源码阅读和技术评估，不作为生产就绪模板。
+
+当前文档树原有 54 篇 MDX，本轮新增 1 篇 Feat Plus 案例页，合计 55 篇。此前记录的 52 篇属于 2026-11-28 当时的历史盘点数字，不应覆盖为当前统计。
+
+**尚未验证：**本轮修改通过 GitHub 文件 API 写入分支，尚未执行本地 npm ci 或 Astro 构建。需要通过 PR CI 验证 Astro / Starlight 配置、页面编译、侧边栏和 llms.txt 生成；如 CI 不覆盖全部页面链接，还需另行检查。

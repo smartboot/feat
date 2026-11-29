@@ -1,6 +1,6 @@
 # Feat
 
-> Feat 是一个 Java Web 服务框架（JDK 8+）。它以编译期代码生成、无 Servlet 容器的方式，提供接近 Spring Boot 的开发体验，同时保持低启动耗时与低内存占用。Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业通过赞助获取 Feat Cloud License。
+> Feat 是面向 Java 应用开发的技术体系（JDK 8+）。如果目标是构建业务 Web 应用，建议从 Feat Cloud 开始：它以编译期代码生成组织 Controller、Bean 与常规装配，不依赖 Servlet 容器模型；Feat AI 与 Feat Core 提供底层模型交互和 HTTP 运行能力。Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业通过赞助获取 Feat Cloud License。
 
 本文件只做**入口索引**，不复制正文。文档正文以站点的 llms-full.txt 为唯一来源，避免同一份内容在仓库里出现第二份副本。
 
@@ -21,14 +21,18 @@
 
 ## 按任务找文档
 
+- 开始构建业务应用：https://smartboot.tech/feat/cloud/
+- 完成第一个业务应用：https://smartboot.tech/feat/building/first-business-application/
+- 阅读完整后台案例（Feat Plus）：https://smartboot.tech/feat/building/feat-plus-case/
 - 写 HTTP 接口：https://smartboot.tech/feat/cloud/controller/
 - 依赖注入与生命周期：https://smartboot.tech/feat/cloud/bean/
-- 日志、鉴权、事务边界：https://smartboot.tech/feat/cloud/interceptor/
+- 数据库与事务：https://smartboot.tech/feat/cloud/mybatis/
 - 配置与环境：https://smartboot.tech/feat/cloud/options/
-- 数据库：https://smartboot.tech/feat/cloud/mybatis/
+- 部署与交付：https://smartboot.tech/feat/cloud/deployment/
 - 从 Spring Boot 迁移：https://smartboot.tech/feat/practices/from-spring/
 - 报错排查：https://smartboot.tech/feat/cloud/troubleshooting/
-- 不用注解、直接写路由：https://smartboot.tech/feat/server/router/
+- 直接控制 HTTP 请求处理：https://smartboot.tech/feat/server/
+- 在 Java 应用中使用模型与 Agent：https://smartboot.tech/feat/ai/
 - AOT 与编译期生成原理：https://smartboot.tech/feat/appendix/aot/
 
 ## 版本
