@@ -523,4 +523,10 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 检查构建产物后发现 5 篇文档仍使用 Starlight Tabs：Core Server 快速开始、Core Client 快速开始、HTTP Client 请求体示例、Core 部署方式、静态资源目录。
 - 将这些切换内容改为连续的小节，分别保留浏览器与 curl、Maven 与 Gradle、JSON / 表单 / 原始 Body、Fat Jar / 普通 jar + classpath、文件目录 / classpath 的完整内容。
 - 目的不是移除所有网页组件，而是避免关键示例因选项未展开而在 PDF 或纯文本阅读中缺失。
-- 5 篇页面已确认不再包含 `Tabs` / `TabItem`；待最新 CI 构建后复查最终产物。
+- 5 篇页面已确认不再包含 `Tabs` / `TabItem`；最新构建产物中也不再出现 `starlight-tabs` 或 `role=tablist`。
+
+
+- 最新提交 `1ff43bf` 的 GitHub Actions Astro build 已通过。
+- 对应构建产物包含 50 个文档页面；全部站内路由、锚点和静态模板链接检查通过，未发现失效目标。
+- `llms.txt`、`llms-small.txt`、`llms-full.txt` 及其索引目标均已生成；已合并/迁移页面的旧路径未残留，Agent Harness 出现在技术参考索引中。
+- Cloud、Server、Client、AI 四个模块首页在侧边栏中各有且仅有一个入口，没有自动目录重复项。
