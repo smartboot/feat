@@ -101,9 +101,9 @@ const code = [
         </svg>
       </div>
       <div class="module-list">
-        <div class="module" data-layer="cloud" data-title="企业级应用开发" data-description="Feat Cloud 构建在 Feat AI 之上，面向企业级业务应用，并提供 AOT 构建期能力。" tabindex="0" role="button" aria-pressed="false"><span class="module-icon cloud-icon"><svg viewBox="0 0 40 40"><path d="M10 28h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-1 16z"/></svg></span><div><b>Feat Cloud</b><small>企业级业务应用开发 · AOT</small></div></div>
-        <div class="module" data-layer="ai" data-title="AI 应用开发能力" data-description="Feat AI 构建在 Feat Core 之上，为 AI 应用提供所需的基础能力。" tabindex="0" role="button" aria-pressed="false"><span class="module-icon ai-icon"><svg viewBox="0 0 40 40"><path d="M20 4v32M4 20h32M9 9l22 22m0-22L9 31"/><circle cx="20" cy="20" r="5"/></svg></span><div><b>Feat AI</b><small>AI 应用开发能力</small></div></div>
-        <div class="module" data-layer="core" data-title="基础运行能力" data-description="Feat Core 提供 HTTP Server 与 HTTP Client，是 Feat 技术体系的运行基础。" tabindex="0" role="button" aria-pressed="false"><span class="module-icon core-icon"><svg viewBox="0 0 40 40"><path d="m20 4 15 8v16l-15 8-15-8V12zM5 12l15 9 15-9M20 21v15"/></svg></span><div><b>Feat Core</b><small>HTTP Server · HTTP Client</small></div></div>
+        <button type="button" class="module" data-layer="cloud" data-title="企业级应用开发" data-description="Feat Cloud 构建在 Feat AI 之上，面向企业级业务应用，并提供 AOT 构建期能力。" aria-pressed="false"><span class="module-icon cloud-icon"><svg viewBox="0 0 40 40"><path d="M10 28h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-1 16z"/></svg></span><div><b>Feat Cloud</b><small>企业级业务应用开发 · AOT</small></div></div>
+        <button type="button" class="module" data-layer="ai" data-title="AI 应用开发能力" data-description="Feat AI 构建在 Feat Core 之上，为 AI 应用提供所需的基础能力。" aria-pressed="false"><span class="module-icon ai-icon"><svg viewBox="0 0 40 40"><path d="M20 4v32M4 20h32M9 9l22 22m0-22L9 31"/><circle cx="20" cy="20" r="5"/></svg></span><div><b>Feat AI</b><small>AI 应用开发能力</small></div></div>
+        <button type="button" class="module" data-layer="core" data-title="基础运行能力" data-description="Feat Core 提供 HTTP Server 与 HTTP Client，是 Feat 技术体系的运行基础。" aria-pressed="false"><span class="module-icon core-icon"><svg viewBox="0 0 40 40"><path d="m20 4 15 8v16l-15 8-15-8V12zM5 12l15 9 15-9M20 21v15"/></svg></span><div><b>Feat Core</b><small>HTTP Server · HTTP Client</small></div></button>
       </div>
     </div>
   </section>
@@ -190,60 +190,56 @@ const code = [
   const modules = architecture?.querySelectorAll('[data-layer]');
   const description = architecture?.querySelector('[data-architecture-description]');
   const title = architecture?.querySelector('[data-architecture-title]');
-  const defaultDescription = description?.textContent;
-  const defaultTitle = title?.textContent;
-  let copyTimer = 0;
-  let copyFrame = 0;
+  const defaultDescription = description?.textContent ?? '';
+  const defaultTitle = title?.textContent ?? '';
+  let pinnedModule = null;
+
   const updateCopy = (nextTitle, nextDescription) => {
     if (!description || !title) return;
-    window.clearTimeout(copyTimer);
-    cancelAnimationFrame(copyFrame);
-
-    // Let the outgoing copy finish fading before replacing its content.
-    title.classList.add('is-changing');
-    description.classList.add('is-changing');
-    copyTimer = window.setTimeout(() => {
-      title.textContent = nextTitle;
-      description.textContent = nextDescription;
-      // Commit the new content in its hidden state, then animate it in.
-      void title.offsetWidth;
-      copyFrame = requestAnimationFrame(() => {
-        title.classList.remove('is-changing');
-        description.classList.remove('is-changing');
-      });
-    }, 190);
+    title.textContent = nextTitle;
+    description.textContent = nextDescription;
   };
+
   const activate = (module) => {
     if (!architecture || !module) return;
-    if (architecture.dataset.active === module.dataset.layer) return;
     architecture.dataset.active = module.dataset.layer;
     updateCopy(module.dataset.title, module.dataset.description);
-    modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === module)));
+    modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === pinnedModule)));
   };
+
   const reset = () => {
-    if (!architecture || !architecture.dataset.active) return;
+    if (!architecture) return;
     delete architecture.dataset.active;
     updateCopy(defaultTitle, defaultDescription);
     modules?.forEach((item) => item.setAttribute('aria-pressed', 'false'));
   };
+
   modules?.forEach((module) => {
-    module.addEventListener('mouseenter', () => activate(module));
-    module.addEventListener('mouseleave', (event) => {
-      if (!module.matches(':focus') && !event.relatedTarget?.closest?.('[data-layer]')) reset();
+    module.addEventListener('pointerenter', () => {
+      if (!pinnedModule) activate(module);
+    });
+    module.addEventListener('pointerleave', (event) => {
+      if (!pinnedModule && !module.matches(':focus') && !event.relatedTarget?.closest?.('[data-layer]')) reset();
     });
     module.addEventListener('focus', () => activate(module));
     module.addEventListener('blur', (event) => {
-      if (!event.relatedTarget?.closest?.('[data-layer]')) reset();
+      if (!pinnedModule && !event.relatedTarget?.closest?.('[data-layer]')) reset();
     });
-    module.addEventListener('click', () => activate(module));
-    module.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') {
-        event.preventDefault();
-        activate(module);
-      }
-      if (event.key === 'Escape') {
-        module.blur();
+    module.addEventListener('click', () => {
+      if (pinnedModule === module) {
+        pinnedModule = null;
         reset();
+      } else {
+        pinnedModule = module;
+        activate(module);
+        modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === pinnedModule)));
+      }
+    });
+    module.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        pinnedModule = null;
+        reset();
+        module.blur();
       }
     });
   });
@@ -316,22 +312,25 @@ const code = [
 .step-icon{height:46px;color:#e77925}.step-icon svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
 .step b{font-size:18px}.step small{font-size:14px;color:#777}
 .arrow{color:#b7b2ac;font-size:24px;text-align:center}
-.architecture{height:252px;padding:0 28px}
-.architecture-inner{height:100%;width:min(1048px,100%);margin:auto;border-radius:17px;background:radial-gradient(ellipse at 50% 45%,#393a37,#272927 62%);display:grid;grid-template-columns:31% 36% 33%;align-items:center;color:#f6f4ef;padding:22px 28px;overflow:hidden}
-.architecture-copy h2{font-size:37px;line-height:1.1;letter-spacing:-.045em;margin:0 0 12px;font-weight:750}
-.architecture-copy strong{font-size:23px;color:#f2b47e;font-weight:650}
-.architecture-copy i{display:block;width:39px;height:1px;background:#b78b66;margin:20px 0}
-.architecture-copy p{font-size:14px;line-height:1.7;color:#c8c6c0;margin:0;white-space:nowrap}
-.stack-art{height:208px;display:flex;align-items:center;justify-content:center;position:relative}
+.architecture{min-height:252px;padding:0 28px}
+.architecture-inner{min-height:252px;width:min(1048px,100%);margin:auto;border-radius:17px;background:radial-gradient(ellipse at 50% 45%,#393a37,#272927 62%);display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr) minmax(0,1fr);align-items:center;gap:12px;color:#f6f4ef;padding:22px 28px;overflow:hidden}
+.architecture-copy{min-width:0}
+.architecture-copy h2{font-size:clamp(27px,3vw,37px);line-height:1.1;letter-spacing:-.045em;margin:0 0 12px;font-weight:750}
+.architecture-copy strong{font-size:clamp(18px,2vw,23px);color:#f2b47e;font-weight:650}
+.architecture-copy i{display:block;width:39px;height:1px;background:#b78b66;margin:18px 0}
+.architecture-copy p{max-width:31ch;font-size:14px;line-height:1.7;color:#c8c6c0;margin:0;white-space:normal;overflow-wrap:anywhere}
+.stack-art{height:208px;min-width:0;display:flex;align-items:center;justify-content:center;position:relative}
 .stack-art svg{width:100%;height:100%;overflow:visible}
-.module-list{display:flex;flex-direction:column;gap:9px;padding-left:5px;position:relative}
+.module-list{display:flex;flex-direction:column;gap:9px;padding-left:5px;position:relative;min-width:0}
 .module-list:before{content:"";position:absolute;left:-15px;top:34px;bottom:34px;width:1px;background:#b17b4e55}
-.module{height:63px;border:1px solid #ffffff24;border-radius:11px;background:linear-gradient(110deg,#ffffff0b,#ffffff05);display:flex;align-items:center;gap:13px;padding:0 14px;position:relative}
+.module{width:100%;height:63px;appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border:1px solid #ffffff24;border-radius:11px;background:linear-gradient(110deg,#ffffff0b,#ffffff05);display:flex;align-items:center;gap:13px;padding:0 14px;position:relative;transition:border-color 180ms ease,background 180ms ease}
 .module:before{content:"";position:absolute;left:-16px;width:16px;height:1px;background:#bd8a5d80}
+.module:focus-visible{outline:2px solid #f2b47e;outline-offset:3px}
+.module[aria-pressed="true"]{border-color:#f2b47e88;background:#ffffff0d}
 .module-icon{width:43px;height:43px;display:grid;place-items:center;flex:none}
 .module-icon svg{width:38px;height:38px;fill:none;stroke:#f2ae65;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .ai-icon svg{stroke:#e4a46e}.core-icon svg{stroke:#ad9a87}
-.module b,.module small{display:block}.module b{font-size:17px;line-height:1.2}.module small{font-size:12px;color:#c4c1ba;margin-top:4px;white-space:nowrap}
+.module b,.module small{display:block}.module b{font-size:17px;line-height:1.2}.module small{font-size:12px;color:#c4c1ba;margin-top:4px;white-space:normal}
 .performance{padding:28px 0 38px;background:#fff}
 .performance-inner{width:min(1048px,calc(100% - 64px));margin:auto;display:grid;grid-template-columns:.82fr 1.18fr;align-items:center;gap:66px}
 .performance-kicker{margin:0 0 12px;color:#c96b2b;font-size:11px;font-weight:750;letter-spacing:.13em}
