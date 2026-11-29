@@ -1,6 +1,4 @@
 ---
-import compilePipeline from '../assets/feat-compile-pipeline.webp';
----
 
 <main class="home-page" id="main-content">
   <section class="hero" aria-labelledby="hero-title">
@@ -74,24 +72,86 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
   <section class="workflow section-shell" aria-labelledby="workflow-title">
     <div class="workflow-heading">
       <div class="section-kicker">FROM CODE TO RUNTIME</div>
-      <h2 id="workflow-title">让代码在<br />编译期做好准备。</h2>
-      <p class="workflow-description">将路由与常规装配前移到构建阶段，让运行时保持轻量。</p>
+      <div class="workflow-title-row">
+        <h2 id="workflow-title">让代码在编译期<br />做好准备。</h2>
+        <p class="workflow-description">熟悉的业务代码不变。路由与常规装配在构建阶段完成，运行时无需重复扫描。</p>
+      </div>
     </div>
-    <figure class="workflow-figure">
-      <img
-        src={compilePipeline.src}
-        width={compilePipeline.width}
-        height={compilePipeline.height}
-        alt="业务代码经过编译期处理，最终进入轻量运行时"
-        loading="lazy"
-        decoding="async"
-      />
-      <figcaption class="workflow-legend">
-        <span><b>01</b> 业务代码 <small>Controller · Bean</small></span>
-        <span><b>02</b> 编译期处理 <small>AOT</small></span>
-        <span><b>03</b> 轻量运行 <small>Runtime</small></span>
-      </figcaption>
-    </figure>
+
+    <div class="pipeline" aria-label="Feat 编译期处理流程">
+      <article class="pipeline-panel pipeline-source">
+        <div class="pipeline-panel-head">
+          <span class="pipeline-step">01 / SOURCE</span>
+          <span class="pipeline-state"><i></i> BUSINESS CODE</span>
+        </div>
+        <div class="pipeline-window">
+          <div class="pipeline-window-bar"><span></span><span></span><span></span><b>HelloController.java</b></div>
+          <div class="pipeline-code">
+            <div class="pipeline-lines">01<br />02<br />03<br />04<br />05<br />06<br />07</div>
+            <pre><code><em>@Controller</em>
+<span>public class</span> HelloController {
+
+  <em>@RequestMapping</em>(<q>"/hello"</q>)
+  <span>public</span> String hello() {
+    <span>return</span> <q>"Hello Feat"</q>;
+  }
+}</code></pre>
+          </div>
+          <div class="pipeline-file"><span class="file-mark">J</span> HelloController.java <small>7 lines</small></div>
+        </div>
+        <div class="pipeline-caption"><strong>编写业务代码</strong><span>Controller · Bean · 注解</span></div>
+      </article>
+
+      <div class="pipeline-connector" aria-hidden="true">
+        <span class="connector-line"></span><span class="connector-node">›</span>
+      </div>
+
+      <article class="pipeline-panel pipeline-build">
+        <div class="pipeline-panel-head">
+          <span class="pipeline-step">02 / BUILD</span>
+          <span class="pipeline-state pipeline-state-build"><i></i> AOT PROCESSING</span>
+        </div>
+        <div class="build-visual">
+          <div class="build-orbit build-orbit-one"></div>
+          <div class="build-orbit build-orbit-two"></div>
+          <div class="build-core"><span>F</span><small>FEAT</small></div>
+          <div class="build-token token-route"><b>↳</b><span>Route</span></div>
+          <div class="build-token token-bean"><b>{ }</b><span>Bean</span></div>
+          <div class="build-token token-index"><b>≡</b><span>Index</span></div>
+          <div class="build-spark spark-one"></div><div class="build-spark spark-two"></div>
+        </div>
+        <div class="build-output">
+          <span><i></i> RouteRegistry</span>
+          <span><i></i> BeanDefinition</span>
+          <span><i></i> Generated Code</span>
+        </div>
+        <div class="pipeline-caption"><strong>编译期生成</strong><span>路由注册 · 常规装配</span></div>
+      </article>
+
+      <div class="pipeline-connector" aria-hidden="true">
+        <span class="connector-line"></span><span class="connector-node">›</span>
+      </div>
+
+      <article class="pipeline-panel pipeline-runtime">
+        <div class="pipeline-panel-head">
+          <span class="pipeline-step">03 / RUNTIME</span>
+          <span class="pipeline-state pipeline-state-ready"><i></i> READY</span>
+        </div>
+        <div class="runtime-window">
+          <div class="runtime-window-bar"><span></span><b>application</b><small>TERMINAL</small></div>
+          <div class="runtime-console">
+            <p><i>$</i> java -jar app.jar</p>
+            <p class="console-muted">Feat application started</p>
+            <p><i>›</i> HTTP server listening</p>
+            <div class="runtime-divider"></div>
+            <div class="runtime-metric"><strong>0</strong><span>运行时注解扫描</span></div>
+            <div class="runtime-metric"><strong>轻量</strong><span>专注处理请求</span></div>
+          </div>
+        </div>
+        <div class="pipeline-caption"><strong>轻量运行</strong><span>启动即服务 · 专注请求处理</span></div>
+      </article>
+    </div>
+    <div class="pipeline-footnote"><span>COMPILE TIME</span><i></i> <span>MOVE WORK LEFT</span><i></i> <span>LIGHTWEIGHT RUNTIME</span></div>
   </section>
 
   <section class="performance" aria-labelledby="performance-title">
@@ -144,7 +204,7 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
   const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!motionPreference.matches && 'IntersectionObserver' in window) {
     const revealTargets = document.querySelectorAll(
-      '.home-page .architecture-inner, .home-page .workflow-heading, .home-page .workflow-figure, .home-page .performance-inner, .home-page .closing-inner'
+      '.home-page .architecture-inner, .home-page .workflow-heading, .home-page .pipeline, .home-page .performance-inner, .home-page .closing-inner'
     );
     const revealObserver = new IntersectionObserver((entries, observer) => {
       entries.forEach((entry) => {
@@ -213,15 +273,48 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
   .stack-cloud { border-color: #a7794d; background: #34352d; }
   .stack-connector { height: 18px; width: 1px; margin: 0 auto; background: #77796e; }
   .stack-footnote { margin: 17px 0 0; text-align: right; color: #92968b; font-size: 10px; letter-spacing: .04em; }
-  .workflow { display: grid; grid-template-columns: .72fr 1.28fr; gap: 72px; align-items: center; padding-top: 96px; padding-bottom: 96px; }
-  .workflow-heading h2 { margin: 22px 0 0; font-size: clamp(32px, 4vw, 48px); line-height: 1.28; letter-spacing: -.055em; font-weight: 650; }
-  .workflow-description { max-width: 300px; margin: 20px 0 0; color: var(--muted); font-size: 13px; line-height: 1.9; }
-  .workflow-figure { min-width: 0; margin: 0; }
-  .workflow-figure img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
-  .workflow-legend { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 18px; padding-top: 15px; border-top: 1px solid var(--line); }
-  .workflow-legend span { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; color: #34372f; font-size: 12px; font-weight: 650; }
-  .workflow-legend b { color: #b4a18b; font: 10px ui-monospace, monospace; }
-  .workflow-legend small { width: 100%; padding-left: 25px; color: #85877f; font-size: 10px; font-weight: 400; }
+  .workflow { padding-top: 104px; padding-bottom: 108px; }
+  .workflow-heading { margin-bottom: 48px; }
+  .workflow-title-row { display: flex; align-items: end; justify-content: space-between; gap: 48px; }
+  .workflow-heading h2 { margin: 20px 0 0; font-size: clamp(34px, 4.2vw, 52px); line-height: 1.2; letter-spacing: -.06em; font-weight: 660; }
+  .workflow-description { max-width: 340px; margin: 0 4% 5px 0; color: var(--muted); font-size: 13px; line-height: 1.95; }
+  .pipeline { display: grid; grid-template-columns: minmax(0,1fr) 42px minmax(0,1fr) 42px minmax(0,1fr); align-items: stretch; padding: 26px; border: 1px solid #e7e5de; background: linear-gradient(145deg,#fbfaf7 0%,#f5f3ed 100%); box-shadow: 0 24px 70px rgba(42,40,31,.055); }
+  .pipeline-panel { min-width: 0; display: flex; flex-direction: column; }
+  .pipeline-panel-head { min-height: 27px; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 18px; }
+  .pipeline-step { color: #8d8e85; font: 10px ui-monospace,monospace; letter-spacing: .1em; }
+  .pipeline-state { display: inline-flex; align-items: center; gap: 6px; color: #85877f; font: 8px ui-monospace,monospace; letter-spacing: .07em; white-space: nowrap; }
+  .pipeline-state i { width: 5px; height: 5px; border-radius: 50%; background: #9aa58c; }
+  .pipeline-state-build i { background: #c58b4d; }.pipeline-state-ready i { background: #86a47b; }
+  .pipeline-window,.runtime-window { min-height: 226px; overflow: hidden; background: #20231f; color: #e7e8df; box-shadow: 0 12px 28px rgba(30,32,27,.12); }
+  .pipeline-window-bar,.runtime-window-bar { height: 34px; display: flex; align-items: center; gap: 5px; padding: 0 11px; border-bottom: 1px solid #373b33; color: #a5a99e; }
+  .pipeline-window-bar > span { width: 6px; height: 6px; border-radius: 50%; background: #d18a6c; }.pipeline-window-bar > span:nth-child(2) { background: #d3b36d; }.pipeline-window-bar > span:nth-child(3) { background: #89a77e; }
+  .pipeline-window-bar b,.runtime-window-bar b { margin-left: 7px; font: 9px ui-monospace,monospace; font-weight: 400; }
+  .pipeline-code { display: grid; grid-template-columns: 25px 1fr; gap: 9px; padding: 20px 10px 13px 4px; }
+  .pipeline-lines { color: #62675d; text-align: right; font: 9px/1.9 ui-monospace,monospace; }
+  .pipeline-code pre { margin: 0; overflow: hidden; color: #e4e5dc; font: 9px/1.9 ui-monospace,SFMono-Regular,Menlo,monospace; }
+  .pipeline-code em { color: #d8b66f; font-style: normal; }.pipeline-code code > span { color: #d98e70; }.pipeline-code q { color: #b5c78c; }
+  .pipeline-file { display: flex; align-items: center; gap: 7px; margin-top: auto; padding: 9px 11px; border-top: 1px solid #373b33; color: #c2c6ba; font: 8px ui-monospace,monospace; }
+  .file-mark { display: grid; place-items: center; width: 14px; height: 14px; background: #8c9e83; color: #20231f; font-weight: 700; }.pipeline-file small { margin-left: auto; color: #73796e; }
+  .pipeline-caption { display: flex; flex-direction: column; gap: 6px; margin-top: 18px; }
+  .pipeline-caption strong { color: #292c25; font-size: 13px; }.pipeline-caption > span { color: #85877f; font-size: 10px; }
+  .pipeline-connector { display: flex; align-items: center; justify-content: center; position: relative; min-width: 0; }
+  .connector-line { width: 100%; height: 1px; background: #d7c9b5; }.connector-node { position: absolute; display: grid; place-items: center; width: 19px; height: 19px; border: 1px solid #dfd2c0; border-radius: 50%; background: #fbfaf7; color: #b77a3e; font-size: 16px; }
+  .pipeline-build { position: relative; }
+  .build-visual { position: relative; height: 226px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at center,#f4ead9 0%,#f8f5ee 45%,#f1efe8 100%); border: 1px solid #e6e0d5; }
+  .build-orbit { position: absolute; border: 1px solid rgba(182,139,83,.3); border-radius: 50%; transform: rotate(-24deg); }
+  .build-orbit-one { width: 166px; height: 104px; }.build-orbit-two { width: 128px; height: 174px; transform: rotate(52deg); border-color: rgba(135,151,119,.35); }
+  .build-core { z-index: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 70px; height: 70px; border: 1px solid #c99b64; border-radius: 18px; background: linear-gradient(145deg,#fffdf8,#eee4d5); box-shadow: 0 9px 25px rgba(116,87,49,.13),inset 0 1px #fff; transform: rotate(-8deg); }
+  .build-core span { color: #9b6939; font: 700 30px Georgia,serif; line-height: 1; }.build-core small { margin-top: 4px; color: #9a8a76; font: 6px ui-monospace,monospace; letter-spacing: .14em; }
+  .build-token { position: absolute; z-index: 2; display: flex; align-items: center; gap: 5px; padding: 6px 8px; border: 1px solid #e6ded1; background: rgba(255,253,248,.94); box-shadow: 0 4px 12px rgba(80,65,43,.07); color: #77766d; font: 8px ui-monospace,monospace; }
+  .build-token b { color: #a87540; font-size: 10px; }.token-route { top: 26px; left: 10px; }.token-bean { top: 30px; right: 9px; }.token-index { bottom: 24px; left: 50%; transform: translateX(-50%); }
+  .build-spark { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: #c58b4d; box-shadow: 0 0 0 4px rgba(197,139,77,.12); }.spark-one { top: 70px; left: 23%; }.spark-two { right: 22%; bottom: 64px; background: #91a184; box-shadow: 0 0 0 4px rgba(145,161,132,.13); }
+  .build-output { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 10px; }
+  .build-output span { display: inline-flex; align-items: center; gap: 4px; padding: 5px 6px; background: #f4f1e9; color: #74766f; font: 7px ui-monospace,monospace; white-space: nowrap; }.build-output i { width: 4px; height: 4px; border-radius: 50%; background: #a7a18f; }
+  .runtime-window-bar > span { width: 6px; height: 6px; border-radius: 50%; background: #91a980; }.runtime-window-bar small { margin-left: auto; color: #6f766a; font: 7px ui-monospace,monospace; letter-spacing: .1em; }
+  .runtime-console { padding: 17px 13px; font: 8px/1.8 ui-monospace,monospace; }.runtime-console p { margin: 0 0 7px; color: #d4d8cb; }.runtime-console p i { color: #c99a69; font-style: normal; }.runtime-console .console-muted { color: #7d8578; }
+  .runtime-divider { height: 1px; margin: 15px 0 12px; background: #3b4037; }
+  .runtime-metric { display: flex; align-items: baseline; gap: 9px; margin-top: 8px; }.runtime-metric strong { min-width: 40px; color: #c5d0b4; font: 17px ui-monospace,monospace; }.runtime-metric span { color: #8f9689; font-size: 8px; }
+  .pipeline-footnote { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 25px; color: #a2a197; font: 8px ui-monospace,monospace; letter-spacing: .12em; }.pipeline-footnote i { width: 22px; height: 1px; background: #d9d4c8; }
   .performance { padding: 76px 0; background: #f5f3ed; }
   .performance-inner { display: flex; align-items: center; justify-content: space-between; gap: 50px; }
   .performance-copy h2 { margin: 20px 0 22px; font-size: clamp(32px, 4vw, 46px); line-height: 1.25; letter-spacing: -.055em; }
@@ -253,7 +346,7 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
   }
   .architecture-inner.is-visible,
   .workflow-heading.is-visible,
-  .workflow-figure.is-visible,
+  .pipeline.is-visible,
   .performance-inner.is-visible,
   .closing-inner.is-visible {
     animation: section-arrive .58s cubic-bezier(.2,.65,.3,1) both;
@@ -284,7 +377,15 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
     .hero-inner { grid-template-columns: 1fr; gap: 55px; max-width: 700px; }
     .hero-copy { max-width: 600px; }
     .code-stage { max-width: 680px; }
-    .architecture-inner,.workflow { grid-template-columns: 1fr; gap: 48px; }
+    .architecture-inner { grid-template-columns: 1fr; gap: 48px; }
+    .workflow-title-row { align-items: flex-start; flex-direction: column; gap: 18px; }
+    .workflow-description { max-width: 460px; }
+    .pipeline { grid-template-columns: 1fr; gap: 14px; padding: 18px; }
+    .pipeline-connector { height: 22px; transform: rotate(90deg); }
+    .pipeline-connector .connector-line { width: 34px; }
+    .pipeline-panel { max-width: 560px; width: 100%; margin-inline: auto; }
+    .pipeline-window,.runtime-window,.build-visual { min-height: 210px; }
+    .build-visual { height: 210px; }
     .architecture-stack { margin: 0; max-width: 100%; }
   }
   @media (max-width: 620px) {
@@ -303,10 +404,11 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
     .stack-layer { align-items: flex-start; flex-direction: column; padding: 17px; gap: 8px; }
     .stack-layer strong { font-size: 15px; }
     .workflow { padding-top: 72px; padding-bottom: 72px; }
-    .workflow { gap: 30px; }
-    .workflow-legend { gap: 7px; }
-    .workflow-legend span { gap: 5px; font-size: 10px; }
-    .workflow-legend small { padding-left: 0; font-size: 9px; }
+    .workflow-heading { margin-bottom: 30px; }
+    .workflow-heading h2 { font-size: 36px; }
+    .pipeline { padding: 13px; }
+    .pipeline-footnote { gap: 7px; font-size: 7px; }
+    .pipeline-footnote i { width: 12px; }
     .performance { padding: 60px 0; }
     .performance-inner { align-items: flex-start; flex-direction: column; gap: 35px; }
     .performance-result { min-width: 0; width: 100%; padding: 25px 0 0; border-left: 0; border-top: 1px solid #dcd9cf; }
@@ -319,7 +421,7 @@ import compilePipeline from '../assets/feat-compile-pipeline.webp';
   @media (prefers-reduced-motion: reduce) {
     .hero-copy, .code-stage, .hero-bottom-line,
     .architecture-inner.is-visible, .workflow-heading.is-visible,
-    .workflow-figure.is-visible, .performance-inner.is-visible, .closing-inner.is-visible {
+    .pipeline.is-visible, .performance-inner.is-visible, .closing-inner.is-visible {
       animation: none;
     }
     .button, .code-window, .stack-layer,
