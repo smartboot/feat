@@ -98,26 +98,48 @@
     </div>
   </section>
 
-  <section class="showcase section-shell" aria-labelledby="showcase-title">
-    <div class="showcase-copy">
-      <div class="section-kicker">BUILT WITH FEAT CLOUD</div>
-      <h2 id="showcase-title">不止一个 Hello World。</h2>
-      <p>通过 Feat Plus，看看 Feat Cloud 如何组织登录、权限、数据管理等真实业务功能。它是一个持续演进的示例项目，可用于理解应用结构与开发方式。</p>
-      <a class="button button-dark" href="/feat/building/feat-plus-case/">探索 Feat Plus <span aria-hidden="true">↗</span></a>
+  <section class="workflow section-shell" aria-labelledby="workflow-title">
+    <div class="workflow-heading">
+      <div class="section-kicker">FROM CODE TO RUNTIME</div>
+      <h2 id="workflow-title">写好业务，<br />剩下交给构建。</h2>
     </div>
-    <div class="showcase-visual">
-      <div class="showcase-window">
-        <div class="showcase-top"><span></span><span></span><span></span><b>Feat Plus</b></div>
-        <div class="showcase-content">
-          <aside><strong>F.</strong><i></i><i></i><i></i><i></i></aside>
-          <div class="showcase-main">
-            <div class="showcase-heading"><b>工作台</b><span>欢迎回来</span></div>
-            <div class="showcase-metrics"><i></i><i></i><i></i></div>
-            <div class="showcase-table"><i></i><i></i><i></i><i></i></div>
-          </div>
-        </div>
+    <div class="workflow-steps" aria-label="Feat 应用开发流程">
+      <article class="workflow-step">
+        <span class="workflow-index">01</span>
+        <div class="workflow-symbol"><span class="symbol-code">&lt;/&gt;</span></div>
+        <strong>编写代码</strong>
+        <span>Controller · Bean</span>
+      </article>
+      <div class="workflow-arrow" aria-hidden="true">→</div>
+      <article class="workflow-step">
+        <span class="workflow-index">02</span>
+        <div class="workflow-symbol"><span class="symbol-build">⚙</span></div>
+        <strong>编译生成</strong>
+        <span>AOT</span>
+      </article>
+      <div class="workflow-arrow" aria-hidden="true">→</div>
+      <article class="workflow-step">
+        <span class="workflow-index">03</span>
+        <div class="workflow-symbol"><span class="symbol-run">▶</span></div>
+        <strong>轻量运行</strong>
+        <span>Runtime</span>
+      </article>
+    </div>
+  </section>
+
+  <section class="performance" aria-labelledby="performance-title">
+    <div class="section-shell performance-inner">
+      <div class="performance-copy">
+        <div class="section-kicker">BENCHMARK</div>
+        <h2 id="performance-title">性能表现，<br />有据可查。</h2>
+        <a href="/feat/appendix/benchmark/">查看完整测试报告 <span aria-hidden="true">↗</span></a>
       </div>
-      <span class="showcase-label">UI CONCEPT · FEAT PLUS</span>
+      <div class="performance-result">
+        <strong>158,588</strong>
+        <span>RPS · HELLO WORLD</span>
+        <p>Feat 基准测试结果</p>
+        <small>wrk · 4 线程 · 100 连接 · 60 秒</small>
+      </div>
     </div>
   </section>
 
@@ -213,27 +235,28 @@
   .stack-cloud { border-color: #a7794d; background: #34352d; }
   .stack-connector { height: 18px; width: 1px; margin: 0 auto; background: #77796e; }
   .stack-footnote { margin: 17px 0 0; text-align: right; color: #92968b; font-size: 10px; letter-spacing: .04em; }
-  .showcase { display: grid; grid-template-columns: .8fr 1.2fr; gap: 100px; align-items: center; padding-top: 130px; padding-bottom: 130px; }
-  .showcase .section-kicker { margin-bottom: 24px; }
-  .showcase h2 { max-width: 390px; }
-  .showcase-copy > p { max-width: 390px; margin: 20px 0 28px; color: var(--muted); font-size: 13px; line-height: 2; }
-  .button-dark { background: #252820; color: white; }
-  .showcase-visual { position: relative; padding: 20px 0 20px 20px; background: #f2f0e9; }
-  .showcase-window { overflow: hidden; background: #fff; box-shadow: 0 18px 50px #282a2217; }
-  .showcase-top { height: 40px; display: flex; align-items: center; gap: 5px; padding: 0 15px; border-bottom: 1px solid #eeeee9; }
-  .showcase-top > span { width: 6px; height: 6px; border-radius: 50%; background: #d6d4ca; }
-  .showcase-top b { margin-left: 12px; color: #55584e; font-size: 10px; }
-  .showcase-content { min-height: 240px; display: grid; grid-template-columns: 55px 1fr; }
-  .showcase-content aside { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 17px 0; background: #252820; }
-  .showcase-content aside strong { color: #e7bc8f; font-size: 14px; }.showcase-content aside i { width: 17px; height: 4px; border-radius: 4px; background: #686d60; }
-  .showcase-main { padding: 24px; background: #fbfbf9; }
-  .showcase-heading { display: flex; justify-content: space-between; align-items: center; color: #33362f; font-size: 11px; }
-  .showcase-heading span { color: #a3a59d; font-size: 9px; }
-  .showcase-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
-  .showcase-metrics i { height: 53px; background: #fff; border: 1px solid #eeeee8; }
-  .showcase-table { display: grid; gap: 9px; margin-top: 15px; padding: 14px; background: #fff; border: 1px solid #eeeee8; }
-  .showcase-table i { height: 5px; width: 100%; background: #eeeee8; }.showcase-table i:nth-child(2n) { width: 78%; }
-  .showcase-label { position: absolute; right: 0; bottom: 0; padding: 9px 13px; background: #d8b28a; color: #302b24; font-size: 9px; letter-spacing: .12em; }
+  .workflow { display: grid; grid-template-columns: .8fr 1.2fr; gap: 90px; align-items: center; padding-top: 112px; padding-bottom: 112px; }
+  .workflow-heading h2 { margin: 22px 0 0; font-size: clamp(32px, 4vw, 48px); line-height: 1.28; letter-spacing: -.055em; font-weight: 650; }
+  .workflow-steps { display: grid; grid-template-columns: 1fr 24px 1fr 24px 1fr; align-items: center; gap: 12px; }
+  .workflow-step { min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+  .workflow-index { color: #b4a18b; font: 11px ui-monospace, monospace; }
+  .workflow-symbol { width: 76px; height: 76px; display: grid; place-items: center; border: 1px solid #e8e6df; background: #f8f7f3; color: #34372f; }
+  .symbol-code { font: 700 23px ui-monospace, monospace; color: #9a6a3e; }
+  .symbol-build { font-size: 30px; color: #9a6a3e; }
+  .symbol-run { font-size: 20px; color: #71866c; }
+  .workflow-step strong { font-size: 15px; }
+  .workflow-step > span:last-child { color: #85877f; font-size: 11px; }
+  .workflow-arrow { color: #b5b5ac; font-size: 18px; text-align: center; }
+  .performance { padding: 84px 0; background: #f5f3ed; }
+  .performance-inner { display: flex; align-items: center; justify-content: space-between; gap: 50px; }
+  .performance-copy h2 { margin: 20px 0 22px; font-size: clamp(32px, 4vw, 46px); line-height: 1.25; letter-spacing: -.055em; }
+  .performance-copy a { color: #98683e; font-size: 12px; font-weight: 650; text-decoration: none; }
+  .performance-copy a:hover { text-decoration: underline; }
+  .performance-result { min-width: min(430px, 50%); padding: 30px 36px; border-left: 1px solid #dcd9cf; }
+  .performance-result strong { display: block; color: #252820; font-size: clamp(48px, 6vw, 76px); line-height: 1; letter-spacing: -.065em; font-variant-numeric: tabular-nums; }
+  .performance-result > span { display: block; margin-top: 14px; color: #9a6a3e; font-size: 11px; font-weight: 700; letter-spacing: .13em; }
+  .performance-result p { margin: 22px 0 5px; color: #55584f; font-size: 12px; }
+  .performance-result small { color: #898a81; font-size: 10px; }
   .closing { padding: 85px 0; background: #f5f3ed; }
   .closing-inner { display: flex; align-items: end; justify-content: space-between; gap: 50px; }
   .closing h2 { margin-top: 18px; font-size: clamp(30px, 3.5vw, 42px); }
@@ -250,10 +273,9 @@
     .hero-inner { grid-template-columns: 1fr; gap: 55px; max-width: 700px; }
     .hero-copy { max-width: 600px; }
     .code-stage { max-width: 680px; }
-    .intro-grid,.architecture-inner,.showcase { grid-template-columns: 1fr; gap: 48px; }
+    .intro-grid,.architecture-inner,.workflow { grid-template-columns: 1fr; gap: 48px; }
     .architecture-stack { margin: 0; max-width: 100%; }
-    .showcase { gap: 45px; }
-    .showcase-visual { max-width: 680px; width: 100%; }
+    .workflow-steps { max-width: 680px; }
   }
   @media (max-width: 620px) {
     .section-shell { width: min(100% - 40px, 520px); }
@@ -276,10 +298,15 @@
     .architecture { padding: 82px 0; }
     .stack-layer { align-items: flex-start; flex-direction: column; padding: 17px; gap: 8px; }
     .stack-layer strong { font-size: 15px; }
-    .showcase { padding-top: 85px; padding-bottom: 85px; }
-    .showcase-visual { padding: 12px 0 12px 12px; }
-    .showcase-content { min-height: 195px; grid-template-columns: 42px 1fr; }
-    .showcase-main { padding: 16px; }
+    .workflow { padding-top: 82px; padding-bottom: 82px; }
+    .workflow-steps { gap: 6px; }
+    .workflow-symbol { width: 54px; height: 54px; }
+    .workflow-step strong { font-size: 12px; }
+    .workflow-step > span:last-child { font-size: 9px; }
+    .workflow-arrow { font-size: 14px; }
+    .performance { padding: 68px 0; }
+    .performance-inner { align-items: flex-start; flex-direction: column; gap: 35px; }
+    .performance-result { min-width: 0; width: 100%; padding: 25px 0 0; border-left: 0; border-top: 1px solid #dcd9cf; }
     .closing { padding: 70px 0; }
     .closing-inner { align-items: flex-start; flex-direction: column; gap: 28px; }
     .footer-inner { grid-template-columns: 1fr; gap: 20px; }
