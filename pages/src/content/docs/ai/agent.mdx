@@ -144,7 +144,7 @@ Agent 的工具越多，能做的事情越多，同时也越需要控制边界�
 
 对于 FeatAgent，可以先从少量、职责清晰的工具开始，并通过 maxIterations(...) 限制一次任务最多进行多少轮推理与工具调用。默认值为 20。不要把迭代上限无限调高来掩盖工具描述不清、模型不适配或任务定义含糊的问题。
 
-FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完整的工具权限治理、人工审批和机械验收机制。对于涉及写入、命令执行、预算控制或长任务恢复的场景，应进一步了解 [Agent Harness](/feat/ai/agent-harness/)。
+FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完整的工具权限治理、人工审批和机械验收机制。对于涉及写入、命令执行、预算控制或长任务恢复的场景，应进一步了解 [Agent Harness](/feat/agent-harness/)。
 
 ## FeatAgent 与 Agent Harness 如何选择
 
@@ -159,7 +159,7 @@ FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完�
 | 上下文与事件 | Agent 记忆配置 | ContextEngine、SessionStore、事件轨迹 |
 | 结果验收 | 由应用自行处理 | 可配置 Verifier |
 
-Agent Harness 当前处于 v2.5.0 孵化阶段。它的组件边界、默认行为和已知限制见 [Agent Harness](/feat/ai/agent-harness/)。
+Agent Harness 当前处于 v2.5.0 孵化阶段。它的组件边界、默认行为和已知限制见 [Agent Harness](/feat/agent-harness/)。
 
 ## 一个容易踩的坑
 
