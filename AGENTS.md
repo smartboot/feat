@@ -216,7 +216,9 @@ grep -rlnE "关键词" --include=*.java feat-core/src feat-cloud/src feat-cloud-
 
 ## 授权
 
-仓库 LICENSE 为 Apache 2.0，全部模块代码均可自由用于商业场景；各模块 pom 的头部注释也是这个口径（"未经特别许可，需遵循 Apache-2.0 合理合法使用"）。
-Feat Cloud 的持续演进依赖赞助者支持，商业项目采用前可了解当前支持模式：https://smartboot.tech/feat/sponsors/
+对外授权口径必须按模块区分，不能只根据仓库根目录的 `LICENSE` 或源码文件头注释推断所有模块的商业授权：
 
-**不要在任何材料里写出"需要授权才能使用""需获取赞助授权"这类结论。** 它与 LICENSE 冲突，且会让企业评估者当场放弃。对外口径以文档站 `pages/src/content/docs/sponsors.mdx` 为准。
+- **Feat Core 与 Feat AI：**采用 Apache 2.0 开源协议。
+- **Feat Cloud：**采用赞助授权模式。企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License；赞助完成后联系项目方办理 License，适用范围以实际发放的授权信息为准。
+
+**不要把 Feat Cloud 描述成 Apache 2.0，也不要把赞助写成可选支持或声称没有 License 不影响使用。** 当前 `LicenseLoader` 未配置 License 时仍可能生成代码，这是实现校验问题，不改变项目授权约定。对外文案以 `pages/src/content/docs/sponsors.mdx` 为准，并保持官网首页、Cloud 文档、赞助页、支付弹窗、README 与 `llms.txt` 口径一致。

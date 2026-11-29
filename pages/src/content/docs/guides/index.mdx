@@ -5,11 +5,9 @@ sidebar:
   order: 0
 ---
 
-Feat 并不是把一个现成的 Java Web 框架换一种写法。它从网络服务运行时开始构建，再在这个基础上逐步提供 AI 能力和业务应用开发模型。
+Feat 是一套从 HTTP 网络运行时向上构建的 Java 技术体系。如果你的目标是开发业务 Web 应用，建议先从 **Feat Cloud** 开始：它提供 Controller、Bean、依赖注入和配置等业务开发模型；Feat AI 与 Feat Core 则构成它下面的能力基础。
 
-如果你已经熟悉 Java Web 开发，可能对下面这些事情并不陌生：一个很小的服务也要带上不少运行时依赖；框架启动时需要扫描类、解析注解、建立对象关系；当应用开始接入模型、工具和流式响应时，又要自己拼接 HTTP 请求、连接管理和业务代码。
-
-Feat 关注的是这些问题之间的关系。它希望把网络执行、应用组织和 AI 能力放进同一套 Java 技术体系，同时尽量把能够提前确定的工作放到编译期完成。
+如果你正在评估 Java 服务的另一种实现方式，Feat 关注的不只是启动速度或单项性能指标，还包括运行时依赖、应用装配方式，以及模型、工具和流式交互如何进入业务系统。能够在构建阶段确定的路由与常规装配信息，会由 Feat Cloud AOT 提前生成代码，运行时加载生成结果。
 
 ## 先看整体关系
 
@@ -38,25 +36,19 @@ flowchart BT
 
 Cloud AOT 负责把能够提前确定的应用信息放到构建阶段处理。它解析注解和配置，生成运行时需要的服务代码。运行时加载生成结果，而不是重新扫描注解来拼装整个应用。
 
-## 该从哪里开始
+## 建议从 Feat Cloud 开始
 
-不同目标不需要走同一条学习路线。先选一条能解决当前问题的入口，完成一个小应用，再回头理解更深的机制。
+如果你要开发一套包含 HTTP 接口、业务对象、数据库访问和部署流程的 Java 应用，先从 [Feat Cloud 快速开始](/feat/cloud/)开始。随后跟随[构建第一个业务应用](/feat/building/first-business-application/)，再按需接入 [MyBatis](/feat/cloud/mybatis/)、[Session](/feat/cloud/session/)、[缓存](/feat/cloud/cache/)和[部署能力](/feat/cloud/deployment/)。
 
-### 我想直接构建一个 HTTP 服务
+Feat Cloud 不是 Spring Boot 的 API 兼容层。它保留熟悉的 Controller、Bean 和字段注入开发形状，但把路由与常规装配代码放到编译期生成；配置变更也需要重新构建。选型前请先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)，确认团队依赖和运行模型适合这套方式。
 
-从 [Feat Core 快速开始](/feat/server/) 开始。你会先接触 HTTP Server、请求处理器和 Router，再逐步理解请求生命周期、异步处理与协议能力。
+### 我需要直接控制 HTTP 请求处理
 
-适合希望掌握底层请求处理、开发轻量服务，或需要直接控制 HTTP 行为的开发者。
+从 [Feat Core 服务端](/feat/server/)开始。你会接触 HTTP Server、请求处理器和 Router，适合开发轻量 HTTP 服务、网关类服务，或需要直接控制请求生命周期的场景。
 
-### 我想用注解组织业务应用
+### 我需要在 Java 服务中使用 AI 能力
 
-从 [Feat Cloud 快速开始](/feat/cloud/) 开始。先跑通 Controller，再学习请求绑定、Bean、配置和拦截器。完成基础开发后，可以继续阅读[构建第一个业务应用](/feat/building/first-business-application/)。
-
-适合需要开发中大型 Java Web 应用、希望明确业务分层的开发者。
-
-### 我想把 AI 能力接入 Java
-
-从 [Feat AI 快速开始](/feat/ai/) 开始。先连接一个模型并拿到第一段响应，再根据需求学习 Agent、Embedding 和 Memory。若要把已有业务能力开放给 AI 工具调用，可以继续阅读 [MCP 服务](/feat/cloud/mcp/)。
+从 [Feat AI 快速开始](/feat/ai/)开始。Feat AI 提供模型对话、流式输出、Embedding、Agent 和工具协作能力；如果你正在开发业务应用，通常可以在了解 Feat Cloud 主线后再按需接入。若要把已有业务能力开放给 AI 工具调用，可以继续阅读 [Feat Cloud MCP 服务](/feat/cloud/mcp/)。
 
 ### 我想从现有 Spring 项目迁移
 
@@ -67,7 +59,7 @@ Cloud AOT 负责把能够提前确定的应用信息放到构建阶段处理。�
 如果你希望系统学习，而不是只查某个 API，可以按下面的顺序前进：
 
 1. 认识 Feat，理解 Core、AI、Cloud 的依赖关系。
-2. 选择 Core 或 Cloud，完成第一个可运行的 HTTP 应用。
+2. 以 Feat Cloud 为主线，完成第一个可运行的业务 HTTP 应用；只有需要更底层控制时再转向 Core。
 3. 如果选择 Cloud，跟随[构建第一个业务应用](/feat/building/first-business-application/)把 Controller、Bean 和 Service 组合起来。
 4. 需要持久化时，继续阅读 [MyBatis 集成](/feat/cloud/mybatis/)；需要会话、缓存或外部服务时，再进入对应章节。
 5. 应用跑通后，回到[请求处理管线](/feat/guides/architecture/)和[编译期工作模型](/feat/cloud/runtime/)，理解框架如何执行。
@@ -77,10 +69,10 @@ Cloud AOT 负责把能够提前确定的应用信息放到构建阶段处理。�
 
 ## 开始之前
 
-Feat 各模块采用 Apache 2.0 开源协议。赞助是对项目维护和生态建设的自愿支持，不是使用 Feat 或 Feat Cloud 的前置条件。项目背景和支持方式见[赞助支持](/feat/sponsors/)。
+授权方式需要在选型前了解清楚：**Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 具体流程见[赞助支持](/feat/sponsors/)。
 
-如果你已经确定了开发入口，可以直接开始：
+建议按目标进入文档：
 
-- [Feat Core：构建 HTTP 服务](/feat/server/)
-- [Feat Cloud：构建业务应用](/feat/cloud/)
-- [Feat AI：接入模型与 Agent](/feat/ai/)
+- **开发业务 Web 应用：**[Feat Cloud 快速开始](/feat/cloud/)
+- **直接开发 HTTP 服务：**[Feat Core 服务端](/feat/server/)
+- **在 Java 中集成模型与 Agent：**[Feat AI 快速开始](/feat/ai/)

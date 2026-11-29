@@ -1,4 +1,4 @@
-# <img src="logo.svg" width="80" height="80"/> Feat Framework [![Apache License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
+# <img src="logo.svg" width="80" height="80"/> Feat Framework [![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
 
 Somewhat like Vert.x, and somewhat like Spring Boot, Feat is a Java web service development framework.
 
@@ -158,7 +158,7 @@ Please read our [Contribution Guide](CONTRIBUTING.md) before contributing.
 
 ## License
 
-Feat is open source under the [Apache License 2.0](LICENSE).
+Feat Core and Feat AI are licensed under the [Apache License 2.0](LICENSE). Feat Cloud uses a sponsorship-based licensing model: enterprises using Feat Cloud must obtain a Feat Cloud License through project sponsorship. The applicable scope and usage terms are defined by the license issued by the project. See [Sponsorship](https://smartboot.tech/feat/sponsors/).
 
 ---
 

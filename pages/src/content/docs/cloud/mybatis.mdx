@@ -1,5 +1,5 @@
 ---
-title: 使用 MyBatis 持久化业务数据
+title: 使用 MyBatis 访问数据库
 description: 在第一个任务管理应用上接入 MyBatis，用数据库替换内存存储，并理解 Mapper、Service 与事务边界
 sidebar:
     order: 11
@@ -51,7 +51,7 @@ MyBatis
 </dependency>
 ```
 
-这里使用 H2 内存数据库，是为了让示例不依赖外部数据库服务。它适合验证接入流程，不代表生产环境必须使用 H2。
+这里使用 H2 文件数据库，是为了让示例不依赖外部数据库服务，同时能够验证进程重启后的数据保留。首次运行会在应用工作目录创建 `feat-demo.mv.db` 文件。它适合本地学习和验证，不代表生产环境必须使用 H2，也不包含生产环境所需的高可用、备份和容量规划。
 
 ## 配置 MyBatis
 
@@ -78,12 +78,12 @@ feat:
     <settings>
         <setting name="logImpl" value="STDOUT_LOGGING"/>
     </settings>
-    <environments default="h2_mem">
-        <environment id="h2_mem">
+    <environments default="h2_file">
+        <environment id="h2_file">
             <transactionManager type="JDBC"/>
             <dataSource type="POOLED">
                 <property name="driver" value="org.h2.Driver"/>
-                <property name="url" value="jdbc:h2:mem:feat-demo;DB_CLOSE_DELAY=-1"/>
+                <property name="url" value="jdbc:h2:file:./feat-demo"/>
                 <property name="username" value="sa"/>
                 <property name="password" value=""/>
             </dataSource>
@@ -251,7 +251,9 @@ curl -i -X PUT "http://localhost:8080/tasks/$TASK_ID" \
 curl -i -X DELETE "http://localhost:8080/tasks/$TASK_ID"
 ```
 
-将 `TASK_ID` 替换成创建接口返回的实际 ID。因为示例使用 H2 内存数据库，应用进程退出后数据库内容也会消失；如果要验证重启后的持久化，需要换成文件型或独立数据库，并配置对应驱动与连接信息。
+将 `TASK_ID` 替换成创建接口返回的实际 ID。当前示例使用 H2 文件数据库，数据保存在应用工作目录下的 `feat-demo.mv.db`，应用重启后仍会保留。删除该文件可以重置本地示例数据。
+
+H2 文件模式只是为了让教程能够独立运行并演示重启后的数据保留。生产环境应使用团队实际维护的数据库服务，并根据部署环境配置连接地址、账号、连接池、备份和数据库迁移流程；不要把本地 H2 文件当作多实例共享存储。
 
 ## Mapper 的会话与事务边界
 

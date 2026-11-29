@@ -5,8 +5,6 @@ sidebar:
   order: 6
 ---
 
-import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
-
 Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发模型刻意保持了熟悉的形状：Controller、Bean、依赖注入、配置文件都在。这一页给你一张逐项对照的地图，并标出**不能照搬**的差异点——这些才是迁移时的真实成本所在。
 
 ## 注解对照表
@@ -18,7 +16,7 @@ Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发
 | `@GetMapping` / `@PostMapping` 等 | `@RequestMapping(value = "/path", method = RequestMethod.GET)` | 没有 HTTP 方法专用的简化注解，方法限定写在 `method` 属性里 |
 | `@PathVariable` | `@PathParam` | 名字变了，用法一致；Feat Cloud 支持 `:param` 与 `{param}` 两种写法，Feat Core Router 只支持 `:param` |
 | `@RequestParam` | `@Param` | 根据请求 Content-Type，从查询参数、表单参数或 JSON 对象中取值 |
-| `@Autowired` | `@Autowired` | 字段注入，用法一致 |
+| `@Autowired` | `@Autowired` | 字段注入；按字段名匹配 Bean 名称，建议提供同名、同类型 setter，避免回退到字段反射写入 |
 | `@Component` / `@Service` | `@Bean` | 一个注解覆盖组件分层；见 [Bean 与依赖注入](/feat/cloud/bean/) |
 | `@Value("${key}")` | `@Value("${key}")` | 写法一致，支持 `${key:默认值}`；**不带 `${}` 是字面量** |
 | `@PostConstruct` / `@PreDestroy` | `@PostConstruct` / `@PreDestroy` | 用法一致 |
@@ -26,8 +24,7 @@ Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发
 
 一个最小对照示例：
 
-<Tabs>
-<TabItem value="spring" label="Spring Boot">
+### Spring Boot 写法
 
 ```java
 @RestController
@@ -44,8 +41,7 @@ public class UserController {
 }
 ```
 
-</TabItem>
-<TabItem value="feat" label="Feat Cloud">
+### Feat Cloud 写法
 
 ```java
 @Controller("users")
@@ -54,15 +50,14 @@ public class UserController {
     @Autowired
     private UserService userService;
 
-    @RequestMapping("/:id")
+    @RequestMapping(value = "/:id", method = RequestMethod.GET)
     public RestResult<User> get(@PathParam("id") Long id) {
         return RestResult.ok(userService.find(id));
     }
 }
 ```
 
-</TabItem>
-</Tabs>
+两段代码表达的是同一件事：读取用户 ID，调用同一个业务服务，再返回用户数据。差异不只在注解名称：Feat Cloud 的类级路径前缀写在 `@Controller("users")`，HTTP 方法通过 `RequestMapping.method` 指定，统一响应体使用 `RestResult`。此外，Feat Cloud 的路由和常规装配代码在编译期生成。
 
 ## 配置体系对照
 
@@ -73,7 +68,7 @@ public class UserController {
 | `@ConfigurationProperties` | 配置对象 Bean + `@Value("${...}")` 逐字段绑定（参考 [XXL-Job 集成](/feat/cloud/xxljob/)的 `XxlJobConfig` 写法） |
 | 环境变量 `MY_KEY` | `${my.key}` 自动兼容环境变量 `MY_KEY`，规则一致 |
 
-核心差异：**`feat.yml` 是编译期输入**。修改配置文件后必须重新构建（`mvn clean package`），而不是像 Spring 那样重启即可。这是 Feat 把装配提前到编译期的代价，换来的是启动时零扫描、零反射。机制见[编译期工作模型](/feat/cloud/runtime/)。
+核心差异：**`feat.yml` 是编译期输入**。修改配置文件后必须重新构建（`mvn clean package`），而不是像 Spring 那样重启即可。这是 Feat 把路由与常规装配提前到编译期的代价，换来的是这些路径不再依赖运行时注解扫描和反射装配。不要把它扩大理解为框架所有代码路径都绝对不使用反射。机制见[编译期工作模型](/feat/cloud/runtime/)。
 
 ## 横切能力对照
 

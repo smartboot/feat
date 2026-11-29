@@ -2,11 +2,11 @@
 
 
 
-# <img src="https://smartboot.tech/feat/_astro/feat_logo_v2.oO6h6Mx4.svg" width="80" height="80"/> Feat - 高性能Java Web服务框架 [![Apache License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
+# <img src="https://smartboot.tech/feat/_astro/feat_logo_v2.oO6h6Mx4.svg" width="80" height="80"/> Feat - 高性能Java Web服务框架 [![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
 
 Feat 是一个现代化 Java 服务开发框架。
 
-它拥有接近 Spring Boot 的开发体验，却以编译期 AOT、零反射、非 Servlet 架构实现更低的启动时间、更小的内存占用和更高的运行性能。
+它提供接近 Spring Boot 的业务开发体验，同时采用非 Servlet 架构，并将路由和常规 Bean 装配等可提前确定的工作放到编译期生成，减少对应路径上的运行时扫描与装配开销。
 
 如果你正在思考：
 
@@ -25,10 +25,10 @@ Feat 希望给出另一种答案。
 
 | 优势              | 描述                              |
 |-----------------|---------------------------------|
-| 🆓 **F**ree     | 基于 Apache 2.0 开源，可自由用于商业场景 |
-| 🚀 **E**lastic  | 弹性伸缩，轻松应对业务峰值                   |
-| 🌟 **A**dvanced | 先进特性，支持云原生架构                    |
-| 💎 **T**iny     | 轻量级设计，极小的系统开销                   |
+| **Core / AI** | 采用 Apache 2.0，开发者和企业可按协议使用、修改和分发 |
+| **Cloud** | 采用赞助授权模式，企业使用需通过项目赞助获取 Feat Cloud License |
+| **编译期装配** | 路由与常规 Bean 装配代码由构建阶段生成 |
+| **轻量运行时** | 基于 Feat Core HTTP Server，不依赖 Servlet 容器 |
 
 ---
 
@@ -169,7 +169,7 @@ public class HelloWorld {
 
 ## 许可证
 
-Feat 使用 [Apache License 2.0](LICENSE) 开源。
+Feat Core 与 Feat AI 使用 [Apache License 2.0](LICENSE)。Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License；具体适用范围与使用方式以实际发放的授权信息为准。详见[赞助支持](https://smartboot.tech/feat/sponsors/)。
 
 ---
 

@@ -373,3 +373,21 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 新增 ai/mcp-tools.mdx：区分 MCP Client（Feat AI 连接外部 MCP Server）与 MCP Server（Feat Cloud 对外暴露业务能力）；对照 McpClient、McpTool 和 McpProtocol 源码补充初始化、工具注册、分页、多模态结果降级与协议版本边界。
 - MCP 侧的实现边界：McpTool.register(...) 只读取工具列表第一页；图片、音频和资源链接结果目前会转成占位文本；当前客户端支持 MCP 2025-11-25 与 2025-06-18，尚未支持 2026-07-28。
 - .github/workflows/pages.yml：增加 pull_request 触发，限定 pages/** 变更；PR 只执行构建，不执行 GitHub Pages 部署。
+
+## 2026-11-29：Feat Cloud 企业采用路径与授权口径复核
+
+本轮将评审重点转向 Feat Cloud 的企业采用路径，重新读取 Cloud 首页、业务教程、Spring Boot 迁移、Controller、Bean、编译期工作模型、配置、Session、MyBatis、部署、赞助页，以及相关源码和仓库级说明。
+
+发现并处理：
+
+- `guides/index.mdx` 曾重新出现“Feat 各模块均采用 Apache 2.0、赞助不是 Cloud 使用前置条件”的错误表述。该内容与项目授权约定冲突，本轮已恢复 Core / AI 与 Cloud 的模块授权区分。
+- 仓库级 `AGENTS.md` 原先要求 AI 编程助手不得写“Feat Cloud 需要赞助授权”，与赞助页和项目约定冲突。本轮已修正为：Core / AI 使用 Apache 2.0；Cloud 通过项目赞助获取 Feat Cloud License。并明确 `LicenseLoader` 当前缺少 License 时仍可能生成代码属于实现校验问题，不改变授权约定。
+- 中英文 README 原先使用全项目 Apache 2.0 徽章和统一许可证描述，容易让企业误以为 Cloud 也采用 Apache 2.0。本轮已将徽章限定为 Core / AI，并在许可证章节明确 Cloud 赞助 License。
+- Cloud 快速开始页原先主要是 Hello World 教程入口，缺少企业在阅读代码前需要的产品定位、适用场景和选型边界。本轮增加 Cloud 的业务开发定位、编译期装配、非 Servlet 运行模型、模块依赖、适用场景与明确授权说明；保留原有最小应用教程。
+- Spring Boot 迁移页原先用 Starlight Tabs 展示一组对照代码。本轮改为连续 Markdown 章节，改善 PDF 阅读；同时补充字段注入按 Bean 名称匹配及 setter 建议，并收敛“零反射”表述，避免将编译期路由和常规装配的特性夸大为全框架绝对无反射。
+- MyBatis 教程原先标题使用“持久化”，但示例连接串是 H2 内存数据库，进程退出后数据会丢失。本轮将示例切换为 H2 文件数据库，数据落在工作目录的 `feat-demo.mv.db`，并说明该方式只用于本地学习，不代表生产数据库的高可用和运维方案。
+- `guides/index.mdx` 的阅读路径调整为 Cloud 优先，Core 与 AI 作为按需深入的底层和扩展能力；删除重复的 AI 入口。
+
+本轮未修改 Feat 运行时代码。源码核对范围包括 `RequestMapping`、`Controller`、`CloudOptions`、`FeatCloud`、`LicenseLoader` 与相关 Cloud 文档。
+
+**验证状态：**已检查修改页面的文档结构、关键授权词句和内部链接目标；尚未执行 `npm ci`、`npm run build`、MyBatis 教程 Maven 编译或端到端重启验证。需要通过 PR 文档构建工作流验证 Astro / MDX 构建；H2 文件数据库行为仍需在实际示例工程中运行验证。
