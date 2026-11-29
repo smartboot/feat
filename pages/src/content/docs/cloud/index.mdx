@@ -7,6 +7,51 @@ sidebar:
 
 ![最小 Feat Cloud 应用从编写到浏览器成功响应的流程插画](./img/index_1.png)
 
+Feat Cloud 是 Feat 面向 Java 业务应用开发的核心入口。它把 Controller、Bean、依赖注入和 HTTP 服务组织在一套注解式开发模型中，适合希望保持 Java 开发习惯、同时减少运行时框架装配工作的团队。
+
+## 为什么考虑 Feat Cloud
+
+选择一个 Web 框架，不只是选择一组注解。它还决定了应用如何启动、对象如何连接、请求如何进入业务代码，以及团队需要维护怎样的运行时环境。
+
+Feat Cloud 的设计重点是：
+
+- **熟悉的业务代码结构。** 使用 Controller 接收 HTTP 请求，用 Bean 组织 Service 和其他业务对象，通过字段注入建立依赖。开发者可以把精力放在业务边界，而不是手工拼接请求分发。
+- **把常规装配前移到编译期。** `feat-cloud-starter` 的注解处理器会生成路由和常规 Bean 装配代码。运行时加载生成结果，不需要为这些路径重新扫描注解。
+- **不依赖 Servlet 容器模型。** Cloud 建立在 Feat Core 的 HTTP Server 之上，不需要引入 Tomcat 这类 Servlet 容器才能处理请求。
+- **为 AI 应用保留组合空间。** Feat Cloud 依赖 Feat AI；当业务需要模型对话、流式输出或工具协作时，可以在同一技术体系中接入这些能力。
+
+这并不意味着 Feat Cloud 是 Spring Boot 的完全替代品。它没有照搬 Spring 的全部扩展点和生态，编译期配置也意味着修改相关注解或配置后需要重新构建。迁移前应先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)并核对项目依赖。
+
+## 模块关系与工作边界
+
+Feat Cloud 依赖 Feat AI，Feat AI 再依赖 Feat Core。Cloud AOT 是 Feat Cloud 的构建期工具链，负责解析注解和配置并生成运行时需要的服务代码，不是请求运行时额外经过的一层。
+
+```mermaid
+flowchart BT
+    Cloud["Feat Cloud<br/>Controller、Bean 与业务应用模型"]
+    AI["Feat AI<br/>模型、Agent 与工具协作"]
+    Core["Feat Core<br/>HTTP Server + HTTP Client"]
+    AOT["Cloud AOT<br/>编译期代码生成"]
+    Cloud --> AI
+    AI --> Core
+    AOT -. "构建期生成服务代码" .-> Cloud
+```
+
+## 适合先评估的场景
+
+Feat Cloud 值得优先评估的场景包括：
+
+- 新建 Java API 服务或后台业务服务，希望采用 Controller / Service / Bean 的清晰分层。
+- 现有服务对启动耗时、常驻内存或 Servlet 容器依赖比较敏感。
+- 团队愿意接受编译期生成和相应的构建流程，并且不依赖大量 Spring 专属扩展。
+- 业务需要在 Java 服务中组合 HTTP、模型调用和工具能力。
+
+如果项目深度依赖 Spring Security、Spring Cloud 或大量 Spring Boot Starter，迁移成本可能高于收益。建议先选一个边界清楚的模块做验证，不要只凭基准数字决定整体迁移。
+
+## 授权方式
+
+Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 赞助完成后联系项目方办理 License，适用范围与使用方式以实际发放的授权信息为准。请在项目技术评估阶段一并确认授权安排，具体流程见[赞助支持](/feat/sponsors/)。
+
 Feat Cloud 面向希望用清晰的业务结构组织 Java Web 应用的开发者。你可以通过 Controller 定义 HTTP 接口，通过 Bean 组织业务对象，再由编译期生成的代码把它们连接起来。
 
 Feat Cloud 依赖 Feat AI，最终由 Feat Core 提供 HTTP 运行时能力。你不需要为了使用 Cloud 先手动学习所有底层细节，但理解这条依赖关系，会帮助你在遇到运行时问题时找到正确的章节。
