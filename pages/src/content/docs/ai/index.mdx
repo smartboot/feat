@@ -136,7 +136,7 @@ Agent Harness 面向需要显式管理工具权限、人工审批、执行预算
 
 阅读：[Agent Harness（孵化中）](/feat/appendix/agent-harness/)
 
-## 两种调用方式的区别
+## 完整响应与流式响应
 
 chat(...) 返回 CompletableFuture。v2.5.0 起，chatStream(...) 也返回 CompletableFuture，同时继续通过 ChatStreamListener 持续交付增量内容；更早版本的 chatStream(...) 返回 void。
 
