@@ -1,14 +1,14 @@
 ---
-title: Router 路由
-description: 从路由注册、路径参数和 HTTP 方法开始，掌握 Feat Core Router 的日常使用
+title: Router 与请求处理
+description: 从路由注册和匹配，到拦截器、异步处理与 Session，完整理解 Feat Core 的请求处理链路
 toc: true
 sidebar:
   order: 2
 ---
 
-Router 是 Feat Core 提供的 HTTP 请求分发器。它接收请求 URI，根据注册的路由规则找到对应处理器，再把请求和路径参数交给业务代码。
+Router 是 Feat Core 提供的 HTTP 请求分发器。它接收请求 URI，根据注册的路由规则找到对应处理器，再把请求和路径参数交给业务代码。围绕一次请求，开发时通常要解决四件事：请求应该进入哪个处理器、公共逻辑在哪里执行、异步工作何时完成，以及跨请求状态放在哪里。
 
-如果你已经读过[快速开始](/feat/server/)，可以从这一篇开始。这里先关注开发时最常用的 API；匹配算法、拦截器和 Session 的细节分别放在独立章节，避免把使用手册和源码分析混在一起。
+本章沿着这条请求处理链路展开。先掌握 Router 的日常使用，再理解匹配过程，最后介绍拦截器和 Session。
 
 ## 创建 Router
 
@@ -32,7 +32,7 @@ public class RouterQuickStart {
 }
 ```
 
-启动后，访问 `http://localhost:8080/` 和 `http://localhost:8080/users`，会分别进入对应的处理器。
+启动后，访问 `http://localhost:8080/` 和 `http://localhost:8080/users`，会分别进入对应处理器。
 
 ## 注册路由
 
@@ -88,11 +88,211 @@ router.route("/users/:userId/orders/:orderId", ctx -> {
 
 例如，请求 `/users/42` 时，`ctx.pathParam("id")` 返回 `42`。参数名来自路由定义，大小写敏感。
 
-Core Router 使用 `:paramName` 语法，不使用花括号形式 `{paramName}`。注意这里讨论的是 Feat Core Router；Feat Cloud Controller 的路径声明语法另见 [Controller 路由](/feat/cloud/http/)。
+Core Router 使用 `:paramName` 语法，不使用花括号形式 `{paramName}`。注意这里讨论的是 Feat Core Router；Feat Cloud Controller 的路径声明语法另见 [HTTP 接口与响应](/feat/cloud/http/)。
 
-## 异步路由处理器
+## 路径匹配如何工作
 
-普通的单参数 Lambda 使用的是同步处理方式。如果希望 Router 处理器自己控制异步完成时机，需要实现 `RouterHandler`，并重写带有 `CompletableFuture` 参数的重载方法：
+路由注册解决的是“把处理逻辑放在哪里”，匹配过程解决的是“一个请求最终会进入哪段逻辑”。
+
+Feat Core Router 使用 `NodePath` 组织路由节点。它不是把所有路由都转换成正则表达式逐条尝试，而是把路径拆成片段，分别保存精确路径节点和模式路径节点。
+
+### 支持的路径模式
+
+| 写法 | 示例 | 含义 |
+|---|---|---|
+| 精确路径 | `/users/profile` | 路径片段必须一致 |
+| 路径参数 | `/users/:id` | 用一个路径片段填充参数 |
+| 通配路径 | `/static/*` | 匹配该位置之后的剩余路径 |
+| 后缀模式 | `/*.html` | 最后一个路径片段以指定后缀结尾 |
+
+路径参数可以出现在中间或末尾。通配符和后缀模式按当前实现应放在路径末尾；不要把 `*` 当成任意位置都能使用的 glob 表达式。`/static/*` 不匹配 `/static` 本身；如果父路径也需要响应，应单独注册 `/static`。
+
+### 从注册到节点
+
+注册 `/users/:id` 时，Router 会沿路径片段建立节点。普通片段进入精确路径映射，冒号参数进入模式路径映射。最终的处理器保存在叶子节点中。
+
+```text
+/
+└── users
+    ├── profile       (精确路径)
+    └── :id            (参数路径)
+```
+
+这张图只表达节点组织方式，不代表参数节点在所有重叠模式下都有固定优先级。
+
+### 一次匹配大致怎样进行
+
+`NodePath.match` 从根节点开始逐段查找：
+
+1. 先在当前节点的精确路径映射中查找当前片段，并尝试沿该分支继续匹配。
+2. 精确分支没有得到结果时，再检查当前节点的模式路径分支。
+3. 对可继续向下匹配的模式节点递归查找；当前实现会比较候选节点深度，保留更深的匹配结果。
+4. 通配符叶子节点有单独的提前返回逻辑；后缀模式则在最后一个路径片段上通过 `endsWith` 判断。
+
+因此，可以明确说精确路径分支会先被检查；但不能进一步概括成“精确 > 参数 > 通配符 > 后缀”这样覆盖所有组合的全局排序。
+
+### 匹配发生在请求处理的哪个阶段
+
+路径匹配还与 HTTP 协议的请求处理入口有关。当前 Router 对 HTTP/1.x 和 HTTP/2 使用了不同的调用时机：
+
+```text
+HTTP/1.x
+请求头接收完成
+      │
+      ▼
+Router.onHeaderComplete()
+      │
+      ├── 按 URI 调用 matchHandler()
+      ├── 选择并设置本次请求的 HttpHandler
+      ▼
+后续请求处理交给已选择的 Handler
+
+HTTP/2
+请求进入 Router.handle()
+      │
+      ▼
+按当前请求 URI 调用 matchHandler()
+      │
+      ▼
+调用匹配到的 Handler
+```
+
+HTTP/1.x 在 `onHeaderComplete` 阶段完成 URI 对应处理器的选择，并把处理器设置到当前 `HttpEndpoint`；后续请求处理沿用这个选择结果。HTTP/2 则在 `Router.handle(HttpRequest, CompletableFuture)` 中按当前请求 URI 调用 `matchHandler`。
+
+这里说的是 Router 的处理器选择时机，不代表 HTTP 方法在路径树中参与匹配。URI 对应的 `RouterHandlerImpl` 还会根据请求方法选择具体的 `RouterHandler`。当前 master 的 `Router.onHeaderComplete` 实现没有额外向 `uriByteTree` 注册 URI 的步骤，不应把其他版本或旧代码中的实现细节写成当前 Router 的行为。
+
+### 不要依赖重叠模式的隐含顺序
+
+这是阅读当前实现时尤其需要留意的一点。
+
+模式节点保存在 `HashMap` 中，因此多个模式分支的遍历顺序不是稳定的 API 契约。匹配过程会先尝试精确路径分支，再检查模式分支；但模式分支内部还包含深度比较、通配符提前返回和后缀判断，不能据此归纳出一套适用于所有组合的全局优先级。
+
+终端路径参数和通配符叶子共用内部特殊键。例如，在同一个父节点下同时注册 `/users/:id` 与 `/users/*`，它们不会作为两个完全独立的终端候选节点保存；注册时可能被当作同一个叶子继续合并处理，甚至触发重复路由异常。不要依赖这两条规则共存，也不要把它们当作运行时的优先级竞争。
+
+后缀模式也可能出现重叠。例如多个后缀规则都能匹配同一个文件名时，当前实现从模式映射中遍历并返回命中的分支，不应把某个后缀规则“更具体”当成稳定保证。
+
+对于业务路由，最稳妥的做法是让规则尽量互斥。确实需要复杂模式时，应针对当前 Feat 版本编写集成测试，明确验证注册结果和请求分发结果。
+
+同样，不建议在相同结构位置只改变参数名来注册两条规则，例如 `/users/:id/orders` 和 `/users/:name/orders`。它们对请求路径的匹配范围相同，参数名不能用来区分路由。
+
+### URI 匹配与 HTTP 方法分开处理
+
+Router 先根据 URI 找到对应的路由处理器，再由 `RouterHandlerImpl` 根据请求方法选择具体的处理逻辑：
+
+```java
+router.route("/articles", "GET", getArticles);
+router.route("/articles", "POST", createArticle);
+```
+
+这两条规则共享同一个 URI 路径，但分别关联不同 HTTP 方法。若路径命中而方法没有对应处理器，当前实现会回退到 Router 的默认处理器。默认构造器的行为是返回 404。
+
+路径本身也不会自动归一化：
+
+```java
+router.route("/users", usersHandler);
+router.route("/users/", usersWithSlashHandler);
+```
+
+末尾斜杠会参与路径匹配，这两条路由不是同一条规则。
+
+## 在请求处理前后执行拦截器
+
+拦截器适合放置多个路由都会用到的逻辑，例如记录请求、检查身份或添加公共响应头。它不替代路由处理器，而是在请求进入目标处理器之前提供一个可以继续或中断的环节。
+
+### 注册拦截器
+
+通过 `addInterceptor` 为一个路径模式注册拦截器：
+
+```java
+router.addInterceptor("/admin/*", (context, future, chain) -> {
+    String token = context.Request.getHeader("X-Token");
+
+    if (!"expected-token".equals(token)) {
+        context.Response.setHttpStatus(403);
+        context.Response.write("Forbidden");
+        return;
+    }
+
+    chain.proceed(context, future);
+});
+```
+
+鉴权通过时调用 `chain.proceed`，请求继续进入后续拦截器或最终的路由处理器；鉴权失败时直接返回，不再继续执行后续链路。
+
+当前实现会在拦截器提前结束链路后完成请求的 Future，因此短路分支通常不需要再手动调用 `future.complete(null)`。
+
+### 多个拦截器如何执行
+
+可以多次调用 `addInterceptor`，也可以用 `addInterceptors` 让同一个拦截器匹配多个路径：
+
+```java
+import java.util.Arrays;
+
+router.addInterceptor("/*", (context, future, chain) -> {
+    System.out.println(
+        context.Request.getMethod() + " " +
+        context.Request.getRequestURI()
+    );
+    chain.proceed(context, future);
+});
+
+router.addInterceptors(
+    Arrays.asList("/api/*", "/admin/*"),
+    (context, future, chain) -> {
+        context.Response.setHeader("X-Request-Checked", "true");
+        chain.proceed(context, future);
+    }
+);
+```
+
+拦截器按注册顺序进入链路。每个拦截器调用 `chain.proceed(context, future)` 后，才会进入下一个拦截器；全部拦截器都继续后，Router 才调用最终的 `RouterHandler`。
+
+```text
+请求
+  │
+  ▼
+日志拦截器
+  │ chain.proceed()
+  ▼
+鉴权拦截器
+  │ chain.proceed()
+  ▼
+路由处理器
+  │
+  ▼
+响应
+```
+
+如果某个拦截器不调用 `chain.proceed`，后面的拦截器和路由处理器都不会执行。
+
+### Chain 的执行边界
+
+`Chain` 保存当前拦截器列表、执行位置和最终的路由处理器。每次调用 `proceed`，它取出下一个拦截器并推进索引；当索引越过拦截器列表时，才调用目标处理器。
+
+拦截器可以在 `chain.proceed` 前后执行逻辑：
+
+```java
+router.addInterceptor("/*", (context, future, chain) -> {
+    long start = System.nanoTime();
+
+    chain.proceed(context, future);
+
+    long elapsed = System.nanoTime() - start;
+    System.out.println("handler dispatch took " + elapsed + " ns");
+});
+```
+
+这里统计的是调用下游链路所花的时间。若目标处理器采用异步方式，这段代码不会等待异步任务真正结束；它只测量 `proceed` 调用返回前的同步执行时间。
+
+当前 Router 会在同步调用 `chain.proceed` 返回后检查链路状态。如果拦截器先返回、打算在异步回调中再调用 `chain.proceed`，Router 可能已经完成请求 Future。因此，当前版本的拦截器应在本次 `intercept` 调用期间同步决定继续还是短路。不要把异步鉴权写成“先返回，等回调再推进 Chain”的形式。
+
+如果鉴权必须依赖异步远程调用，建议把该逻辑放到能够明确控制异步完成时机的请求处理流程中，而不是延迟推进当前拦截器链。
+
+拦截器按请求 URI 路径模式匹配，不按 HTTP 方法区分。拦截器筛选发生在路由处理器选择之后，但不要求目标路由一定存在。因此，匹配 `/*` 的日志拦截器也可能观察到最终进入默认 404 处理器的请求。
+
+## 处理异步请求
+
+普通的单参数 Lambda 使用同步处理方式。如果希望 Router 处理器自己控制异步完成时机，需要实现 `RouterHandler`，并重写带有 `CompletableFuture` 参数的重载方法：
 
 ```java
 import tech.smartboot.feat.router.Context;
@@ -116,13 +316,12 @@ router.route("/report", new RouterHandler() {
         try {
             executor.execute(() -> {
                 try {
-                    String report = loadReport(); // 业务方法：执行报表查询或生成
+                    String report = loadReport();
                     context.Response.write(report);
                 } catch (Exception e) {
                     context.Response.setHttpStatus(500);
                     context.Response.write("Internal error");
                 } finally {
-                    // 无论业务成功还是失败，都要通知 Feat 请求处理已完成
                     future.complete(null);
                 }
             });
@@ -135,28 +334,124 @@ router.route("/report", new RouterHandler() {
 });
 ```
 
-这段代码需要导入 `CompletableFuture`、`ExecutorService`、`Executors`、`RejectedExecutionException`，以及 `RouterHandler` 和 `Context`。线程池应由应用统一管理，并在应用关闭时释放。
+异步处理器与同步 Lambda 的关键差别，不在于是否使用了 `CompletableFuture`，而在于谁负责完成请求：同步默认实现会在处理方法返回后自动完成 Future；重写异步重载后，则由业务代码在响应准备完成时调用 `future.complete(null)`。线程池应由应用统一管理，并在应用关闭时释放。更多异步处理模式见[异步处理](/feat/server/async/)。
 
-异步处理器与同步 Lambda 的关键差别，不在于是否使用了 `CompletableFuture`，而在于谁负责完成请求：同步默认实现会在处理方法返回后自动完成 Future；重写异步重载后，则由业务代码在响应准备完成时调用 `future.complete(null)`。更多线程池和异步生命周期说明见[异步处理](/feat/server/async/)。
+## 在请求之间保存 Session
 
-## 路径是精确匹配的
+HTTP 请求本身是一次性的。如果需要在多个请求之间保存登录状态或少量用户数据，可以使用 Session。
 
-Router 不会自动把末尾斜杠视为同一个路径：
+Feat Core Router 通过 `Context#session()` 获取当前请求关联的 Session。默认使用本地内存的 `LocalSessionManager`。
+
+### 创建、读取和失效 Session
 
 ```java
-router.route("/users", handler);
-router.route("/users/", trailingSlashHandler);
+import tech.smartboot.feat.core.server.Session;
+import tech.smartboot.feat.router.session.LocalSessionManager;
+
+router.route("/login", context -> {
+    Session session = context.session();
+    session.put("user", "alice");
+    context.Response.write("Login success");
+});
+
+router.route("/profile", context -> {
+    Session session = context.session();
+    String user = session.get("user");
+
+    if (user == null) {
+        context.Response.setHttpStatus(401);
+        context.Response.write("Please login");
+        return;
+    }
+
+    context.Response.write("Hello " + user);
+});
+
+router.route("/logout", context -> {
+    context.session().invalidate();
+    context.Response.write("Logged out");
+});
 ```
 
-这两条规则对应不同的 URI。设计 API 时，建议统一路径格式，并在客户端保持一致。
+Session 当前提供字符串键值操作：`put`、`get`，以及 `invalidate`、超时设置等方法。
 
-没有任何路由匹配时，默认的 `Router()` 构造器会返回 404。你也可以通过 `new Router(HttpHandler)` 提供自己的默认处理器。
+需要注意：`context.session()` 当前会以允许创建的方式获取 Session。即使请求中没有已有 Session，它也会创建一个新的 Session 并在响应中下发 Cookie。因此，不要把它理解成一个“只读取、绝不创建”的查询方法。
 
-## 接下来读什么
+### 验证 Session
 
-路由规则写出来之后，通常会遇到三个更深入的问题：
+先访问登录接口并保存服务端返回的 Cookie，再在后续请求中携带它：
 
-- 想知道精确路径、参数、通配符和后缀规则如何参与匹配，继续阅读[Router 匹配过程](/feat/server/router-matching/)。
-- 想在请求进入业务处理器前执行鉴权、日志或其他公共逻辑，阅读[Router 拦截器](/feat/server/router-interceptors/)。
-- 想在多个请求之间保存登录状态或业务数据，阅读[Router Session](/feat/server/router-session/)。
-- 如果处理器需要执行数据库查询或远程调用，再结合[异步处理](/feat/server/async/)了解请求完成机制。
+```bash
+curl -i -c cookies.txt http://localhost:8080/login
+curl -i -b cookies.txt http://localhost:8080/profile
+curl -i -b cookies.txt http://localhost:8080/logout
+```
+
+默认 Session Cookie 名称为 `FEAT_SESSION`。框架创建 Session 时会设置 HttpOnly、Path=/ 和 Max-Age。
+
+### 默认存储与过期时间
+
+默认的 `LocalSessionManager` 把 Session 保存在当前进程的内存中：
+
+- 默认超时时间为 30 分钟。
+- 活跃访问会刷新最近访问时间。
+- 应用进程重启后，内存中的 Session 不再存在。
+- 多个应用实例之间不会自动共享这份内存数据。
+
+如果希望调整默认超时时间，可以在交给 Router 之前配置 `LocalSessionManager`：
+
+```java
+LocalSessionManager sessionManager = new LocalSessionManager();
+sessionManager.getOptions().setTimeout(10 * 60);
+
+router.setSessionManager(sessionManager);
+```
+
+上例将 Session 超时时间设置为 10 分钟，单位是秒。
+
+### 自定义 SessionManager
+
+`SessionManager` 是抽象类，不是接口。它负责统一编排 Cookie 解析、Session 查找、创建和 Cookie 下发；具体存储由子类实现。
+
+自定义管理器需要实现两个方法：
+
+```java
+import tech.smartboot.feat.core.server.Session;
+import tech.smartboot.feat.router.session.SessionManager;
+
+public class CustomSessionManager extends SessionManager {
+    @Override
+    protected Session getSession(String sessionId) {
+        // 从自己的存储中按 ID 查找 Session
+        return null;
+    }
+
+    @Override
+    protected Session createSession() {
+        // 创建 Session，并保存到自己的存储
+        return null;
+    }
+}
+```
+
+上面只是扩展点结构示意，不是可直接运行的完整存储实现。实际实现还需要提供符合 `Session` 接口的对象，并处理并发访问、超时和失效。
+
+实现完成后，通过 `router.setSessionManager(customSessionManager)` 替换默认管理器。Feat Cloud 的 Redis 集群 Session 属于 Cloud 层集成，不要与 Core 默认的本地 Session 混为一谈。
+
+## 源码阅读入口
+
+如果准备继续阅读实现，可以按这个顺序：
+
+- `Router#route`：路由注册入口。
+- `NodePath#add`：把路径模式拆成节点。
+- `NodePath#match`：按 URI 查找匹配节点。
+- `Router#onHeaderComplete`：HTTP/1.x 请求头接收完成后的处理器选择入口。
+- `Router#handle`：HTTP/2 请求进入 Router 后的处理器选择入口。
+- `RouterHandlerImpl#getRouterUnit`：在路径命中后选择 HTTP 方法对应的处理器。
+- `RouterHandlerImpl#getContext`：根据路由定义中的参数位置构造 `Context`。
+- `Chain#proceed`：推进拦截器链并调用目标处理器。
+- `Context#session`：获取当前请求关联的 Session。
+
+相关源码位于 `feat-core/src/main/java/tech/smartboot/feat/router/`。
+
+如果你需要直接了解 Core HTTP Server 的线程模型和异步工作方式，可以继续阅读[异步处理](/feat/server/async/)。
