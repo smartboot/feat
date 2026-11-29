@@ -68,6 +68,8 @@ META-INF/services/tech.smartboot.feat.cloud.CloudService
 
 单实例稳定后，再决定是否需要多实例。不要把“容器可以启动多个副本”当成“应用已经支持水平扩展”。
 
+下面的 `java -jar` 命令假设项目已经按[部署与交付](/feat/cloud/deployment/)配置好可执行 Fat Jar；普通 Maven jar 并不一定包含完整运行依赖和启动 Manifest。
+
 ## 多实例首先要解决状态共享
 
 多实例架构中，最容易被忽略的不是负载均衡，而是状态到底存在哪里。
