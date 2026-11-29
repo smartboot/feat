@@ -52,16 +52,6 @@ Feat Cloud 值得优先评估的场景包括：
 
 Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 赞助完成后联系项目方办理 License，适用范围与使用方式以实际发放的授权信息为准。请在项目技术评估阶段一并确认授权安排，具体流程见[赞助支持](/feat/sponsors/)。
 
-Feat Cloud 面向希望用清晰的业务结构组织 Java Web 应用的开发者。你可以通过 Controller 定义 HTTP 接口，通过 Bean 组织业务对象，再由编译期生成的代码把它们连接起来。
-
-Feat Cloud 依赖 Feat AI，最终由 Feat Core 提供 HTTP 运行时能力。你不需要为了使用 Cloud 先手动学习所有底层细节，但理解这条依赖关系，会帮助你在遇到运行时问题时找到正确的章节。
-
-Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。Feat Cloud 采用赞助授权模式，企业需通过项目赞助获取 Feat Cloud License。授权方式与获取流程见[赞助支持](/feat/sponsors/)。
-
-如果你还在评估 Feat，建议先阅读[认识 Feat](/feat/guides/)，了解 Core、AI 和 Cloud 的关系，再决定是否从 Cloud 开始。
-
-这章先不展开配置、数据库或部署。我们只做一件事：写出一个能被编译期识别、启动后可以访问的最小 Feat Cloud 应用。
-
 ## 一个最小应用
 
 最终效果很小：访问 `http://localhost:8080/hello` 返回 `hello Feat Cloud`。但这条链路会经过 Feat Cloud 最重要的机制：编译期扫描注解、生成服务代码、启动时注册路由。
