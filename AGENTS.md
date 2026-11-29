@@ -200,7 +200,7 @@ grep -rlnE "关键词" --include=*.java feat-core/src feat-cloud/src feat-cloud-
 
 - 文档索引（llms.txt）：https://smartboot.tech/feat/llms.txt
 - 全量文档（llms-full.txt）：https://smartboot.tech/feat/llms-full.txt
-- Controller：https://smartboot.tech/feat/cloud/controller/
+- Controller：https://smartboot.tech/feat/cloud/http/
 - Bean 与依赖注入：https://smartboot.tech/feat/cloud/bean/
 - 方法拦截器：https://smartboot.tech/feat/cloud/interceptor/
 - Session 与 Redis 会话：https://smartboot.tech/feat/cloud/session/
