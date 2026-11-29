@@ -318,7 +318,7 @@ public AsyncResponse async() {
 public class ApiController {
     @RequestMapping(value = "/large", method = RequestMethod.GET)
     public String largeResponse() {
-        return "这是一段较长的响应内容。".repeat(20);
+        return "这是一段较长的响应内容，用于演示 Gzip 压缩阈值和响应编码行为。";
     }
 }
 ```
