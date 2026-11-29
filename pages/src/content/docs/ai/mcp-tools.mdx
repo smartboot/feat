@@ -65,7 +65,7 @@ public class McpAgentDemo {
 
 McpTool.register(...) 会使用 MCP Server 返回的服务名称为工具添加前缀，降低多个服务之间的工具名称冲突。若服务端没有提供名称，则会回退到适配器生成的名称。
 
-这条路径适合快速把一个可信 MCP Server 的工具集交给 FeatAgent 使用。但需要注意：FeatAgent 的 AgentTool 注册接口本身不提供 Agent Harness 那样的工具副作用分级和审批机制。不要把来源不明、包含写入或命令执行能力的 MCP Server 当作普通只读工具接入。
+示例使用 Gitee AI 模型，模型 API Key 请按 [快速开始](/feat/ai/) 中的方式配置。这条路径适合快速把一个可信 MCP Server 的工具集交给 FeatAgent 使用。但需要注意：FeatAgent 的 AgentTool 注册接口本身不提供 Agent Harness 那样的工具副作用分级和审批机制。不要把来源不明、包含写入或命令执行能力的 MCP Server 当作普通只读工具接入。
 
 ## 在 Agent Harness 中使用 MCP 工具
 
@@ -85,7 +85,8 @@ McpClient client = McpClient.streamable(options ->
         options.debug(false).url("https://your-mcp-server.example/mcp"));
 
 McpInitializeResponse initialized = client.initialize();
-String serverName = initialized.getServerInfo().getName();
+String serverName = initialized.getServerInfo() == null
+        ? null : initialized.getServerInfo().getName();
 if (serverName == null || serverName.isEmpty()) {
     serverName = "mcp";
 }
