@@ -135,7 +135,7 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 
 - 本轮未执行 `npm ci`。
 - 本轮未执行 `npm run build`。
-- 当前文档目录在本次分支合并后为 53 篇 MDX 页面；已完成目录清单与结构元数据盘点，逐篇内容、源码/API 与站内链接审查仍未完成。
+- 当前文档目录在本次分支合并后为 52 篇 MDX 页面；已完成目录清单与结构元数据盘点，逐篇内容、源码/API 与站内链接审查仍未完成。
 - 尚未验证构建产物中的 `llms.txt` 是否完整包含新增 Router 章节。
 
 ## 后续顺序
@@ -452,3 +452,13 @@ Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 则采用赞助授权模式
 - 当前分支文档页数量由 57 篇减少至 53 篇，净减少 4 篇；页面数量只统计 `pages/src/content/docs` 下的 Markdown / MDX 文件。
 
 **尚未验证：**未执行 `npm ci`、`npm run build`，未运行文档链接检查，也未验证生成的 `llms.txt`。本次只完成内容合并和已知链接更新，不能标记为构建通过。
+
+
+### 本批追加：FAQ 与 Cloud 故障排查合并
+
+- 将 `practices/faq.mdx` 扩展为「常见问题与故障排查」，合并原 `cloud/troubleshooting.mdx` 的开发期、配置、打包、Redis Session 和 Native Image 排查内容。
+- 将日志、测试、部署和 AI 辅助开发指南中的故障排查链接统一指向 FAQ。
+- 旧页面已从文档目录移除。技术细节保留在 FAQ 的现象说明中，完整机制仍链接到对应专题。
+- 页面总数由 53 减少至 52。
+
+**验证状态：**尚未执行 `npm ci`、`npm run build` 和自动站内链接检查。
