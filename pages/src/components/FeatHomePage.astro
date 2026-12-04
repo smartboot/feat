@@ -222,26 +222,36 @@ const code = [
     modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === pinnedModule)));
   };
 
+  const preview = (module) => {
+    if (!architecture || !module) return;
+    architecture.dataset.preview = module.dataset.layer;
+    activate(module);
+  };
+
   const reset = () => {
     if (!architecture) return;
     delete architecture.dataset.active;
+    delete architecture.dataset.preview;
+    delete architecture.dataset.selected;
     updateCopy(defaultTitle, defaultDescription);
     modules?.forEach((item) => item.setAttribute('aria-pressed', 'false'));
   };
 
   const restorePinnedOrReset = () => {
+    if (!architecture) return;
+    delete architecture.dataset.preview;
     if (pinnedModule) activate(pinnedModule);
     else reset();
   };
 
   modules?.forEach((module) => {
-    // Hover/focus is always a temporary preview, even when another layer is pinned.
-    module.addEventListener('pointerenter', () => activate(module));
+    // Hover/focus reveals only the previewed logo, temporarily hiding the pinned logo.
+    module.addEventListener('pointerenter', () => preview(module));
     module.addEventListener('pointerleave', (event) => {
       if (module.matches(':focus') || event.relatedTarget?.closest?.('[data-layer]')) return;
       restorePinnedOrReset();
     });
-    module.addEventListener('focus', () => activate(module));
+    module.addEventListener('focus', () => preview(module));
     module.addEventListener('blur', (event) => {
       if (!event.relatedTarget?.closest?.('[data-layer]')) restorePinnedOrReset();
     });
@@ -251,6 +261,8 @@ const code = [
         reset();
       } else {
         pinnedModule = module;
+        delete architecture.dataset.preview;
+        architecture.dataset.selected = module.dataset.layer;
         activate(module);
         modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === pinnedModule)));
       }
@@ -446,8 +458,16 @@ const code = [
 .architecture-inner[data-active="core"] .plate-ai,
 .architecture-inner[data-active="core"] .plate-cloud{opacity:.2;filter:saturate(.52)}
 .stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
-.stack-art .layer-logo{transition:filter 420ms ease}
-.stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
+  /* Logos stay hidden at rest; hover/focus reveals only the previewed layer. */
+  .stack-art .layer-logo{opacity:0;transition:opacity 180ms ease,filter 420ms ease}
+  .architecture-inner[data-preview="cloud"] .logo-cloud,
+  .architecture-inner[data-preview="ai"] .logo-ai,
+  .architecture-inner[data-preview="core"] .logo-core{opacity:1;filter:none}
+  /* The pinned logo glows only when no different layer is being previewed. */
+  .architecture-inner[data-selected="cloud"]:not([data-preview]) .logo-cloud,
+  .architecture-inner[data-selected="ai"]:not([data-preview]) .logo-ai,
+  .architecture-inner[data-selected="core"]:not([data-preview]) .logo-core{opacity:1;filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px #f5a45f)}
+  .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
 /* Only the selected logo glows and grows; plates never glow, lift, or scale. */
 .architecture-inner[data-active="cloud"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-ai,.architecture-inner[data-active="core"] .logo-core{filter:drop-shadow(0 0 9px currentColor)}
 .architecture-inner[data-active="cloud"] .logo-cloud .logo-glyph,.architecture-inner[data-active="ai"] .logo-ai .logo-glyph,.architecture-inner[data-active="core"] .logo-core .logo-glyph{transform:scale(1.16)}
