@@ -214,16 +214,21 @@ const code = [
     modules?.forEach((item) => item.setAttribute('aria-pressed', 'false'));
   };
 
+  const restorePinnedOrReset = () => {
+    if (pinnedModule) activate(pinnedModule);
+    else reset();
+  };
+
   modules?.forEach((module) => {
-    module.addEventListener('pointerenter', () => {
-      if (!pinnedModule) activate(module);
-    });
+    // Hover/focus is always a temporary preview, even when another layer is pinned.
+    module.addEventListener('pointerenter', () => activate(module));
     module.addEventListener('pointerleave', (event) => {
-      if (!pinnedModule && !module.matches(':focus') && !event.relatedTarget?.closest?.('[data-layer]')) reset();
+      if (module.matches(':focus') || event.relatedTarget?.closest?.('[data-layer]')) return;
+      restorePinnedOrReset();
     });
-    module.addEventListener('focus', () => { if (!pinnedModule) activate(module); });
+    module.addEventListener('focus', () => activate(module));
     module.addEventListener('blur', (event) => {
-      if (!pinnedModule && !event.relatedTarget?.closest?.('[data-layer]')) reset();
+      if (!event.relatedTarget?.closest?.('[data-layer]')) restorePinnedOrReset();
     });
     module.addEventListener('click', () => {
       if (pinnedModule === module) {
@@ -326,6 +331,7 @@ const code = [
 .module{width:100%;height:63px;appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border:1px solid #ffffff24;border-radius:11px;background:linear-gradient(110deg,#ffffff0b,#ffffff05);display:flex;align-items:center;gap:13px;padding:0 14px;position:relative;transition:border-color 180ms ease,background 180ms ease}
 .module:before{content:"";position:absolute;left:-16px;width:16px;height:1px;background:#bd8a5d80}
 .module:focus-visible{outline:2px solid #f2b47e;outline-offset:3px}
+.module:hover{border-color:#f2b47eaa;background:linear-gradient(110deg,#f2b47e18,#ffffff0a)}
 .module[aria-pressed="true"]{border-color:#f2b47e88;background:#ffffff0d}
 .module-icon{width:43px;height:43px;display:grid;place-items:center;flex:none}
 .module-icon svg{width:38px;height:38px;fill:none;stroke:#f2ae65;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
