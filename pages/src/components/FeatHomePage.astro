@@ -452,7 +452,7 @@ const code = [
 .architecture-inner[data-active="ai"] .plate-ai > path:nth-child(3),
 .architecture-inner[data-active="core"] .plate-core > path:nth-child(3){fill:#a96535;stroke:#ffce91;stroke-opacity:.65}
 .architecture-inner[data-active="ai"] .logo-ai,
-.architecture-inner[data-active="core"] .logo-core{color:#fff0d3;filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px #f5a45f)}
+.architecture-inner[data-active="core"] .logo-core{color:#fff0d3}
 /* Layers above the selected layer recede almost completely, revealing the selected face and logo. */
 .architecture-inner[data-active="ai"] .plate-cloud,
 .architecture-inner[data-active="core"] .plate-ai,
@@ -469,8 +469,9 @@ const code = [
   .architecture-inner[data-selected="core"]:not([data-preview]) .logo-core{opacity:1;filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px #f5a45f)}
   .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
 /* Only the selected logo glows and grows; plates never glow, lift, or scale. */
-.architecture-inner[data-active="cloud"] .logo-cloud,.architecture-inner[data-active="ai"] .logo-ai,.architecture-inner[data-active="core"] .logo-core{filter:drop-shadow(0 0 9px currentColor)}
-.architecture-inner[data-active="cloud"] .logo-cloud .logo-glyph,.architecture-inner[data-active="ai"] .logo-ai .logo-glyph,.architecture-inner[data-active="core"] .logo-core .logo-glyph{transform:scale(1.16)}
+.architecture-inner[data-selected="cloud"]:not([data-preview]) .logo-cloud .logo-glyph,
+.architecture-inner[data-selected="ai"]:not([data-preview]) .logo-ai .logo-glyph,
+.architecture-inner[data-selected="core"]:not([data-preview]) .logo-core .logo-glyph{transform:scale(1.16)}
 .architecture-copy [data-architecture-title]{display:block;min-height:1.2em}
 .architecture-copy [data-architecture-description]{min-height:48px;max-width:31ch}
 .module[aria-pressed="true"]{border-color:#f2b47e88}
