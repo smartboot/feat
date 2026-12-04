@@ -69,29 +69,29 @@ const code = [
         <svg viewBox="0 0 390 250" role="img">
           <defs>
             <linearGradient id="topFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffbf73"/><stop offset=".5" stop-color="#e88e3e"/><stop offset="1" stop-color="#9e5526"/></linearGradient>
-            <linearGradient id="sideFace" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc27f" stop-opacity=".9"/><stop offset=".45" stop-color="#c98247" stop-opacity=".56"/><stop offset="1" stop-color="#80502e" stop-opacity=".12"/></linearGradient>
-            <linearGradient id="glassFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0b5" stop-opacity=".58"/><stop offset=".45" stop-color="#d99456" stop-opacity=".2"/><stop offset="1" stop-color="#fff0d8" stop-opacity=".04"/></linearGradient>
+            <linearGradient id="sideFace" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc27f"/><stop offset=".45" stop-color="#c98247"/><stop offset="1" stop-color="#80502e"/></linearGradient>
+            <linearGradient id="glassFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0b5"/><stop offset=".45" stop-color="#d99456"/><stop offset="1" stop-color="#fff0d8"/></linearGradient>
             <filter id="glow"><feGaussianBlur stdDeviation="8"/></filter>
           </defs>
           <ellipse cx="194" cy="208" rx="125" ry="23" fill="#e78e43" opacity=".2" filter="url(#glow)"/>
           <g fill="none" stroke="#d88c4b" opacity=".24"><path d="M25 95 190 10 365 95 194 184z"/><path d="M25 132 190 47 365 132 194 221z"/></g>
           <g class="plate plate-core">
             <path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
-            <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" opacity=".62" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" opacity=".38" stroke="#e5ad79" stroke-opacity=".3"/>
-            <g class="layer-logo logo-core" transform="translate(194 204)" fill="none" stroke="#e4c9ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" stroke="#e5ad79" stroke-opacity=".3"/>
+            <g class="layer-logo logo-core" transform="translate(194 188)" fill="none" stroke="#e4c9ad" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <g class="logo-glyph"><path d="m0-16 16 9v18L0 20-16 11V-7zM-16-7 0 2 16-7M0 2v18"/></g>
             </g>
           </g>
           <g class="plate plate-ai">
             <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
-            <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" opacity=".8" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" opacity=".48" stroke="#f4c08b" stroke-opacity=".35"/>
-            <g class="layer-logo logo-ai" transform="translate(194 167)" fill="none" stroke="#ffd09b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" stroke="#f4c08b" stroke-opacity=".35"/>
+            <g class="layer-logo logo-ai" transform="translate(194 150)" fill="none" stroke="#ffd09b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
               <g class="logo-glyph"><path d="M0-17V17M-17 0H17M-12-12 12 12M12-12-12 12"/><circle r="5" fill="#ffd09b" stroke="none"/></g>
             </g>
           </g>
           <g class="plate plate-cloud">
             <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffd39d" stroke-width="2"/>
-            <path d="M83 72v17l111 59V132z" fill="#d68a49" opacity=".86" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" opacity=".82" stroke="#ffce91" stroke-opacity=".35"/>
+            <path d="M83 72v17l111 59V132z" fill="#d68a49" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" stroke="#ffce91" stroke-opacity=".35"/>
             <path d="M92 72 193 22 296 72" fill="none" stroke="#fff0d3" stroke-opacity=".72" stroke-width="2"/>
             <g class="layer-logo logo-cloud" transform="translate(194 110)" fill="none" stroke="#fff0d3" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
               <g class="logo-glyph"><path d="M-15 5h28a8 8 0 0 0 0-16 11 11 0 0 0-21-2 9 9 0 0 0-7 9 9 9 0 0 0 0 9z"/></g>
@@ -405,11 +405,11 @@ const code = [
 .step[data-reveal].is-visible{opacity:1;transform:translateY(0)}
 .step{transition:border-color 220ms ease,box-shadow 220ms ease,transform 220ms ease}
 .step:hover{border-color:#edc39f;box-shadow:0 9px 24px #c8793520;transform:translateY(-3px)}
-.stack-art .plate{opacity:.58;filter:saturate(.72);transition:opacity 360ms ease,filter 520ms ease}
+.stack-art .plate{opacity:.36;filter:saturate(.72);transition:opacity 360ms ease,filter 520ms ease}
 /* Idle: Cloud is primary; AI and Core remain visible but subdued. */
 .stack-art .plate-cloud{opacity:1;filter:saturate(1)}
 /* A logo is nested in its own plate, so both inherit exactly the same layer state. */
-.architecture-inner[data-active] .plate{opacity:.58;filter:saturate(.72)}
+.architecture-inner[data-active] .plate{opacity:.36;filter:saturate(.72)}
 .architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:saturate(1)}
 .stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
 .stack-art .layer-logo{transition:filter 420ms ease}
