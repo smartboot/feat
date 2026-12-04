@@ -205,76 +205,67 @@ const code = [
   const modules = architecture?.querySelectorAll('[data-layer]');
   const description = architecture?.querySelector('[data-architecture-description]');
   const title = architecture?.querySelector('[data-architecture-title]');
-  const defaultDescription = description?.textContent ?? '';
-  const defaultTitle = title?.textContent ?? '';
-  let pinnedModule = null;
+  const defaultModule = [...(modules ?? [])].find((module) => module.dataset.layer === 'cloud') ?? modules?.[0] ?? null;
+  let selectedModule = defaultModule;
+  let hoveredModule = null;
+  let focusedModule = null;
 
-  const updateCopy = (nextTitle, nextDescription) => {
-    if (!description || !title) return;
-    title.textContent = nextTitle;
-    description.textContent = nextDescription;
-  };
-
-  const activate = (module) => {
-    if (!architecture || !module) return;
-    architecture.dataset.active = module.dataset.layer;
-    updateCopy(module.dataset.title, module.dataset.description);
-    modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === pinnedModule)));
-  };
-
-  const preview = (module) => {
-    if (!architecture || !module) return;
-    architecture.dataset.preview = module.dataset.layer;
-    activate(module);
-  };
-
-  const reset = () => {
+  const renderArchitectureState = () => {
     if (!architecture) return;
-    delete architecture.dataset.active;
-    delete architecture.dataset.preview;
-    delete architecture.dataset.selected;
-    updateCopy(defaultTitle, defaultDescription);
-    modules?.forEach((item) => item.setAttribute('aria-pressed', 'false'));
-  };
+    const previewModule = hoveredModule || focusedModule;
+    const activeModule = previewModule || selectedModule || defaultModule;
+    if (!activeModule) return;
 
-  const restorePinnedOrReset = () => {
-    if (!architecture) return;
-    delete architecture.dataset.preview;
-    if (pinnedModule) activate(pinnedModule);
-    else reset();
+    architecture.dataset.selected = (selectedModule || defaultModule).dataset.layer;
+    architecture.dataset.active = activeModule.dataset.layer;
+    if (previewModule) architecture.dataset.hovered = previewModule.dataset.layer;
+    else delete architecture.dataset.hovered;
+
+    if (title) title.textContent = activeModule.dataset.title;
+    if (description) description.textContent = activeModule.dataset.description;
+    modules?.forEach((module) => {
+      module.setAttribute('aria-pressed', String(module === selectedModule));
+    });
   };
 
   modules?.forEach((module) => {
-    // Hover/focus reveals only the previewed logo, temporarily hiding the pinned logo.
-    module.addEventListener('pointerenter', () => preview(module));
-    module.addEventListener('pointerleave', (event) => {
-      if (module.matches(':focus') || event.relatedTarget?.closest?.('[data-layer]')) return;
-      restorePinnedOrReset();
+    module.addEventListener('pointerenter', () => {
+      hoveredModule = module;
+      renderArchitectureState();
     });
-    module.addEventListener('focus', () => preview(module));
-    module.addEventListener('blur', (event) => {
-      if (!event.relatedTarget?.closest?.('[data-layer]')) restorePinnedOrReset();
+    module.addEventListener('pointerleave', () => {
+      hoveredModule = null;
+      renderArchitectureState();
+    });
+    module.addEventListener('focus', () => {
+      if (module.matches(':focus-visible')) {
+        focusedModule = module;
+        renderArchitectureState();
+      }
+    });
+    module.addEventListener('blur', () => {
+      if (focusedModule === module) {
+        focusedModule = null;
+        renderArchitectureState();
+      }
     });
     module.addEventListener('click', () => {
-      if (pinnedModule === module) {
-        pinnedModule = null;
-        reset();
-      } else {
-        pinnedModule = module;
-        delete architecture.dataset.preview;
-        architecture.dataset.selected = module.dataset.layer;
-        activate(module);
-        modules?.forEach((item) => item.setAttribute('aria-pressed', String(item === pinnedModule)));
-      }
+      selectedModule = module;
+      renderArchitectureState();
     });
     module.addEventListener('keydown', (event) => {
       if (event.key === 'Escape') {
-        pinnedModule = null;
-        reset();
+        selectedModule = defaultModule;
+        hoveredModule = null;
+        focusedModule = null;
+        renderArchitectureState();
         module.blur();
       }
     });
   });
+
+  // Cloud is the selected layer on first render; its logo is visible but not emphasized.
+  renderArchitectureState();
 
   const benchmark = document.querySelector('[data-benchmark]');
   if (benchmark) {
@@ -456,22 +447,22 @@ const code = [
 .architecture-inner[data-active="core"] .plate-ai,
 .architecture-inner[data-active="core"] .plate-cloud{opacity:.2;filter:saturate(.52)}
 .stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
-  /* Logos stay hidden at rest; hover/focus reveals only the previewed layer. */
+  /* Only the selected layer keeps a quiet logo visible when no preview is active. */
   .stack-art .layer-logo{opacity:0;transition:opacity 180ms ease,filter 420ms ease}
-  .architecture-inner[data-preview="cloud"] .logo-cloud,
-  .architecture-inner[data-preview="ai"] .logo-ai,
-  .architecture-inner[data-preview="core"] .logo-core{opacity:1;filter:none}
-  /* The pinned logo glows only when no different layer is being previewed. */
-  .architecture-inner[data-selected="ai"] .logo-ai,
-  .architecture-inner[data-selected="core"] .logo-core{color:#fff0d3}
-  .architecture-inner[data-selected="cloud"]:not([data-preview]) .logo-cloud,
-  .architecture-inner[data-selected="ai"]:not([data-preview]) .logo-ai,
-  .architecture-inner[data-selected="core"]:not([data-preview]) .logo-core{opacity:1;filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px #f5a45f)}
+  .architecture-inner[data-selected="cloud"]:not([data-hovered]) .logo-cloud,
+  .architecture-inner[data-selected="ai"]:not([data-hovered]) .logo-ai,
+  .architecture-inner[data-selected="core"]:not([data-hovered]) .logo-core{opacity:1;filter:none}
+  /* Hover/focus is the only state that adds logo glow and scale. */
+  .architecture-inner[data-hovered="cloud"] .logo-cloud,
+  .architecture-inner[data-hovered="ai"] .logo-ai,
+  .architecture-inner[data-hovered="core"] .logo-core{opacity:1;filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px #f5a45f)}
+  .architecture-inner[data-hovered="ai"] .logo-ai,
+  .architecture-inner[data-hovered="core"] .logo-core{color:#fff0d3}
   .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
-/* Only the selected logo glows and grows; plates never glow, lift, or scale. */
-.architecture-inner[data-selected="cloud"]:not([data-preview]) .logo-cloud .logo-glyph,
-.architecture-inner[data-selected="ai"]:not([data-preview]) .logo-ai .logo-glyph,
-.architecture-inner[data-selected="core"]:not([data-preview]) .logo-core .logo-glyph{transform:scale(1.16)}
+/* Scale only the logo currently under hover/focus; click selection stays calm. */
+.architecture-inner[data-hovered="cloud"] .logo-cloud .logo-glyph,
+.architecture-inner[data-hovered="ai"] .logo-ai .logo-glyph,
+.architecture-inner[data-hovered="core"] .logo-core .logo-glyph{transform:scale(1.16)}
 .architecture-copy [data-architecture-title]{display:block;min-height:1.2em}
 .architecture-copy [data-architecture-description]{min-height:48px;max-width:31ch}
 .module[aria-pressed="true"]{border-color:#f2b47e88}
