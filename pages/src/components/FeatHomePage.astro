@@ -451,8 +451,6 @@ const code = [
 .architecture-inner[data-active="core"] .plate-core > path:nth-child(2){fill:#d68a49;stroke:#ffce91;stroke-opacity:.75}
 .architecture-inner[data-active="ai"] .plate-ai > path:nth-child(3),
 .architecture-inner[data-active="core"] .plate-core > path:nth-child(3){fill:#a96535;stroke:#ffce91;stroke-opacity:.65}
-.architecture-inner[data-active="ai"] .logo-ai,
-.architecture-inner[data-active="core"] .logo-core{color:#fff0d3}
 /* Layers above the selected layer recede almost completely, revealing the selected face and logo. */
 .architecture-inner[data-active="ai"] .plate-cloud,
 .architecture-inner[data-active="core"] .plate-ai,
@@ -464,6 +462,8 @@ const code = [
   .architecture-inner[data-preview="ai"] .logo-ai,
   .architecture-inner[data-preview="core"] .logo-core{opacity:1;filter:none}
   /* The pinned logo glows only when no different layer is being previewed. */
+  .architecture-inner[data-selected="ai"] .logo-ai,
+  .architecture-inner[data-selected="core"] .logo-core{color:#fff0d3}
   .architecture-inner[data-selected="cloud"]:not([data-preview]) .logo-cloud,
   .architecture-inner[data-selected="ai"]:not([data-preview]) .logo-ai,
   .architecture-inner[data-selected="core"]:not([data-preview]) .logo-core{opacity:1;filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px #f5a45f)}
