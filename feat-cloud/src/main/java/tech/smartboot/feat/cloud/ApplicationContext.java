@@ -10,7 +10,8 @@
 
 package tech.smartboot.feat.cloud;
 
-import tech.smartboot.feat.cloud.interceptor.InterceptorFunction;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
+import tech.smartboot.feat.core.common.exception.FeatException;
 import tech.smartboot.feat.core.common.logging.Logger;
 import tech.smartboot.feat.core.common.logging.LoggerFactory;
 
@@ -54,7 +55,7 @@ public final class ApplicationContext {
      */
     private final List<CloudService> services = new ArrayList<>();
 
-    private final Map<Class, InterceptorFunction> interceptors = new HashMap<>();
+    private final Map<Class, MethodInterceptor> interceptors = new HashMap<>();
 
     /**
      * 构造函数，创建应用上下文实例
@@ -182,7 +183,27 @@ public final class ApplicationContext {
         return (T) namedBeans.get(name);
     }
 
-    public Map<Class, InterceptorFunction> getInterceptors() {
+    public Map<Class, MethodInterceptor> getInterceptors() {
         return interceptors;
+    }
+
+    /**
+     * 获取已注册的方法拦截器。
+     * <p>
+     * 由 AOT 生成的拦截器链初始化代码调用：所有 Bean 的 {@code loadBean} 完成后、
+     * 拦截器链装配时执行。拦截器未注册时启动即失败，典型原因是拦截器类没有实现
+     * {@link MethodInterceptor}，或没有通过 {@code @Bean} / {@code @Controller} 声明。
+     * </p>
+     *
+     * @param clazz 拦截器类型
+     * @return 已注册的拦截器实例
+     * @throws FeatException 拦截器未注册时抛出
+     */
+    public MethodInterceptor getInterceptor(Class<?> clazz) {
+        MethodInterceptor interceptor = interceptors.get(clazz);
+        if (interceptor == null) {
+            throw new FeatException("方法拦截器 " + clazz.getName() + " 未注册:请确认该类实现了 tech.smartboot.feat.cloud.interceptor.MethodInterceptor 接口,并通过 @Bean 或 @Controller 声明");
+        }
+        return interceptor;
     }
 }

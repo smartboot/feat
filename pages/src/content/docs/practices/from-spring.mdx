@@ -74,7 +74,7 @@ public class UserController {
 
 | Spring Boot | Feat Cloud | 备注 |
 |---|---|---|
-| AOP / `@Aspect` | `@Interceptor` + `@AroundInvoke` | 方法级拦截，调用 `proceed()` 继续、不调用即短路；无切点表达式，按注解标注目标 |
+| AOP / `@Aspect` | 实现 `MethodInterceptor` 接口 + `@Bean` | 方法级拦截，调用 `proceed()` 继续、不调用即短路；无切点表达式，按 `@Interceptors` 注解标注目标；注意自调用同样会被拦截 |
 | `@ControllerAdvice` 统一异常 | 抛 `HttpException` 或返回 `RestResult.fail(...)` | 框架级错误统一渲染；业务级错误建议在方法内捕获后转 `RestResult` |
 | Spring Session / Redis | 内置 Redis Session（`store-type: redis`） | 见 [Session 与请求状态](/feat/cloud/session/) |
 | `DispatcherServlet` | 无 Servlet | 请求直接进入 AIO 管道，没有过滤器链概念 |

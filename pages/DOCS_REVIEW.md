@@ -1,7 +1,20 @@
 # 文档站点评审记录
 
-> 最近核对：2026-11-29  
+> 最近核对：2026-12-05  
 > 范围：文档减法重构、主线阅读路径、源码/API 准确性与站内链接复核。本文区分已完成的检查、CI 结果和仍待人工验收的项目。
+
+## 2026-12-05：方法拦截器 API 重构为接口形态
+
+拦截器从 `@Interceptor` + `@AroundInvoke` 注解声明改为实现 `MethodInterceptor` 接口 + `@Bean`，`@Interceptors` 绑定不变。文档同步范围：
+
+- `cloud/interceptor.mdx`：整篇改写为接口形态；新增「编译期校验」「拦截器是 Bean」（单例线程安全、无参构造、抽象父类模板模式、注入字段不继承）章节；对照表扩展为 Jakarta / Spring AOP / Feat 三列，并补入自调用行为（生成子类虚分派，自调用进入拦截链，已实测）。
+- `practices/from-spring.mdx`：AOP 对照行改为接口写法。
+- `guides/version_history.mdx`：v2.5.0 记入破坏性变更、编译期校验与 `autowired` 阶段链初始化；v2.3.0 历史条目保留原注解描述不改写。
+- `pages/public/feat-cloud-AGENTS.md`：编码规则补拦截器硬约束（接口 + `@Bean`、禁止 jakarta/Spring AOP 写法、单例、顶层类、重新编译）。
+
+源码侧同批修改：删除 `@Interceptor`、`@AroundInvoke`、`InterceptorSerializer` 与 `InterceptorFunction` 接口（调用链与拦截器集合直接使用 `MethodInterceptor`，该接口本身为函数式接口，lambda 注册能力保留）；注册逻辑下沉 `AbstractSerializer`——实现接口的 Bean 在 `serializeLoadBean` 注册，`AbstractSerializer` 保持原有内联扫描与局部变量结构，生成代码与旧版形态一致；实现接口的 Bean service 在 `FeatAnnotationProcessor` 中排到加载顺序最前，保证目标 Bean 解析拦截器链时拦截器已注册（`@Bean(order=0)` 目标 + 默认 order 拦截器实测通过）；拦截器校验采用启动期方案——`ApplicationContext#getInterceptor(Class)` 在解析时发现未注册即抛出带修复提示的 `FeatException`，不在 AOT 处理器中做编译期校验（避免处理器复杂化与跨模块盲区）；嵌套 Bean 类改为明确编译错误。
+
+**验证状态：**`feat-test` demo 端到端验证通过（方法级、类级、类+方法合并、抽象父类、自调用、短路顺序、order=0 目标均符合预期）；未注册拦截器的负向测试编译通过、启动期抛出明确 `FeatException`。`mvn test -pl feat-test` 全量 158 项在 2026-12-05 22:02 全绿（其间一次 `HttpClientUrlTest` smart-socket 关闭竞态偶发错误重跑三次均绿；一次全量运行因本机 8080 被独立进程 `ferry.jar` 占用而出现网络类测试端口冲突，与本次改动无关）。Astro 构建（含 Mermaid 与新增表格）仍待 CI 验证；`llms.txt` 内容随源文件自动再生成。
 
 ## 当前结论
 

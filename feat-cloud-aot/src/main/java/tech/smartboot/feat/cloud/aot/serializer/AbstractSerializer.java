@@ -24,8 +24,8 @@ import tech.smartboot.feat.cloud.annotation.interceptor.Interceptors;
 import tech.smartboot.feat.cloud.aot.Serializer;
 import tech.smartboot.feat.cloud.aot.value.FeatValueSerializer;
 import tech.smartboot.feat.cloud.interceptor.InterceptorChain;
-import tech.smartboot.feat.cloud.interceptor.InterceptorFunction;
 import tech.smartboot.feat.cloud.interceptor.InvocationContext;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
 import tech.smartboot.feat.core.common.FeatUtils;
 import tech.smartboot.feat.core.common.exception.FeatException;
 import tech.smartboot.feat.router.Router;
@@ -49,6 +49,7 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -64,9 +65,32 @@ public abstract class AbstractSerializer implements Serializer {
     private final String className;
     protected ProcessingEnvironment processingEnv;
 
+    /**
+     * 拦截器扫描结果,由构造器 {@link #resolveInterceptors()} 填充,在三个生成阶段共享:
+     * <ul>
+     *     <li>{@link #serializeProperty()}: 声明链表字段;</li>
+     *     <li>{@link #serializeLoadBean()}: 生成引用链表字段的匿名子类;</li>
+     *     <li>{@link #serializeAutowired()}: 装配链表。</li>
+     * </ul>
+     * 链表装配必须放在 autowired 阶段:拦截器注册发生在拦截器 Bean 自己的 loadBean 中,
+     * 而 {@code ApplicationContext.start()} 保证所有 loadBean 都先于任何 autowired 执行,
+     * 因此装配不依赖任何 Bean 的加载顺序。
+     */
+    /**
+     * 被拦截方法 -> 拦截器链字段名,按声明顺序。
+     */
+    private final Map<ExecutableElement, String> interceptorMapping = new LinkedHashMap<>();
+    /**
+     * 拦截器链字段名 -> 链中拦截器类列表。
+     */
+    private final Map<String, List<String>> interceptorGroups = new LinkedHashMap<>();
+
     public AbstractSerializer(ProcessingEnvironment processingEnv, String config, Element element, String classSuffix) throws IOException {
         this.config = config;
         this.element = element;
+        if (element.getEnclosingElement().getKind() != javax.lang.model.element.ElementKind.PACKAGE) {
+            throw new FeatException("Compilation for class " + element.asType() + " is not supported: Feat beans must be top-level classes. Please move the nested class to its own source file.");
+        }
         this.packageName = element.getEnclosingElement().asType().toString();
         if (FeatUtils.isBlank(packageName)) {
             throw new FeatException("Compilation for class " + element.getSimpleName() + " with an empty package is not supported. Please declare a valid package (e.g., 'com.example.service') for the class.");
@@ -85,6 +109,8 @@ public abstract class AbstractSerializer implements Serializer {
         JavaFileObject javaFileObject = processingEnv.getFiler().createSourceFile(packageName + "." + className);
         Writer writer = javaFileObject.openWriter();
         printWriter = new PrintWriter(writer);
+
+        resolveInterceptors();
     }
 
 
@@ -100,7 +126,7 @@ public abstract class AbstractSerializer implements Serializer {
         printWriter.println("import " + InterceptorChain.class.getName() + ";");
         printWriter.println("import " + Arrays.class.getName() + ";");
         printWriter.println("import " + List.class.getName() + ";");
-        printWriter.println("import " + InterceptorFunction.class.getName() + ";");
+        printWriter.println("import " + MethodInterceptor.class.getName() + ";");
         printWriter.println("import " + InvocationContext.class.getName() + ";");
         printWriter.println("import " + Method.class.getName() + ";");
         printWriter.println("import com.alibaba.fastjson2.JSON;");
@@ -108,15 +134,44 @@ public abstract class AbstractSerializer implements Serializer {
 
     public void serializeProperty() {
         printWriter.println("\tprivate " + element.getSimpleName() + " bean;");
+        for (String field : interceptorGroups.keySet()) {
+            printWriter.println("\tprivate List<MethodInterceptor> " + field + ";");
+        }
     }
 
     public void serializeLoadBean() {
+        if (interceptorMapping.isEmpty()) {
+            printWriter.println("\t\tbean = new " + element.getSimpleName() + "(); ");
+        } else { // ① Method成员
+            for (ExecutableElement method : interceptorMapping.keySet()) {
+                serializeMethodInitializer(method);
+            }
+
+            printWriter.println("\t\tbean = new " + element.getSimpleName() + "() {");
+            for (ExecutableElement method : interceptorMapping.keySet()) {
+                serializeOverrideMethod(method, interceptorMapping.get(method));
+            }
+
+
+            printWriter.println("\t\t};");
+        }
+
+        // 实现了 MethodInterceptor 的 Bean 在实例化后注册为方法拦截器
+        if (isMethodInterceptor()) {
+            printWriter.println("\t\tapplicationContext.getInterceptors().put(" + element.getSimpleName() + ".class, bean);");
+        }
+
+        serializerValueSetter();
+    }
+
+    /**
+     * 扫描 {@code @Interceptors} 声明,提取被拦截方法及各方法对应的拦截器链,结果供三个生成阶段共享。
+     */
+    private void resolveInterceptors() {
         //提取包含拦截器的方法
         List<String> defaultInterceptors = getInterceptors(element);
-        List<ExecutableElement> methods = new ArrayList<>();
-        Map<String, String> interceptors = new HashMap<>();
-        Map<Element, String> mapping = new HashMap<>();
         int interceptorsIndex = 0;
+        Map<String, String> keyToField = new HashMap<>();
         for (Element se : element.getEnclosedElements()) {
             if (!(se instanceof ExecutableElement)) {
                 continue;
@@ -144,45 +199,28 @@ public abstract class AbstractSerializer implements Serializer {
             if (interceptorClasses.isEmpty()) {
                 continue;
             }
-            methods.add((ExecutableElement) se);
             // 生成唯一Key
             String key = String.join(",", interceptorClasses);
-            String field = interceptors.get(key);
+            String field = keyToField.get(key);
             if (field == null) {
                 field = "interceptors_" + interceptorsIndex++;
-                printWriter.append("\t\tList<InterceptorFunction> ").append(field).append("= Arrays.asList(");
-
-                for (int i = 0; i < interceptorClasses.size(); i++) {
-                    if (i > 0) {
-                        printWriter.append(", ");
-                    }
-                    printWriter.append("applicationContext.getInterceptors().get(")
-                            .append(interceptorClasses.get(i))
-                            .append(".class)");
-                }
-
-                printWriter.println(");");
-                interceptors.put(key, field);
+                interceptorGroups.put(field, interceptorClasses);
+                keyToField.put(key, field);
             }
-            mapping.put(se, field);
+            interceptorMapping.put((ExecutableElement) se, field);
         }
-        if (methods.isEmpty()) {
-            printWriter.println("\t\tbean = new " + element.getSimpleName() + "(); ");
-        } else { // ① Method成员
-            for (ExecutableElement method : methods) {
-                serializeMethodInitializer(method);
-            }
+    }
 
-            printWriter.println("\t\tbean = new " + element.getSimpleName() + "() {");
-            for (ExecutableElement method : methods) {
-                serializeOverrideMethod(method, mapping.get(method));
-            }
+    /**
+     * 判断元素是否实现了 {@link MethodInterceptor}。
+     */
+    public static boolean isMethodInterceptor(ProcessingEnvironment processingEnv, Element element) {
+        TypeMirror methodInterceptorType = processingEnv.getElementUtils().getTypeElement(MethodInterceptor.class.getName()).asType();
+        return processingEnv.getTypeUtils().isAssignable(element.asType(), methodInterceptorType);
+    }
 
-
-            printWriter.println("\t\t};");
-        }
-
-        serializerValueSetter();
+    private boolean isMethodInterceptor() {
+        return isMethodInterceptor(processingEnv, element);
     }
 
     private static List<String> getInterceptors(Element se) {
@@ -328,6 +366,22 @@ public abstract class AbstractSerializer implements Serializer {
     }
 
     public void serializeAutowired() {
+        // autowired 阶段装配拦截器链:此时所有 Bean 的 loadBean 均已完成,
+        // getInterceptor 对拦截器的查询不依赖任何 service 的加载顺序
+        for (Map.Entry<String, List<String>> entry : interceptorGroups.entrySet()) {
+            printWriter.append("\t\t").append(entry.getKey()).append(" = Arrays.asList(");
+            List<String> interceptorClasses = entry.getValue();
+            for (int i = 0; i < interceptorClasses.size(); i++) {
+                if (i > 0) {
+                    printWriter.append(", ");
+                }
+                printWriter.append("applicationContext.getInterceptor(")
+                        .append(interceptorClasses.get(i))
+                        .append(".class)");
+            }
+            printWriter.println(");");
+        }
+
         List<Element> autowiredFields = new ArrayList<>();
         for (Element field : element.getEnclosedElements()) {
             if (field.getAnnotation(Autowired.class) == null) {

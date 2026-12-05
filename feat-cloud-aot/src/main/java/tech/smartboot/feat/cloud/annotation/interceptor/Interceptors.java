@@ -1,4 +1,3 @@
-
 package tech.smartboot.feat.cloud.annotation.interceptor;
 
 import java.lang.annotation.Documented;
@@ -14,7 +13,9 @@ import static java.lang.annotation.ElementType.TYPE;
  * <p>
  * 注解值是一个有序的拦截器类型列表。当前 AOT 代码生成流程会为符合条件的公共实例方法
  * 构造拦截器链，并按照数组中的声明顺序进入各拦截器；调用返回时则按照相反顺序退出。
- * 列表中的类型通常应使用 {@link Interceptor} 标记，并提供唯一的 {@link AroundInvoke} 方法。
+ * 列表中的类型必须实现
+ * {@link tech.smartboot.feat.cloud.interceptor.MethodInterceptor MethodInterceptor}
+ * 并声明为 Feat Bean，否则编译期报错。
  * </p>
  *
  * <h2>作用域与合并规则</h2>
@@ -24,6 +25,7 @@ import static java.lang.annotation.ElementType.TYPE;
  *     <li>类和方法同时标注：方法级列表不会覆盖类级列表，而是追加到类级列表之后。</li>
  *     <li>当前 AOT 实现只为 {@code public}、非 {@code static}、非 {@code final} 的实例方法
  *     生成调用链。</li>
+ *     <li>标注本注解的类自身必须通过 {@code @Bean} 或 {@code @Controller} 声明。</li>
  * </ul>
  *
  * <h2>执行顺序示例</h2>
@@ -46,8 +48,7 @@ import static java.lang.annotation.ElementType.TYPE;
  * 本注解仅在编译期由 Feat AOT 注解处理器读取，不支持通过运行时反射查询。
  * </p>
  *
- * @see Interceptor
- * @see AroundInvoke
+ * @see tech.smartboot.feat.cloud.interceptor.MethodInterceptor
  */
 @Target({TYPE, METHOD})
 @Retention(RetentionPolicy.SOURCE)

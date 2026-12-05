@@ -9,7 +9,7 @@ import java.util.List;
  * {@link InvocationContext} 的默认调用链实现。
  * <p>
  * 每个被拦截的方法调用都会创建一个独立的调用链实例。调用链持有目标对象、目标方法、调用参数
- * 以及按执行顺序排列的 {@link InterceptorFunction} 列表，并通过内部游标记录下一个待执行的
+ * 以及按执行顺序排列的 {@link MethodInterceptor} 列表，并通过内部游标记录下一个待执行的
  * 拦截器。当全部拦截器执行完毕后，调用 {@link #apply()} 执行最终目标逻辑。
  * </p>
  *
@@ -27,7 +27,7 @@ import java.util.List;
  * </p>
  *
  * @see InvocationContext
- * @see InterceptorFunction
+ * @see MethodInterceptor
  */
 public abstract class InterceptorChain implements InvocationContext {
     /**
@@ -46,9 +46,9 @@ public abstract class InterceptorChain implements InvocationContext {
     private final Object[] params;
 
     /**
-     * 按声明顺序排列的拦截器函数。
+     * 按声明顺序排列的拦截器。
      */
-    private final List<InterceptorFunction> list;
+    private final List<MethodInterceptor> list;
 
     /**
      * 下一个待执行拦截器在 {@link #list} 中的位置。
@@ -63,7 +63,7 @@ public abstract class InterceptorChain implements InvocationContext {
      * @param params 当前调用的实参数组；无参数方法应传入空数组
      * @param list   按执行顺序排列的拦截器函数列表
      */
-    public InterceptorChain(Object target, Method method, Object[] params, List<InterceptorFunction> list) {
+    public InterceptorChain(Object target, Method method, Object[] params, List<MethodInterceptor> list) {
         this.target = target;
         this.method = method;
         this.params = params;
@@ -108,8 +108,8 @@ public abstract class InterceptorChain implements InvocationContext {
         int index = location++;
         try {
             if (index < list.size()) {
-                InterceptorFunction filterInfo = list.get(index);
-                return filterInfo.apply(this);
+                MethodInterceptor filterInfo = list.get(index);
+                return filterInfo.intercept(this);
             }
             return apply();
         } catch (RuntimeException | Error e) {

@@ -1,13 +1,12 @@
 package tech.smartboot.feat.demo.interceptor;
 
-import tech.smartboot.feat.cloud.annotation.interceptor.AroundInvoke;
-import tech.smartboot.feat.cloud.annotation.interceptor.Interceptor;
+import tech.smartboot.feat.cloud.annotation.Bean;
 import tech.smartboot.feat.cloud.interceptor.InvocationContext;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
 
-@Interceptor
-public class Interceptor1 {
+@Bean
+public class Interceptor1 implements MethodInterceptor {
 
-    @AroundInvoke
     public Object intercept(InvocationContext chain) throws Exception {
         System.out.println("interceptor1 begin");
         try {

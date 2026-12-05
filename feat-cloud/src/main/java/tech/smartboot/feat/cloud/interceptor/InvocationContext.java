@@ -8,7 +8,7 @@ import java.lang.reflect.Method;
  * 一次被拦截方法调用的上下文。
  * <p>
  * Feat 为每次进入拦截器链的方法调用创建独立上下文，并将同一个上下文实例依次传递给链中的
- * {@link InterceptorFunction}。拦截器可以通过该接口读取目标对象、目标方法和调用参数，并通过
+ * {@link MethodInterceptor}。拦截器可以通过该接口读取目标对象、目标方法和调用参数，并通过
  * {@link #proceed()} 将控制权交给下一个拦截器或最终的目标方法。
  * </p>
  *
@@ -29,7 +29,7 @@ import java.lang.reflect.Method;
  * </p>
  *
  * @see InterceptorChain
- * @see InterceptorFunction
+ * @see MethodInterceptor
  */
 public interface InvocationContext {
 

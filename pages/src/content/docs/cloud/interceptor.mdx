@@ -1,6 +1,6 @@
 ---
 title: 方法拦截器
-description: 用 @Interceptor、@AroundInvoke 和 @Interceptors 为 Controller 与 Bean 添加日志、鉴权、计时和短路逻辑
+description: 用 MethodInterceptor 接口和 @Interceptors 为 Controller 与 Bean 添加日志、鉴权、计时和短路逻辑
 sidebar:
     order: 5
 ---
@@ -14,12 +14,10 @@ import { Aside } from '@astrojs/starlight/components';
 
 日志、鉴权、计时、事务边界这类逻辑有一个共同点：它们需要包围业务方法执行，却不应该散落在每个业务方法里。
 
-Feat Cloud 提供了一组精简的方法拦截器 API。它参考了 Jakarta Interceptors 的核心设计：用 `@Interceptor` 声明拦截器，用 `@AroundInvoke` 定义环绕方法，用 `InvocationContext.proceed()` 推进调用链，再用 `@Interceptors` 把拦截器绑定到类或方法。
-
-Feat 没有完整实现 Jakarta Interceptors 规范。它只保留了方法拦截所需的部分，并结合 Feat Cloud 的 AOT 工作模型，在编译期生成普通 Java 调用代码。
+Feat Cloud 提供了一组精简的方法拦截器 API。**拦截器就是一个实现了 `MethodInterceptor` 接口的普通 Bean**：实现 `intercept(InvocationContext)` 方法编写环绕逻辑，用 `@Bean` 声明后由 Feat AOT 在编译期生成注册代码，再通过 `@Interceptors` 把拦截器绑定到类或方法。
 
 <Aside type="note">
-Feat 的注解位于 `tech.smartboot.feat.cloud.annotation.interceptor`，不是 `jakarta.interceptor`。两者设计思路相近，但 API 不可直接互换。
+接口位于 `tech.smartboot.feat.cloud.interceptor.MethodInterceptor`，与 Jakarta Interceptors 的 `@Interceptor` / `@AroundInvoke` 注解方式不同。从 Jakarta / CDI 迁移时不能直接套用注解写法。
 </Aside>
 
 ## 第一个拦截器
@@ -29,16 +27,16 @@ Feat 的注解位于 `tech.smartboot.feat.cloud.annotation.interceptor`，不是
 ```java title="LoggingInterceptor.java"
 package com.example.interceptor;
 
-import tech.smartboot.feat.cloud.annotation.interceptor.AroundInvoke;
-import tech.smartboot.feat.cloud.annotation.interceptor.Interceptor;
+import tech.smartboot.feat.cloud.annotation.Bean;
 import tech.smartboot.feat.cloud.interceptor.InvocationContext;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
 
 import java.util.Arrays;
 
-@Interceptor
-public class LoggingInterceptor {
+@Bean
+public class LoggingInterceptor implements MethodInterceptor {
 
-    @AroundInvoke
+    @Override
     public Object intercept(InvocationContext context) throws Exception {
         String methodName = context.getMethod().getDeclaringClass().getSimpleName()
                 + "." + context.getMethod().getName();
@@ -58,16 +56,10 @@ public class LoggingInterceptor {
 }
 ```
 
-一个 Feat 拦截器由两部分组成：
+一个 Feat 拦截器由两件事组成：
 
-- `@Interceptor` 把类注册为拦截器
-- `@AroundInvoke` 标记真正执行环绕逻辑的方法
-
-每个 `@Interceptor` 类必须且只能有一个 `@AroundInvoke` 方法。建议固定使用下面的签名：
-
-```java
-public Object intercept(InvocationContext context) throws Exception
-```
+- `@Bean` 把它声明为 Bean——AOT 会实例化它并注册到拦截器上下文
+- `implements MethodInterceptor`——`intercept` 方法就是环绕逻辑，签名由接口固定，写错会直接编译失败
 
 调用 `context.proceed()` 时，控制权会进入下一个拦截器；如果当前已经是链尾，则执行目标业务方法。
 
@@ -112,7 +104,19 @@ curl http://localhost:8080/orders/42
 耗时 325100 ns
 ```
 
-拦截器声明属于 AOT 输入。新增、删除或调整 `@Interceptor`、`@AroundInvoke`、`@Interceptors` 后，需要重新编译，旧的生成代码不会在运行时自动更新。
+拦截器声明属于 AOT 输入。新增、删除或调整 `@Interceptors`、拦截器 Bean 后，需要重新编译，旧的生成代码不会在运行时自动更新。
+
+## 启动期校验
+
+拦截器 Bean 在加载顺序中排在所有普通 Bean 之前。启动阶段，AOT 生成的代码会在目标 Bean 注册时逐一解析 `@Interceptors` 声明的拦截器，拦截器未注册时**应用启动直接失败**，不会静默放行，错误信息会指明缺失的拦截器类：
+
+```text
+FeatException: 方法拦截器 com.example.interceptor.LoggingInterceptor 未注册:
+请确认该类实现了 tech.smartboot.feat.cloud.interceptor.MethodInterceptor 接口,
+并通过 @Bean 或 @Controller 声明
+```
+
+触发该错误的典型原因是：拦截器类没有实现 `MethodInterceptor`、没有用 `@Bean` 或 `@Controller` 声明，或引用了来自其他模块但从未被 Feat AOT 处理过的类。来自依赖 jar 的拦截器同样会被校验——只要它在编译期经过 Feat AOT 处理并注册，链表就能装配成功。
 
 ## 调用链如何执行
 
@@ -201,8 +205,8 @@ public class OrderService {
 例如，可以通过方法和参数信息生成审计日志：
 
 ```java
-@AroundInvoke
-public Object audit(InvocationContext context) throws Exception {
+@Override
+public Object intercept(InvocationContext context) throws Exception {
     System.out.println("target=" + context.getTarget().getClass().getName());
     System.out.println("method=" + context.getMethod().getName());
     System.out.println("arguments=" + Arrays.toString(context.getParameters()));
@@ -214,22 +218,50 @@ public Object audit(InvocationContext context) throws Exception {
 `getParameters()` 用于读取调用参数。Feat 不提供 `setParameters(...)`，也不应依赖修改返回数组来改变目标方法的实际入参。需要调整数据时，请在进入拦截链前完成，或把转换逻辑放进业务方法。
 </Aside>
 
+## 拦截器是 Bean
+
+拦截器具备普通 Bean 的全部能力：
+
+- `@Autowired` 注入其他 Bean、`@Value` 读取配置、`@PostConstruct` / `@PreDestroy` 生命周期回调均可用
+- 实例由 AOT 生成的代码通过无参构造方法创建，不需要（也不应该）手工实例化
+- **每个拦截器类型全局只有一个实例**：字段状态必须线程安全，不要存放请求级数据（如当前用户、当前请求参数），需要请求态请从 `InvocationContext` 读取
+
+抽象父类的模板模式可用：`intercept` 声明在抽象父类中、子类声明为 Bean，调用时按虚分派执行。但父类声明的 `@Autowired` / `@Value` 字段不会被注入，注入字段必须声明在 Bean 类本身。
+
+```java
+public abstract class BaseAuditInterceptor implements MethodInterceptor {
+
+    @Override
+    public Object intercept(InvocationContext context) throws Exception {
+        System.out.println("audit begin");
+        try {
+            return context.proceed();
+        } finally {
+            System.out.println("audit end");
+        }
+    }
+}
+
+@Bean
+public class TagAuditInterceptor extends BaseAuditInterceptor { ... }
+```
+
 ## 短路调用链
 
 `proceed()` 不是自动执行的。如果拦截器直接返回，后续拦截器和目标方法都不会运行。这可以用于权限拒绝、限流、缓存命中或维护模式。
 
 ```java title="MaintenanceInterceptor.java"
 import tech.smartboot.feat.cloud.RestResult;
-import tech.smartboot.feat.cloud.annotation.interceptor.AroundInvoke;
-import tech.smartboot.feat.cloud.annotation.interceptor.Interceptor;
+import tech.smartboot.feat.cloud.annotation.Bean;
 import tech.smartboot.feat.cloud.interceptor.InvocationContext;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
 
-@Interceptor
-public class MaintenanceInterceptor {
+@Bean
+public class MaintenanceInterceptor implements MethodInterceptor {
 
-    private boolean maintenance = true;
+    private volatile boolean maintenance = true;
 
-    @AroundInvoke
+    @Override
     public Object intercept(InvocationContext context) throws Exception {
         if (maintenance) {
             return RestResult.fail("系统维护中，请稍后再试");
@@ -251,23 +283,24 @@ public RestResult<String> createOrder() {
 
 短路返回值必须与目标方法的返回类型兼容。否则生成代码在接收调用链结果时可能出现类型转换错误。对于 `void` 方法，拦截器返回值会被忽略。
 
-## 与 Jakarta Interceptors 的关系
+## 与 Jakarta Interceptors / Spring AOP 的关系
 
-Feat 采用了 Jakarta Interceptors 最容易理解、也最常用的环绕调用模型，但没有把完整规范搬进来。
+Feat 采用了环绕调用模型中最容易理解、也最常用的部分，但没有把完整规范搬进来。
 
-| 能力 | Jakarta Interceptors | Feat Cloud |
-| --- | --- | --- |
-| 拦截器声明 | `@Interceptor` | `@Interceptor` |
-| 环绕方法 | `@AroundInvoke` | `@AroundInvoke` |
-| 显式绑定 | `@Interceptors` | `@Interceptors` |
-| 调用上下文 | 完整 `InvocationContext` | 仅保留目标、方法、参数读取和 `proceed()` |
-| 参数替换 | 支持 `setParameters(...)` | 不支持 |
-| 拦截器绑定注解 | 支持 | 不支持，直接使用 `@Interceptors` |
-| 优先级与默认拦截器 | 支持规范定义的排序机制 | 使用数组声明顺序 |
-| 生命周期与构造拦截 | 支持更多拦截类型 | 当前只支持方法调用拦截 |
-| 发现方式 | 由 Jakarta 容器管理 | Feat AOT 编译期生成并注册 |
+| 能力 | Jakarta Interceptors | Spring AOP | Feat Cloud |
+| --- | --- | --- | --- |
+| 拦截器声明 | `@Interceptor` 注解 | `@Aspect` / `MethodInterceptor` 接口 | 实现 `MethodInterceptor` 接口 + `@Bean` |
+| 环绕方法 | `@AroundInvoke` 注解 | `invoke(MethodInvocation)` / 切点表达式 | `intercept(InvocationContext)`，接口固定签名 |
+| 显式绑定 | `@Interceptors` | 切点表达式或注解 | `@Interceptors` 按注解标注目标 |
+| 调用上下文 | 完整 `InvocationContext` | `MethodInvocation` | 目标、方法、参数读取和 `proceed()` |
+| 参数替换 | 支持 `setParameters(...)` | 支持 | 不支持 |
+| 拦截器绑定注解 | 支持 | `@Pointcut` + `@Around` | 不支持，直接使用 `@Interceptors` |
+| 优先级与默认拦截器 | 规范排序机制 | `@Order` | 使用数组声明顺序 |
+| 生命周期与构造拦截 | 支持更多拦截类型 | 支持 | 当前只支持方法调用拦截 |
+| 发现方式 | 由 Jakarta 容器管理 | 运行时代理 | Feat AOT 编译期生成并注册 |
+| 自调用拦截 | 取决于代理类型 | 代理机制下通常绕过 | 生成子类虚分派，自调用同样进入拦截链 |
 
-这种取舍让 API 保持很小：没有绑定注解、优先级体系、上下文数据 Map、Timer 或参数替换。需要理解的核心只有“声明拦截器、绑定拦截器、调用 `proceed()`”三件事。
+这种取舍让 API 保持很小：没有绑定注解、优先级体系、上下文数据 Map、Timer 或参数替换。需要理解的核心只有“实现接口声明拦截器、绑定拦截器、调用 `proceed()`”三件事。
 
 ## AOT 约束
 
@@ -276,13 +309,12 @@ Feat 通过生成子类覆盖业务方法来接入调用链，因此被拦截代
 - 目标方法必须是 `public` 实例方法
 - `static`、`final` 和非 `public` 方法不会生成拦截逻辑
 - 包含被拦截方法的类不能声明为 `final`
-- 拦截器类需要可实例化，建议提供可访问的无参构造方法
-- 每个拦截器类只能有一个 `@AroundInvoke` 方法
-- `@AroundInvoke` 方法应接收一个 `InvocationContext` 并返回 `Object`
-- 当前 AOT 调用链不处理构造方法拦截
+- Bean / Controller / 拦截器类必须是**顶层类**，嵌套类不被 AOT 支持
+- 拦截器实例由 AOT 生成代码通过无参构造方法创建
+- 父类声明的方法不会被拦截（方法扫描只覆盖 Bean 类自身声明的方法）
 
 <Aside type="tip">
-如果拦截器没有执行，先运行 `mvn clean compile`，再检查目标方法是否为 `public`、是否带有 `final` 或 `static`，以及拦截器类中是否存在唯一的 `@AroundInvoke` 方法。
+如果拦截器没有执行，按顺序检查：应用启动是否报"方法拦截器未注册"（实现接口 / Bean 声明缺失）、是否重新执行了 `mvn compile`、目标方法是否为 `public`、是否带有 `final` 或 `static`。
 </Aside>
 
 ## 使用建议

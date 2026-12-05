@@ -38,6 +38,11 @@
 - Bean 使用 `@Bean`。依赖注入使用字段 `@Autowired`，注解放字段上，不放 setter 或构造方法上。
 - 为 `@Autowired` 字段提供同名、同类型 setter，便于生成代码直接调用；字段名按 Bean 名称匹配，不是按类型自动匹配。
 - `@Value` 使用 `${...}` 占位符，并提供匹配的 setter。
+- 方法拦截器是**实现了 `tech.smartboot.feat.cloud.interceptor.MethodInterceptor` 接口的普通 `@Bean`**，环绕逻辑写在 `intercept(InvocationContext)` 方法中；禁止使用 Jakarta 的 `@Interceptor` / `@AroundInvoke` 注解或 Spring 的 `@Aspect` / `ProceedingJoinPoint`。
+- 拦截器通过 `@Interceptors(XxxInterceptor.class)` 绑定到 Bean 或 Controller 的类/方法上；数组顺序即进入顺序。
+- 拦截器全局单例：字段不要存放请求级数据，请求态从 `InvocationContext` 读取。
+- 拦截器与被拦截 Bean 必须是顶层类；注入字段和被拦截方法声明在 Bean 类本身，父类声明的不生效。自调用（`this.otherMethod()`）会进入拦截链。
+- 修改拦截器声明或 `@Interceptors` 后必须重新编译，AOT 生成代码不会在运行时自动更新。
 - 使用 `feat.yml`、`feat-dev.yml`、`feat-prod.yml` 等 Feat 配置文件，不要创建 Spring 的 `application.yml` 作为 Feat 配置。
 - 不要引入 Servlet API；需要请求上下文时，按官方文档使用 Feat 的 `Context`。
 - 不要假设存在 `@ControllerAdvice`、`@ExceptionHandler`、`ResponseEntity`、Spring Security 或 Spring Boot Starter。
