@@ -148,8 +148,8 @@ class HttpRestImpl implements HttpRest {
             request.getOutputStream().close();
             request.getOutputStream().flush();
         } catch (Throwable e) {
-            e.printStackTrace();
-//            completableFuture.completeExceptionally(e);
+            logger.error("submit http request failed", e);
+            completableFuture.completeExceptionally(e);
         }
         CompletableFuture future = completableFuture;
         return future;
