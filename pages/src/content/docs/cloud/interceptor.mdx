@@ -1,6 +1,6 @@
 ---
 title: 方法拦截器
-description: 用 MethodInterceptor 接口和 @Interceptors 为 Controller 与 Bean 添加日志、鉴权、计时和短路逻辑
+description: 用 MethodInterceptor 接口、@Interceptors 与 @InterceptorBinding 注解绑定为 Controller 与 Bean 添加日志、鉴权、计时、事务等横切逻辑
 sidebar:
     order: 5
 ---
@@ -194,6 +194,77 @@ public class OrderService {
 
 除了 Controller，普通 `@Bean` 的公共实例方法也可以使用同样的方式拦截。这样可以把事务、审计等规则放在业务服务边界，而不是只放在 HTTP 入口。
 
+## 注解绑定拦截器
+
+`@Interceptors` 要求业务代码点名拦截器实现类。对于事务这类基础设施能力，更自然的做法是业务方只表达意图——标注一个 `@Transactional`，拦截器自动生效。`@InterceptorBinding` 提供了这层绑定：
+
+```java title="Timed.java"
+package com.example.interceptor;
+
+import tech.smartboot.feat.cloud.annotation.interceptor.InterceptorBinding;
+
+import java.lang.annotation.*;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
+
+@InterceptorBinding(TimingInterceptor.class)
+@Documented
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ElementType.TYPE, ElementType.METHOD})
+public @interface Timed {
+}
+```
+
+`@InterceptorBinding` 标注在**触发注解**上，值为拦截器类型。业务类只要标注这个注解，对应方法自动进入该拦截器的链，不再引用拦截器类：
+
+```java title="OrderService.java"
+@Bean
+public class OrderService {
+
+    @Timed
+    public String createOrder() {
+        return "created";
+    }
+}
+```
+
+拦截器本身没有任何变化——普通 `@Bean` + `implements MethodInterceptor`，绑定声明完全在触发注解一侧。
+
+<Aside type="tip">
+声明式事务就是这套机制的形态：框架模块提供 `@Transactional` 注解与事务拦截器的绑定，业务代码只标注注解，不感知拦截器实现。
+</Aside>
+
+### 绑定拦截器与 @Interceptors 的合成顺序
+
+一个方法可能同时命中注解绑定与 `@Interceptors` 显式声明，最终链按以下顺序合成：
+
+| 层级 | 来源 |
+| --- | --- |
+| 外层 | 类上注解绑定的拦截器（按注解声明顺序） |
+| | 类上 `@Interceptors` 声明的拦截器 |
+| | 方法上注解绑定的拦截器（按注解声明顺序） |
+| 内层 | 方法上 `@Interceptors` 声明的拦截器 |
+
+```java
+@Timed
+@Interceptors(Interceptor1.class)
+public String composed() { ... }
+// 链:TimingInterceptor(绑定) -> Interceptor1(声明) -> 目标方法
+```
+
+绑定命中的拦截器如果已因其他来源进入该方法的链，不会重复添加；显式声明之间的重复保持 `@Interceptors` 原有语义。
+
+### 跨模块使用
+
+绑定信息保存在触发注解的 class 文件中（`@InterceptorBinding` 为 `RUNTIME` 保留），因此**依赖 jar 可以提供完整的“注解 + 拦截器”组合**：提供方模块先经 Feat AOT 编译，业务模块引入依赖后标注注解即可命中绑定，拦截器由提供方模块的生成代码注册。事务、监控这类 starter 组件由此获得 `@Transactional` 式的使用体验。
+
+绑定相关的约束：
+
+- `@InterceptorBinding` 只能标注在注解类型上，每种触发注解只能声明一个绑定拦截器
+- 绑定的拦截器必须实现 `MethodInterceptor`（编译期校验），并声明为 Bean（启动期校验）
+- 触发注解须标注在 Bean 类本身（或其方法）上，父类与接口上的注解不参与绑定
+- 触发注解自身的 Retention 可按需选择：注解的使用与绑定声明都在编译期读取，纯标记注解可用 `SOURCE`；注解携带属性且拦截器需要运行时反射读取（如事务注解的 `rollbackFor`、`propagation`）时须用 `RUNTIME`
+- 调整绑定关系后需要重新编译，生成代码不会在运行时自动更新
+
 ## 使用 `InvocationContext`
 
 `InvocationContext` 表示当前这一次方法调用。Feat 保留了四个核心操作：
@@ -297,13 +368,13 @@ Feat 采用了环绕调用模型中最容易理解、也最常用的部分，但
 | 显式绑定 | `@Interceptors` | 切点表达式或注解 | `@Interceptors` 按注解标注目标 |
 | 调用上下文 | 完整 `InvocationContext` | `MethodInvocation` | 目标、方法、参数读取和 `proceed()` |
 | 参数替换 | 支持 `setParameters(...)` | 支持 | 不支持 |
-| 拦截器绑定注解 | 支持 | `@Pointcut` + `@Around` | 不支持，直接使用 `@Interceptors` |
+| 拦截器绑定注解 | 支持 | `@Pointcut` + `@Around` | `@InterceptorBinding` 元注解（标注在触发注解上） |
 | 优先级与默认拦截器 | 规范排序机制 | `@Order` | 使用数组声明顺序 |
 | 生命周期与构造拦截 | 支持更多拦截类型 | 支持 | 当前只支持方法调用拦截 |
 | 发现方式 | 由 Jakarta 容器管理 | 运行时代理 | Feat AOT 编译期生成并注册 |
 | 自调用拦截 | 取决于代理类型 | 代理机制下通常绕过 | 生成子类虚分派，自调用同样进入拦截链 |
 
-这种取舍让 API 保持很小：没有绑定注解、优先级体系、上下文数据 Map、Timer 或参数替换。需要理解的核心只有“实现接口声明拦截器、绑定拦截器、调用 `proceed()`”三件事。
+这种取舍让 API 保持很小：没有优先级体系、上下文数据 Map、Timer 或参数替换。需要理解的核心只有“实现接口声明拦截器、绑定拦截器、调用 `proceed()`”三件事。
 
 ## AOT 约束
 

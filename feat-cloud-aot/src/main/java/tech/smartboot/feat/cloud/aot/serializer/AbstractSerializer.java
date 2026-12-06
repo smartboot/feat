@@ -20,6 +20,7 @@ import tech.smartboot.feat.cloud.annotation.Bean;
 import tech.smartboot.feat.cloud.annotation.PostConstruct;
 import tech.smartboot.feat.cloud.annotation.PreDestroy;
 import tech.smartboot.feat.cloud.annotation.Value;
+import tech.smartboot.feat.cloud.annotation.interceptor.InterceptorBinding;
 import tech.smartboot.feat.cloud.annotation.interceptor.Interceptors;
 import tech.smartboot.feat.cloud.aot.Serializer;
 import tech.smartboot.feat.cloud.aot.value.FeatValueSerializer;
@@ -37,6 +38,7 @@ import javax.lang.model.element.Element;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
+import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
 import javax.tools.FileObject;
 import javax.tools.JavaFileObject;
@@ -90,6 +92,11 @@ public abstract class AbstractSerializer implements Serializer {
      * 后一段循环开始前需将本字段归零,保证两段为同一方法生成一致的标识符。
      */
     private int methodIndex = 0;
+    /**
+     * 注解类型名 -> 绑定拦截器类名的解析缓存(未绑定与不可解析的注解缓存为 null),
+     * 由 {@link #resolveInterceptorBinding(String)} 填充。
+     */
+    private final Map<String, String> bindingCache = new HashMap<>();
 
     public AbstractSerializer(ProcessingEnvironment processingEnv, String config, Element element, String classSuffix) throws IOException {
         this.config = config;
@@ -173,11 +180,19 @@ public abstract class AbstractSerializer implements Serializer {
     }
 
     /**
-     * 扫描 {@code @Interceptors} 声明,提取被拦截方法及各方法对应的拦截器链,结果供三个生成阶段共享。
+     * 扫描 {@code @Interceptors} 声明与注解绑定,提取被拦截方法及各方法对应的拦截器链,结果供三个生成阶段共享。
+     * <p>
+     * 一个方法的最终拦截器链按以下顺序合成(绑定拦截器在同层级先于显式声明执行):
+     * 类上注解绑定的拦截器、类上 {@code @Interceptors} 声明的拦截器、方法上注解绑定的拦截器、
+     * 方法上 {@code @Interceptors} 声明的拦截器。绑定命中的拦截器若已因其他来源进入该方法
+     * 的链,不重复添加;显式声明之间的重复保持原有语义。
+     * </p>
      */
     private void resolveInterceptors() {
         //提取包含拦截器的方法
-        List<String> defaultInterceptors = getInterceptors(element);
+        List<String> defaultInterceptors = new ArrayList<>();
+        collectBoundInterceptors(element, defaultInterceptors);
+        defaultInterceptors.addAll(getInterceptors(element));
         int interceptorsIndex = 0;
         Map<String, String> keyToField = new HashMap<>();
         for (Element se : element.getEnclosedElements()) {
@@ -196,14 +211,10 @@ public abstract class AbstractSerializer implements Serializer {
                 continue;
             }
 
-            List<String> interceptorClasses;
-            if (defaultInterceptors.isEmpty()) {
-                interceptorClasses = getInterceptors(se);
-            } else {
-                interceptorClasses = new ArrayList<>();
-                interceptorClasses.addAll(defaultInterceptors);
-                interceptorClasses.addAll(getInterceptors(se));
-            }
+            List<String> interceptorClasses = new ArrayList<>();
+            interceptorClasses.addAll(defaultInterceptors);
+            collectBoundInterceptors(se, interceptorClasses);
+            interceptorClasses.addAll(getInterceptors(se));
             if (interceptorClasses.isEmpty()) {
                 continue;
             }
@@ -271,6 +282,56 @@ public abstract class AbstractSerializer implements Serializer {
             }
         }
         return interceptorClasses;
+    }
+
+    /**
+     * 收集元素上注解绑定命中的拦截器:遍历元素声明的注解,注解类型上声明了
+     * {@code @InterceptorBinding} 的,将绑定拦截器加入 interceptors。
+     * 已在列表中的不重复添加;注解类型不可解析或未声明绑定的忽略。
+     */
+    private void collectBoundInterceptors(Element e, List<String> interceptors) {
+        for (AnnotationMirror mirror : e.getAnnotationMirrors()) {
+            String bound = resolveInterceptorBinding(mirror.getAnnotationType().toString());
+            if (bound != null && !interceptors.contains(bound)) {
+                interceptors.add(bound);
+            }
+        }
+    }
+
+    /**
+     * 读取注解类型声明上的 {@code @InterceptorBinding} 元注解,返回绑定的拦截器类名;
+     * 注解不可解析或未声明绑定时返回 null。结果缓存于 {@link #bindingCache}。
+     *
+     * @throws FeatException 绑定的拦截器未实现 MethodInterceptor 接口时抛出
+     */
+    private String resolveInterceptorBinding(String annotationType) {
+        if (bindingCache.containsKey(annotationType)) {
+            return bindingCache.get(annotationType);
+        }
+        String interceptor = null;
+        TypeElement annotationElement = processingEnv.getElementUtils().getTypeElement(annotationType);
+        if (annotationElement != null) {
+            for (AnnotationMirror mirror : annotationElement.getAnnotationMirrors()) {
+                if (!InterceptorBinding.class.getName().equals(mirror.getAnnotationType().toString())) {
+                    continue;
+                }
+                for (Map.Entry<? extends ExecutableElement, ? extends AnnotationValue> entry
+                        : mirror.getElementValues().entrySet()) {
+                    if (!"value".contentEquals(entry.getKey().getSimpleName())) {
+                        continue;
+                    }
+                    TypeMirror interceptorType = (TypeMirror) entry.getValue().getValue();
+                    // 绑定拦截器编译期校验接口实现,是否声明为 Bean 属于跨模块信息,
+                    // 仍由启动期装配阶段校验
+                    if (!isMethodInterceptor(processingEnv, interceptorType)) {
+                        throw new FeatException("@InterceptorBinding 绑定的拦截器 " + interceptorType + " 未实现 tech.smartboot.feat.cloud.interceptor.MethodInterceptor 接口:请让该类实现接口,并通过 @Bean 或 @Controller 声明");
+                    }
+                    interceptor = interceptorType.toString();
+                }
+            }
+        }
+        bindingCache.put(annotationType, interceptor);
+        return interceptor;
     }
 
     /**

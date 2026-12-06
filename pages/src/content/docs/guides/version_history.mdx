@@ -44,6 +44,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 - **拦截器（破坏性变更）**：方法拦截器从注解声明改为接口实现。删除 `@Interceptor`、`@AroundInvoke` 注解与 `InterceptorFunction` 接口，拦截器改为实现 `tech.smartboot.feat.cloud.interceptor.MethodInterceptor` 函数式接口（`intercept` 方法）并使用 `@Bean` 声明；`@Interceptors` 绑定方式不变，`ApplicationContext#getInterceptors()` 与拦截器链直接使用 `MethodInterceptor` 类型。拦截器注册发生在各 Bean 的 `loadBean` 阶段，拦截器链装配下沉至 `autowired` 阶段，不依赖 Bean 加载顺序；拦截器未注册时启动即失败，`ApplicationContext#getInterceptor(Class)` 返回明确的修复提示
 - **拦截器**：`@Interceptors` 引用的类未实现 `MethodInterceptor` 接口、或被拦截的 Bean 声明为 `final` 时编译期直接报错；拦截器链生成代码的合成标识符改用声明顺序计数，同一源码生成的代码可重现
+- **拦截器**：新增注解拦截器绑定 `@InterceptorBinding`。元注解标注在触发注解上声明拦截器绑定，Bean 的类/方法标注触发注解即自动进入对应拦截器链，无需 `@Interceptors` 点名拦截器实现类；绑定拦截器在同层级先于显式声明执行，且不与显式声明重复；支持跨模块——依赖 jar 提供注解与拦截器的完整组合，业务模块标注注解即可命中
 - **AOT**：嵌套的 Bean / Controller 类不再生成错误的包名，编译期直接报错提示使用顶层类
 - `feat.yaml` 新增 bool 类型的配置值，并支持通过系统属性与环境变量注入
 - 优化 Feat Cloud 启动流程，外部 Bean 统一由 `ApplicationContext` 管理
