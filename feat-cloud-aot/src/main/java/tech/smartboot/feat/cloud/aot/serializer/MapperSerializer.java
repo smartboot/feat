@@ -17,6 +17,7 @@ import org.apache.ibatis.session.SqlSessionFactory;
 
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.Element;
+import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.ExecutableElement;
 import javax.lang.model.element.VariableElement;
 import java.io.IOException;
@@ -67,6 +68,10 @@ public final class MapperSerializer extends AbstractSerializer {
 //        i = 0;
         printWriter.println("\t\tbean = new " + element.getSimpleName() + "() { ");
         for (Element se : element.getEnclosedElements()) {
+            //跳过成员变量、内部类等非方法元素，避免强转异常
+            if (se.getKind() != ElementKind.METHOD) {
+                continue;
+            }
             String returnType = ((ExecutableElement) se).getReturnType().toString();
             printWriter.print("\t\t\tpublic " + returnType + " " + se.getSimpleName() + "(");
             boolean first = true;
