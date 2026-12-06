@@ -84,6 +84,12 @@ public abstract class AbstractSerializer implements Serializer {
      * 拦截器链字段名 -> 链中拦截器类列表。
      */
     private final Map<String, List<String>> interceptorGroups = new LinkedHashMap<>();
+    /**
+     * 当前被拦截方法的合成标识符索引,由 {@link #syntheticName(ExecutableElement)} 推进。
+     * {@code Method} 局部变量与匿名子类重写方法的两段循环各自从 0 开始计数,
+     * 后一段循环开始前需将本字段归零,保证两段为同一方法生成一致的标识符。
+     */
+    private int methodIndex = 0;
 
     public AbstractSerializer(ProcessingEnvironment processingEnv, String config, Element element, String classSuffix) throws IOException {
         this.config = config;
@@ -148,6 +154,8 @@ public abstract class AbstractSerializer implements Serializer {
             }
 
             printWriter.println("\t\tbean = new " + element.getSimpleName() + "() {");
+            // 第二段循环为方法分配的标识符必须与第一段声明的局部变量同名,计数器重新归零
+            methodIndex = 0;
             for (ExecutableElement method : interceptorMapping.keySet()) {
                 serializeOverrideMethod(method, interceptorMapping.get(method));
             }
@@ -209,21 +217,33 @@ public abstract class AbstractSerializer implements Serializer {
             }
             interceptorMapping.put((ExecutableElement) se, field);
         }
+        // 拦截通过生成匿名子类实现,final 类无法被继承:提前在编译期暴露,
+        // 避免生成的代码在 javac 阶段以难以定位的错误失败
+        if (!interceptorMapping.isEmpty() && element.getModifiers().contains(Modifier.FINAL)) {
+            throw new FeatException("class " + element.asType() + " 是 final 类,无法被拦截:@Interceptors 通过生成子类实现方法拦截,请移除该类的 final 修饰符");
+        }
     }
 
     /**
      * 判断元素是否实现了 {@link MethodInterceptor}。
      */
     public static boolean isMethodInterceptor(ProcessingEnvironment processingEnv, Element element) {
+        return isMethodInterceptor(processingEnv, element.asType());
+    }
+
+    /**
+     * 判断类型是否实现了 {@link MethodInterceptor}。
+     */
+    public static boolean isMethodInterceptor(ProcessingEnvironment processingEnv, TypeMirror type) {
         TypeMirror methodInterceptorType = processingEnv.getElementUtils().getTypeElement(MethodInterceptor.class.getName()).asType();
-        return processingEnv.getTypeUtils().isAssignable(element.asType(), methodInterceptorType);
+        return processingEnv.getTypeUtils().isAssignable(type, methodInterceptorType);
     }
 
     private boolean isMethodInterceptor() {
         return isMethodInterceptor(processingEnv, element);
     }
 
-    private static List<String> getInterceptors(Element se) {
+    private List<String> getInterceptors(Element se) {
         List<String> interceptorClasses = new ArrayList<>();
         for (AnnotationMirror mirror : se.getAnnotationMirrors()) {
             if (Interceptors.class.getName().equals(mirror.getAnnotationType().toString())) {
@@ -240,6 +260,11 @@ public abstract class AbstractSerializer implements Serializer {
 
                     for (AnnotationValue value : values) {
                         TypeMirror type = (TypeMirror) value.getValue();
+                        // 编译期校验引用类型实现了 MethodInterceptor,让笔误在编译阶段暴露;
+                        // 是否声明为 Bean 属于跨模块信息,仍由启动期装配阶段校验
+                        if (!isMethodInterceptor(processingEnv, type)) {
+                            throw new FeatException("@Interceptors 引用的类 " + type + " 未实现 tech.smartboot.feat.cloud.interceptor.MethodInterceptor 接口:请让该类实现接口,并通过 @Bean 或 @Controller 声明");
+                        }
                         interceptorClasses.add(type.toString());
                     }
                 }
@@ -248,8 +273,20 @@ public abstract class AbstractSerializer implements Serializer {
         return interceptorClasses;
     }
 
+    /**
+     * 生成被拦截方法在生成代码中的合成标识符(如 {@code test1$0}),并推进 {@link #methodIndex}。
+     * <p>
+     * 索引由生成循环按 {@link #interceptorMapping} 的迭代顺序累加,同名重载方法因此获得不同标识符;
+     * 标识符只依赖声明顺序,不依赖 {@code Element#hashCode()} 这类规范未定义的实现细节,
+     * 同一源码生成的代码完全可重现。
+     * </p>
+     */
+    private String syntheticName(ExecutableElement method) {
+        return method.getSimpleName() + "$" + methodIndex++;
+    }
+
     private void serializeMethodInitializer(ExecutableElement method) {
-        printWriter.append("\t\t").append(Method.class.getSimpleName()).append(" ").append(method.getSimpleName()).append("Method").append(String.valueOf(method.hashCode())).append(" = ");
+        printWriter.append("\t\t").append(Method.class.getSimpleName()).append(" ").append(syntheticName(method)).append("Method").append(" = ");
         printWriter.print(element.getSimpleName());
         printWriter.print(".class.getDeclaredMethod(\"");
         printWriter.print(method.getSimpleName());
@@ -295,6 +332,8 @@ public abstract class AbstractSerializer implements Serializer {
             methodDefine.append(param.asType()).append(" ").append(param.getSimpleName());
             methodParams.append(param.getSimpleName());
         }
+        // 一个方法只分配一次合成标识符,后续生成点复用,避免计数器重复自增
+        String name = syntheticName(method);
 
         // 注解
         printWriter.println("\t\t\t@Override");
@@ -306,7 +345,7 @@ public abstract class AbstractSerializer implements Serializer {
         printWriter.append("\t\t\tpublic ").append(returnType).append(" ").append(String.valueOf(method.getSimpleName())).append("(").append(methodDefine).println(") {");
 
         // TODO: Interceptors 调用链将在这里实现
-        printWriter.append("\t\t\t\tInterceptorChain chain = new InterceptorChain(this, ").append(method.getSimpleName()).append("Method").append(String.valueOf(method.hashCode())).append(", new Object[]{").append(methodParams).println("}, " + interceptorsField + "){");
+        printWriter.append("\t\t\t\tInterceptorChain chain = new InterceptorChain(this, ").append(name).append("Method").append(", new Object[]{").append(methodParams).println("}, " + interceptorsField + "){");
         printWriter.println("\t\t\t\t\t@Override");
         printWriter.println("\t\t\t\t\tpublic Object apply() throws Throwable {");
 
@@ -314,7 +353,7 @@ public abstract class AbstractSerializer implements Serializer {
         if (!returnVoid) {
             printWriter.print("return ");
         }
-        printWriter.append(method.getSimpleName()).append(String.valueOf(method.hashCode())).append("(").append(methodParams).println(");");
+        printWriter.append(name).append("(").append(methodParams).println(");");
         if (returnVoid) {
             printWriter.println("\t\t\t\t\t\treturn null;");
         }
@@ -333,7 +372,7 @@ public abstract class AbstractSerializer implements Serializer {
         printWriter.println();
 
         //生成 supper 方法。
-        printWriter.append("\t\t\tpublic ").append(returnType).append(" ").append(method.getSimpleName()).append(String.valueOf(method.hashCode())).append("(").append(methodDefine).println(") throws Throwable {");
+        printWriter.append("\t\t\tpublic ").append(returnType).append(" ").append(name).append("(").append(methodDefine).println(") throws Throwable {");
         printWriter.print("\t\t\t\t");
         if (!returnVoid) {
             printWriter.print("return ");

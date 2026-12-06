@@ -106,9 +106,12 @@ curl http://localhost:8080/orders/42
 
 拦截器声明属于 AOT 输入。新增、删除或调整 `@Interceptors`、拦截器 Bean 后，需要重新编译，旧的生成代码不会在运行时自动更新。
 
-## 启动期校验
+## 校验时机
 
-拦截器 Bean 在加载顺序中排在所有普通 Bean 之前。启动阶段，AOT 生成的代码会在目标 Bean 注册时逐一解析 `@Interceptors` 声明的拦截器，拦截器未注册时**应用启动直接失败**，不会静默放行，错误信息会指明缺失的拦截器类：
+拦截器声明分两个阶段校验，错误都不会静默放行：
+
+- **编译期**（AOT 注解处理器）：`@Interceptors` 引用的类没有实现 `MethodInterceptor` 接口，或被拦截的 Bean 声明为 `final`（拦截依赖生成子类）时，编译直接报错并指明类名。
+- **启动期**（拦截器链装配）：拦截器注册发生在各 Bean 的 `loadBean` 阶段，链表装配统一在 `autowired` 阶段进行——`ApplicationContext.start()` 保证所有 `loadBean` 都先于任何 `autowired` 执行，因此装配不依赖任何 Bean 的加载顺序。拦截器未注册时**应用启动直接失败**，错误信息会指明缺失的拦截器类：
 
 ```text
 FeatException: 方法拦截器 com.example.interceptor.LoggingInterceptor 未注册:
@@ -116,7 +119,7 @@ FeatException: 方法拦截器 com.example.interceptor.LoggingInterceptor 未注
 并通过 @Bean 或 @Controller 声明
 ```
 
-触发该错误的典型原因是：拦截器类没有实现 `MethodInterceptor`、没有用 `@Bean` 或 `@Controller` 声明，或引用了来自其他模块但从未被 Feat AOT 处理过的类。来自依赖 jar 的拦截器同样会被校验——只要它在编译期经过 Feat AOT 处理并注册，链表就能装配成功。
+触发该错误的典型原因是：拦截器类没有用 `@Bean` 或 `@Controller` 声明，或引用了来自其他模块但从未被 Feat AOT 处理过的类。来自依赖 jar 的拦截器同样会被校验——只要它在编译期经过 Feat AOT 处理并注册，链表就能装配成功。
 
 ## 调用链如何执行
 

@@ -15,7 +15,7 @@ import static java.lang.annotation.ElementType.TYPE;
  * 构造拦截器链，并按照数组中的声明顺序进入各拦截器；调用返回时则按照相反顺序退出。
  * 列表中的类型必须实现
  * {@link tech.smartboot.feat.cloud.interceptor.MethodInterceptor MethodInterceptor}
- * 并声明为 Feat Bean，否则编译期报错。
+ * 接口并在编译期通过校验；类型未声明为 Feat Bean 的，应用启动装配拦截器链时报错。
  * </p>
  *
  * <h2>作用域与合并规则</h2>
@@ -25,6 +25,7 @@ import static java.lang.annotation.ElementType.TYPE;
  *     <li>类和方法同时标注：方法级列表不会覆盖类级列表，而是追加到类级列表之后。</li>
  *     <li>当前 AOT 实现只为 {@code public}、非 {@code static}、非 {@code final} 的实例方法
  *     生成调用链。</li>
+ *     <li>拦截通过生成子类实现，被拦截的类不能声明为 {@code final}，否则编译期报错。</li>
  *     <li>标注本注解的类自身必须通过 {@code @Bean} 或 {@code @Controller} 声明。</li>
  * </ul>
  *

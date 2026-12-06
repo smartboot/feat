@@ -42,6 +42,9 @@ package tech.smartboot.feat.cloud.interceptor;
  *     <li>调用 {@link InvocationContext#proceed() proceed()}：继续执行下一个拦截器；链尾会执行目标方法。</li>
  *     <li>不调用 {@code proceed()}：短路调用链，当前方法的返回值即为本次调用结果。</li>
  *     <li>短路返回值必须与目标方法的返回类型兼容；目标方法返回 {@code void} 时返回值被忽略。</li>
+ *     <li>{@code proceed()} 在一次调用中只应执行一次：调用链只前进不回退，重复调用不会重跑
+ *     已执行过的拦截器，而是直接推进到下一个拦截器或目标方法，因此不能用重复调用
+ *     {@code proceed()} 实现重试。</li>
  * </ul>
  *
  * <h2>使用约束</h2>
