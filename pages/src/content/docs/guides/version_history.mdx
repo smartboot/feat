@@ -21,56 +21,41 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 
 #### Feat Core
 
-- **安全**：防止 HTTP 响应头 CR/LF 注入攻击，`setHeader` 校验 header 名值中的非法控制字符，异常时抛出 `FeatException`
-- **安全**：静态资源处理器新增路径穿越攻击防护，覆盖明文、URL 编码及部分编码等攻击向量，命中时返回 403
-- **安全**：会话 ID 生成改用 `SecureRandom`，移除时间戳依赖，提升不可预测性
-- **Session**：重构会话管理器，采用模板方法模式，`SessionManager#getSession` 统一编排 Cookie 解析、会话查找、创建与下发流程
-- **Session**：修复会话过期污染无关请求响应的问题，会话对象不再持有请求/响应引用
-- **IO**：修复输出流 `reset` 未清理跨请求残留状态的问题（remaining 计数、chunked trailer）
-- **IO**：修复 chunked 编码下 ByteBuffer 就地写入越界问题
-- **IO**：优化输出流回调机制，回调参数由 `Consumer` 简化为 `Runnable`
-- **Client**：重构客户端请求体传输接口，`RequestBody` 的 `transferFrom` 方法替换为 `write` 方法
-- **Client**：抽取 `HttpUrl` 统一解析连接地址，`HttpClient` 与 `WebSocketClient` 复用同一套解析逻辑
-- **Client**：修复无路径 URL 的查询参数解析（如 `http://host?a=1`）
-- **Client**：Host 头省略协议默认端口，scheme 统一归一化为小写
-- **Client**：修复连接异常关闭时请求 `future` 永久挂起的问题，改为以 `IOException` 结束
-- **WebSocket**：修复客户端自定义握手头未生效的问题，用户配置的 headers 现于协议内置头之前写入握手请求
-- **Router**：修复 `ByteTree` 超过最大深度时节点互相覆盖的问题，并移除请求期动态写入 URI 缓存，避免路由映射被污染
-- **静态资源**：修复异步写入问题，补充空文件请求的提前返回处理
-- **静态资源**：修复 gzip 协商问题，静态资源按请求头正确协商压缩；404 响应不再携带 gzip 元数据
-- **Server**：修复响应关闭时状态标记异常的问题（#IKX2U7），`closed` 标志提前置位，连接改用 `close(false)` 非阻塞关闭，避免缓冲区待输出数据丢失
+- **安全**：防止 HTTP 响应头 CR/LF 注入攻击，`setHeader` 校验 header 名值中的非法控制字符，命中时抛出 `FeatException`
+- **安全**：静态资源处理器新增路径穿越攻击防护，覆盖明文与 URL 编码等攻击向量，命中时返回 403
+- **安全**：会话 ID 生成改用 `SecureRandom`，提升不可预测性
+- **Session**：重构会话管理器，`SessionManager#getSession` 统一编排 Cookie 解析、会话查找与创建下发；修复会话过期污染无关请求响应的问题
+- **IO**：修复输出流 `reset` 跨请求残留状态、chunked 编码下 ByteBuffer 写入越界的问题；回调参数由 `Consumer` 简化为 `Runnable`
+- **Client**：`RequestBody` 请求体传输接口由 `transferFrom` 替换为 `write`；抽取 `HttpUrl` 统一解析连接地址，`HttpClient` 与 `WebSocketClient` 复用；修复无路径 URL 查询参数解析、Host 头默认端口、scheme 大小写归一化；修复连接异常关闭时请求 `future` 永久挂起
+- **WebSocket**：修复客户端自定义握手头未生效的问题
+- **Router**：修复 `ByteTree` 超过最大深度时节点互相覆盖导致路由映射污染的问题
+- **静态资源**：修复异步写入、空文件请求、gzip 协商的问题，404 响应不再携带 gzip 元数据
+- **Server**：修复响应关闭时状态标记异常的问题（#IKX2U7），避免缓冲区待输出数据丢失
 - **认证**：补充 BasicAuth 处理器的异步处理方法，确保被包装的异步 Handler 正常工作
-- **依赖**：升级 smart-socket 至 `2.2.0`，升级 central-publishing-maven-plugin 至 `0.12.0`
+- **依赖**：升级 smart-socket 至 `2.2.0`，central-publishing-maven-plugin 至 `0.12.0`
 
 #### Feat Cloud / AOT
 
-- **拦截器（破坏性变更）**：方法拦截器从注解声明改为接口实现。删除 `@Interceptor`、`@AroundInvoke` 注解与 `InterceptorFunction` 接口，拦截器改为实现 `tech.smartboot.feat.cloud.interceptor.MethodInterceptor` 函数式接口（`intercept` 方法）并使用 `@Bean` 声明；`@Interceptors` 绑定方式不变，`ApplicationContext#getInterceptors()` 与拦截器链直接使用 `MethodInterceptor` 类型。拦截器注册发生在各 Bean 的 `loadBean` 阶段，拦截器链装配下沉至 `autowired` 阶段，不依赖 Bean 加载顺序；拦截器未注册时启动即失败，`ApplicationContext#getInterceptor(Class)` 返回明确的修复提示
-- **拦截器**：`@Interceptors` 引用的类未实现 `MethodInterceptor` 接口、或被拦截的 Bean 声明为 `final` 时编译期直接报错；拦截器链生成代码的合成标识符改用声明顺序计数，同一源码生成的代码可重现
-- **拦截器**：新增注解拦截器绑定 `@InterceptorBinding`。元注解标注在触发注解上声明拦截器绑定，Bean 的类/方法标注触发注解即自动进入对应拦截器链，无需 `@Interceptors` 点名拦截器实现类；绑定拦截器在同层级先于显式声明执行，且不与显式声明重复；支持跨模块——依赖 jar 提供注解与拦截器的完整组合，业务模块标注注解即可命中
-- **AOT**：嵌套的 Bean / Controller 类不再生成错误的包名，编译期直接报错提示使用顶层类
-- **AOT**：修复编译期 `MapperSerializer` 遍历到非方法元素时的强转异常，并恢复编译失败的异常堆栈输出
-- **AOT**：修复 boolean 字段已带 `is` 前缀时 JSON 序列化 getter 生成错误的问题
-- **AOT**：修复 MyBatis 初始化代码缺少 import、初始化资源未关闭的问题
-- **AOT**：应用关闭时释放 Redis 连接资源，生成的扩展生命周期钩子代码缩进修正
-- `feat.yaml` 新增 bool 类型的配置值，并支持通过系统属性与环境变量注入
+- **拦截器（破坏性变更）**：方法拦截器从注解声明改为接口实现。删除 `@Interceptor`、`@AroundInvoke` 注解与 `InterceptorFunction` 接口，改为实现 `MethodInterceptor` 接口（`intercept` 方法）并以 `@Bean` 声明；`@Interceptors` 绑定方式不变。拦截器未注册时启动即失败并给出修复提示
+- **拦截器**：增强编译期校验——`@Interceptors` 引用的类未实现接口、或被拦截 Bean 声明为 `final` 时直接报错
+- **拦截器**：新增 `@InterceptorBinding` 注解绑定。触发注解上声明绑定后，Bean 标注该注解即自动进入拦截器链，无需 `@Interceptors` 点名实现类；支持跨模块——依赖 jar 提供注解与拦截器组合，业务模块标注注解即可命中
+- **AOT**：嵌套的 Bean / Controller 类改为编译期报错，提示使用顶层类；修复编译期强转异常并恢复异常堆栈输出、`is` 前缀布尔字段 getter 生成、MyBatis 初始化 import 缺失与资源未关闭等问题
+- **AOT**：应用关闭时释放 Redis 连接资源
+- **Controller**：支持方法返回 `RouterHandler` 自动注册路由，注解路由获得完整连接生命周期回调
+- `feat.yaml` 新增 bool 类型配置值，支持系统属性与环境变量注入
 - 优化 Feat Cloud 启动流程，外部 Bean 统一由 `ApplicationContext` 管理
 
 #### Feat AI
 
-- **Chat**：`chatStream` 返回类型由 `void` 调整为 `CompletableFuture<ChatResponse>`，支持获取流式终态响应；流已启动但服务端未发终止标记即断连时以已累积内容补齐完成，`future.cancel(true)` 可中止上游请求且取消后不再触发回调
-- **Chat**：`ChatStreamListener` 新增 `onChunk(ChatChunk)` 回调，暴露上游数据帧的完整元数据（`id`、`model`、`finish_reason`、`tool_calls` 增量、`usage`），网关与代理类场景可原样转发
-- **Chat**：新增 `ChatOptions#includeUsage`，流式响应末尾返回 token 用量
-- **Chat**：新增 OpenAI Responses API 规范处理器 `OpenAiResponsesProvider`，通过 `specProvider(OpenAiResponsesProvider::new)` 切换；`input` / `instructions` 消息、扁平工具定义、`output` 项与语义化流式事件（无 `[DONE]`）均映射到既有 Chat 模型，调用方式不变
-- **Chat**：`Message` 新增 `ROLE_TOOL`、`ofAssistant(content, toolCalls)` 与 `ofTool(toolCallId, content)`，支持多轮工具调用上下文回传
-- **Agent**：新增 Agent Harness 编排层，以 `AgentHarness` / `HarnessOptions` 提供步骤、预算、取消与恢复的异步编排，并支持工具策略、审批门、校验器、上下文引擎及会话存储等可插拔组件
-- **MCP**：协议版本对齐至 `2025-11-25`，同时保留对 `2025-06-18` 的兼容，客户端与服务端按对方声明协商，不再绑定单一版本。最新规范 `2026-07-28` **尚未支持**（见下方说明）
-- **MCP**：新增 `Icon` 图标元数据，覆盖 Tool、Resource、ResourceTemplate、Prompt 与 Implementation（SEP-973），服务端侧提供 `icons(...)` 链式方法
-- **MCP**：新增 URL 模式 elicitation 与枚举 Schema 支持，覆盖 `enum`、`oneOf`、多选等形态，新增错误码 `-32042`
-- **MCP**：Sampling 支持工具调用，新增 `ToolChoice`、`ToolUseContent`、`ToolResultContent` 与 `CreateMessageRequest` / `CreateMessageResult`
-- **MCP**：`tools/list`、`prompts/list`、`resources/list`、`resources/templates/list` 支持 `cursor` / `nextCursor` 分页
-- **MCP**：补齐 `resources/subscribe` / `resources/unsubscribe`，与服务端能力声明保持一致
-- **MCP**：修正 JSON-RPC 错误码归属，`INTERNAL_ERROR` 由错误的 `-32602` 改为 `-32603`，未注册方法返回 `-32601`，`RESOURCE_NOT_FOUND` 改为标准 `-32602`
-- **MCP**：`JsonRpc#id` 支持字符串类型并原样回传；客户端请求自动携带 `MCP-Protocol-Version` 头
+- **Chat**：`chatStream` 返回 `CompletableFuture<ChatResponse>`，支持获取流式终态响应；断连时以已累积内容补齐完成，`cancel(true)` 可中止上游请求
+- **Chat**：`ChatStreamListener` 新增 `onChunk(ChatChunk)` 回调，暴露上游数据帧完整元数据，网关与代理场景可原样转发；新增 `ChatOptions#includeUsage`，流式末尾返回 token 用量
+- **Chat**：新增 OpenAI Responses API 规范处理器 `OpenAiResponsesProvider`，通过 `specProvider(OpenAiResponsesProvider::new)` 切换，调用方式不变
+- **Chat**：`Message` 新增 `ROLE_TOOL` 与工具调用构造方法，支持多轮工具调用上下文回传
+- **Agent**：新增 Agent Harness 编排层，提供步骤、预算、取消与恢复的异步编排，工具策略、审批门、校验器等组件可插拔
+- **MCP**：协议版本对齐 `2025-11-25` 并保持 `2025-06-18` 兼容，双方按声明协商；最新规范 `2026-07-28` 尚未支持（见下方说明）
+- **MCP**：新增 `Icon` 图标元数据、URL 模式 elicitation 与枚举 Schema、Sampling 工具调用模型
+- **MCP**：列表接口支持 `cursor` 分页，补齐 `resources/subscribe` / `unsubscribe`
+- **MCP**：修正 JSON-RPC 错误码归属；`JsonRpc#id` 支持字符串并原样回传；客户端请求自动携带 `MCP-Protocol-Version` 头
 
 <Aside type="caution">
 **MCP 协议尚未对齐最新规范。** 本版本对齐到 `2025-11-25`，当前最新的 `2026-07-28` 未纳入。
@@ -112,7 +97,7 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 | MCP 列表分页 | 默认关闭（服务端 `pageSize` 为 `Integer.MAX_VALUE`） | 需要分页时调用服务端 `McpOptions#setPageSize` 开启 |
 | `OpenAiResponsesProvider` | 新增可选规范处理器，默认仍为 Chat Completions | 需切换时显式配置 `specProvider` |
 | Agent Harness | 新增编排层，不影响既有 Agent 用法 | 按需引入 |
-| 响应关闭行为 | `closed` 提前置位，连接改用 `close(false)` 非阻塞关闭 | 无需处理，修复异常时状态遗漏与缓冲区数据丢失 |
+| 响应关闭行为 | 修复关闭时状态遗漏与缓冲区数据丢失 | 无需处理 |
 
 ---
 
