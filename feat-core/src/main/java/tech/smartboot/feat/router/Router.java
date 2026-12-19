@@ -209,7 +209,27 @@ public final class Router implements HttpHandler {
         return new HttpHandler() {
 
             @Override
+            public void onHeaderComplete(HttpEndpoint request) throws IOException {
+                //拦截器优先获得头阶段拦截机会，如鉴权失败可直接写出响应以中断后续处理
+                for (Interceptor interceptor : list) {
+                    interceptor.onHeaderComplete(request);
+                    //响应被关闭或已有内容输出均视为拦截完成：继续遍历会让后续拦截器/路由Handler
+                    //向已提交的响应追加内容，导致body拼接错乱且状态码无法再修改
+                    if (request.getResponse().isClosed() || request.getResponse().getOutputStream().isCommitted()) {
+                        return;
+                    }
+                }
+                routerHandler.onHeaderComplete(request);
+            }
+
+            @Override
             public void handle(HttpRequest request, CompletableFuture<Void> completableFuture) throws Throwable {
+                //头阶段拦截器已写出响应但未关闭时仍会进入body阶段，此处跳过拦截链与路由处理，
+                //由框架在请求结束时统一关闭响应，避免body拼接错乱
+                if (request.getResponse().getOutputStream().isCommitted()) {
+                    completableFuture.complete(null);
+                    return;
+                }
                 Chain chain = new Chain(routerHandler.getRouterHandler(request), list);
                 chain.proceed(routerHandler.getContext(request), completableFuture);
                 if (chain.isInterrupted()) {
@@ -221,6 +241,11 @@ public final class Router implements HttpHandler {
             @Override
             public void handle(HttpRequest request) {
                 throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public void onClose(HttpEndpoint request) {
+                routerHandler.onClose(request);
             }
         };
     }

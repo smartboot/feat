@@ -10,6 +10,9 @@
 
 package tech.smartboot.feat.router;
 
+import tech.smartboot.feat.core.server.impl.HttpEndpoint;
+
+import java.io.IOException;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -28,6 +31,25 @@ import java.util.concurrent.CompletableFuture;
  * @version v1.0.0
  */
 public interface Interceptor {
+
+    /**
+     * 请求头阶段拦截回调
+     * <p>
+     * 在路由Handler的onHeaderComplete之前调用，适用于需要在响应写出前做出拦截决策的场景，
+     * 如鉴权失败直接输出错误响应。在此方法中写出响应即视为拦截完成：后续拦截器、路由Handler
+     * 及body阶段的处理均被跳过，避免向已提交的响应追加内容导致body错乱；若未显式关闭响应，
+     * 框架会在请求结束时自动关闭。
+     * </p>
+     * <p>
+     * 注意：对于在头阶段直接完成响应的端点，{@link #intercept(Context, CompletableFuture, Chain)}
+     * 不会被调用，本方法是拦截器参与此类请求的唯一时机。
+     * </p>
+     *
+     * @param request HTTP端点对象，包含请求的详细信息
+     * @throws IOException 如果在处理过程中发生I/O错误
+     */
+    default void onHeaderComplete(HttpEndpoint request) throws IOException {
+    }
 
     /**
      * 拦截并处理请求
