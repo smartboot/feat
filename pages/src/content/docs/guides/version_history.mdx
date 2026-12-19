@@ -34,8 +34,10 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 - **Client**：修复无路径 URL 的查询参数解析（如 `http://host?a=1`）
 - **Client**：Host 头省略协议默认端口，scheme 统一归一化为小写
 - **Client**：修复连接异常关闭时请求 `future` 永久挂起的问题，改为以 `IOException` 结束
+- **WebSocket**：修复客户端自定义握手头未生效的问题，用户配置的 headers 现于协议内置头之前写入握手请求
 - **Router**：修复 `ByteTree` 超过最大深度时节点互相覆盖的问题，并移除请求期动态写入 URI 缓存，避免路由映射被污染
 - **静态资源**：修复异步写入问题，补充空文件请求的提前返回处理
+- **静态资源**：修复 gzip 协商问题，静态资源按请求头正确协商压缩；404 响应不再携带 gzip 元数据
 - **Server**：修复响应关闭时状态标记异常的问题（#IKX2U7），`closed` 标志提前置位，连接改用 `close(false)` 非阻塞关闭，避免缓冲区待输出数据丢失
 - **认证**：补充 BasicAuth 处理器的异步处理方法，确保被包装的异步 Handler 正常工作
 - **依赖**：升级 smart-socket 至 `2.2.0`，升级 central-publishing-maven-plugin 至 `0.12.0`
@@ -46,6 +48,10 @@ import { Aside, Steps } from '@astrojs/starlight/components';
 - **拦截器**：`@Interceptors` 引用的类未实现 `MethodInterceptor` 接口、或被拦截的 Bean 声明为 `final` 时编译期直接报错；拦截器链生成代码的合成标识符改用声明顺序计数，同一源码生成的代码可重现
 - **拦截器**：新增注解拦截器绑定 `@InterceptorBinding`。元注解标注在触发注解上声明拦截器绑定，Bean 的类/方法标注触发注解即自动进入对应拦截器链，无需 `@Interceptors` 点名拦截器实现类；绑定拦截器在同层级先于显式声明执行，且不与显式声明重复；支持跨模块——依赖 jar 提供注解与拦截器的完整组合，业务模块标注注解即可命中
 - **AOT**：嵌套的 Bean / Controller 类不再生成错误的包名，编译期直接报错提示使用顶层类
+- **AOT**：修复编译期 `MapperSerializer` 遍历到非方法元素时的强转异常，并恢复编译失败的异常堆栈输出
+- **AOT**：修复 boolean 字段已带 `is` 前缀时 JSON 序列化 getter 生成错误的问题
+- **AOT**：修复 MyBatis 初始化代码缺少 import、初始化资源未关闭的问题
+- **AOT**：应用关闭时释放 Redis 连接资源，生成的扩展生命周期钩子代码缩进修正
 - `feat.yaml` 新增 bool 类型的配置值，并支持通过系统属性与环境变量注入
 - 优化 Feat Cloud 启动流程，外部 Bean 统一由 `ApplicationContext` 管理
 
