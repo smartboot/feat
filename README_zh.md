@@ -115,16 +115,13 @@ public class HelloWorld {
 
 ## 性能测试
 
-[性能报告](https://smartboot.tech/feat/appendix/benchmark/) 使用 wrk 对简单 HTTP 接口进行测试：4 线程、100 连接、持续 60 秒。
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-readme-performance-zh.svg" alt="Feat HTTP 性能测试：每秒请求数与平均延迟" width="100%"/>
+</p>
 
-| Hello World | 每秒请求数 | 平均延迟 |
-|---|---:|---:|
-| Feat | 158,588 | 0.83 ms |
-| Vert.x | 84,843 | 1.29 ms |
-| Quarkus | 80,539 | 1.55 ms |
-| Spring Boot | 39,952 | 3.87 ms |
+**测试条件：** wrk · 4 线程 · 100 连接 · 持续 60 秒 · 简单 HTTP 接口。本次测试中四个框架的错误率均为 0%。
 
-本组测试报告中四个框架的错误率均为 0%。结果仅代表简单请求路径，不等于真实业务性能或成本保证，详见完整报告的解读与限制。
+这些数据只反映本次 Hello World 基准测试，不代表生产环境吞吐量或延迟承诺。硬件、运行时版本、调优方式和实际业务负载都会影响结果。测试方法与限制请参阅[完整性能报告](https://smartboot.tech/feat/appendix/benchmark/)。
 
 ## 文档与社区
 
