@@ -20,7 +20,6 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg" alt="Core and AI Apache 2.0"/>
-  <a href="https://deepwiki.com/smartboot/feat"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"/></a>
 </p>
 
 ## Not another heavyweight stack
