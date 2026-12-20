@@ -1,78 +1,29 @@
 ---
 title: 快速开始
-description: 用 Feat Cloud 写出第一个注解式 Web 应用，理解整体学习路径
+description: 创建最小 Feat Cloud 项目，完成编译、启动和 HTTP 验证
 sidebar:
   hidden: true
 ---
 
-![最小 Feat Cloud 应用从编写到浏览器成功响应的流程插画](./img/index_1.png)
+Feat Cloud 用 Controller 和 Bean 组织 Java 业务应用。它基于 Feat Core 的 HTTP Server，不依赖 Servlet 容器；路由和常规 Bean 装配由编译期生成代码完成。
 
-Feat Cloud 是 Feat 面向 Java 业务应用开发的核心入口。它把 Controller、Bean、依赖注入和 HTTP 服务组织在一套注解式开发模型中，适合希望保持 Java 开发习惯、同时减少运行时框架装配工作的团队。
+## 前置条件
 
-## 为什么考虑 Feat Cloud
+- JDK 8+
+- Maven 3.6+
+- 已了解 Feat Cloud 的[模块定位与授权方式](/feat/guides/)
 
-选择一个 Web 框架，不只是选择一组注解。它还决定了应用如何启动、对象如何连接、请求如何进入业务代码，以及团队需要维护怎样的运行时环境。
+## 1. 添加依赖
 
-Feat Cloud 的设计重点是：
-
-- **熟悉的业务代码结构。** 使用 Controller 接收 HTTP 请求，用 Bean 组织 Service 和其他业务对象，通过字段注入建立依赖。开发者可以把精力放在业务边界，而不是手工拼接请求分发。
-- **把常规装配前移到编译期。** `feat-cloud-starter` 的注解处理器会生成路由和常规 Bean 装配代码。运行时加载生成结果，不需要为这些路径重新扫描注解。
-- **不依赖 Servlet 容器模型。** Cloud 建立在 Feat Core 的 HTTP Server 之上，不需要引入 Tomcat 这类 Servlet 容器才能处理请求。
-- **为 AI 应用保留组合空间。** Feat Cloud 依赖 Feat AI；当业务需要模型对话、流式输出或工具协作时，可以在同一技术体系中接入这些能力。
-
-如果你计划借助 Claude Code、Codex 等 AI 编程助手构建应用，可以先阅读[使用 AI 开发 Feat Cloud 应用](/feat/building/ai-coding-guide/)。其中包含官方知识入口、项目级 AGENTS.md 模板，以及从生成代码到编译和接口验证的工作流程。
-
-这并不意味着 Feat Cloud 是 Spring Boot 的完全替代品。它没有照搬 Spring 的全部扩展点和生态，编译期配置也意味着修改相关注解或配置后需要重新构建。迁移前应先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)并核对项目依赖。
-
-## 模块关系与工作边界
-
-Feat Cloud 依赖 Feat AI，Feat AI 再依赖 Feat Core。Cloud AOT 是 Feat Cloud 的构建期工具链，负责解析注解和配置并生成运行时需要的服务代码，不是请求运行时额外经过的一层。
-
-```mermaid
-flowchart BT
-    Cloud["Feat Cloud<br/>Controller、Bean 与业务应用模型"]
-    AI["Feat AI<br/>模型、Agent 与工具协作"]
-    Core["Feat Core<br/>HTTP Server + HTTP Client"]
-    AOT["Cloud AOT<br/>编译期代码生成"]
-    Cloud --> AI
-    AI --> Core
-    AOT -. "构建期生成服务代码" .-> Cloud
-```
-
-## 适合先评估的场景
-
-Feat Cloud 值得优先评估的场景包括：
-
-- 新建 Java API 服务或后台业务服务，希望采用 Controller / Service / Bean 的清晰分层。
-- 现有服务对启动耗时、常驻内存或 Servlet 容器依赖比较敏感。
-- 团队愿意接受编译期生成和相应的构建流程，并且不依赖大量 Spring 专属扩展。
-- 业务需要在 Java 服务中组合 HTTP、模型调用和工具能力。
-
-如果项目深度依赖 Spring Security、Spring Cloud 或大量 Spring Boot Starter，迁移成本可能高于收益。建议先选一个边界清楚的模块做验证，不要只凭基准数字决定整体迁移。
-
-## 授权方式
-
-Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 赞助完成后联系项目方办理 License，适用范围与使用方式以实际发放的授权信息为准。请在项目技术评估阶段一并确认授权安排，具体流程见[赞助支持](/feat/sponsors/)。
-
-## 一个最小应用
-
-最终效果很小：访问 `http://localhost:8080/hello` 返回 `hello Feat Cloud`。但这条链路会经过 Feat Cloud 最重要的机制：编译期扫描注解、生成服务代码、启动时注册路由。
-
-需要 JDK 8+ 和 Maven 3.6+，详见[系统要求](/feat/guides/system-requirements/)。
-
-## 添加依赖
-
-在 `pom.xml` 中加入：
+在 `pom.xml` 中加入运行期和编译期依赖。两个依赖必须使用相同的已发布版本：
 
 ```xml title="pom.xml"
-<!--运行期依赖-->
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-cloud</artifactId>
     <version>${feat.version}</version>
 </dependency>
 
-<!--编译期生成代码-->
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-cloud-starter</artifactId>
@@ -81,11 +32,9 @@ Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。**Feat Cloud 采用赞助
 </dependency>
 ```
 
-将 `${feat.version}` 替换为同一个已发布版本，版本号见 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。
+`feat-cloud` 提供运行期能力；`feat-cloud-starter` 在编译期生成路由和装配代码。版本号见 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。
 
-这里有一个容易忽略的分工：`feat-cloud` 是运行期依赖，`feat-cloud-starter` 负责在编译期生成代码。如果少了后者，Controller 不会被转成可加载的 `CloudService`。
-
-## 编写入口和控制器
+## 2. 创建第一个接口
 
 创建 `Bootstrap.java`：
 
@@ -108,19 +57,17 @@ public class Bootstrap {
 }
 ```
 
-这个类同时承担两个角色：`main` 方法是应用启动入口；`@Controller` 和 `@RequestMapping` 让编译器知道这里有一个 HTTP 路由。在真实项目里，你通常会把启动类和 Controller 拆开。这里合在一起，是为了让第一条链路尽量短。
+为了让第一个示例保持最短，启动入口和 Controller 暂时放在同一个类中。实际项目可以拆分。
 
-## 编译、运行并验证
+## 3. 编译并启动
 
-先执行 Maven 编译，确保注解处理器生成代码：
+执行：
 
 ```bash
 mvn clean compile
 ```
 
-然后运行 `Bootstrap.main()`。如果使用 IDE 直接运行，请确认 IDE 的构建过程会触发 Maven 注解处理器；生成代码没有更新时，优先用上面的命令重新编译。
-
-控制台出现路由注册信息，说明路由已注册：
+运行 `Bootstrap.main()`。默认 HTTP 端口为 8080。编译期处理器生成代码后，启动日志中应能看到路由注册信息：
 
 ```text
 Feat Router:
@@ -128,23 +75,27 @@ Feat Router:
 http://0.0.0.0:8080/
 ```
 
-访问 `http://localhost:8080/hello`，或执行：
+## 4. 验证响应
+
+执行：
 
 ```bash
 curl -i http://localhost:8080/hello
 ```
 
-预期响应：
+预期响应正文：
 
-```http
-HTTP/1.1 200 OK
-Content-Type: text/plain; charset=utf-8
-
+```text
 hello Feat Cloud
 ```
 
-准备评估企业部署时，可以继续阅读[生产环境部署架构与运维实践](/feat/cloud/production-architecture/)，从单实例、多实例状态共享、数据库事务到日志与健康检查，了解框架能力和应用工程责任的边界。
+到这里，最小服务已经运行。修改 Controller、Bean 或编译期配置后，重新执行 `mvn clean compile`，再启动应用；仅重启旧进程不会更新生成代码。
 
-到这里，你已经跑通了 Feat Cloud 的基本闭环。接下来可以先读[HTTP 接口与响应](/feat/cloud/http/)，完整理解请求绑定和响应处理；再沿着[构建第一个业务应用](/feat/building/first-business-application/)把 Controller、Bean 和 Service 组合起来。想了解注解如何变成运行时服务，再阅读[编译期工作模型](/feat/cloud/runtime/)。
+## 接下来
 
-如果你来自 Spring Boot，[从 Spring Boot 迁移](/feat/practices/from-spring/)提供了一张注解与配置的对照地图，可以和主线教程并行阅读。
+- [构建第一个业务应用](/feat/building/first-business-application/)：把 Controller、Service、Bean 组合成一条业务链路。
+- [HTTP 接口与响应](/feat/cloud/http/)：了解请求参数绑定和响应序列化。
+- [编译期工作模型](/feat/cloud/runtime/)：理解注解和配置如何变成运行时服务。
+- [使用 AI 开发 Feat Cloud 应用](/feat/building/ai-coding-guide/)：让 AI 按照官方知识生成并验证代码。
+
+Feat Cloud 不是 Spring Boot 的 API 兼容层。若要从 Spring Boot 迁移，请先阅读[迁移指南](/feat/practices/from-spring/)并核对项目依赖。
