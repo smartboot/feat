@@ -1,22 +1,47 @@
-# <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-mark.svg" width="52" height="52" alt="Feat logo"/> Feat
+# Feat
 
-**A lightweight Java framework for HTTP services and AI applications.**
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-readme-hero.svg" alt="Feat — Build lean. Run fast. Think ahead." width="100%"/>
+</p>
 
-[中文](README_zh.md) · [Documentation](https://smartboot.tech/feat/) · [What's new in 2.5.0](https://smartboot.tech/feat/guides/version_history/) · [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core)
+<p align="center">
+  <strong>A lightweight Java foundation for HTTP services and AI-native applications.</strong><br/>
+  One compact stack. From network I/O to models, agents and compile-time application wiring.
+</p>
 
-[![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
+<p align="center">
+  <a href="README_zh.md">简体中文</a> ·
+  <a href="https://smartboot.tech/feat/">Documentation</a> ·
+  <a href="https://smartboot.tech/feat/guides/version_history/">What's new in 2.5.0</a> ·
+  <a href="https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core">Maven Central</a>
+</p>
 
-Feat combines a Java AIO-based HTTP stack, an annotation-based development model with compile-time generation, and model and agent integration. Choose the modules that fit your application.
+<p align="center">
+  <img src="https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg" alt="Core and AI Apache 2.0"/>
+  <a href="https://deepwiki.com/smartboot/feat"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"/></a>
+</p>
 
-| Module | What you can build | License |
+## Not another heavyweight stack
+
+Feat is built around a simple idea: **keep the runtime small, move more work to compile time, and make AI a first-class part of the application stack.**
+
+| Layer | Responsibility | Start here |
 |---|---|---|
-| [Feat Core](https://smartboot.tech/feat/server/) | HTTP servers, clients and low-level networking services | Apache 2.0 |
-| [Feat AI](https://smartboot.tech/feat/ai/) | Model integrations, streaming, tools, agents and MCP services | Apache 2.0 |
-| [Feat Cloud](https://smartboot.tech/feat/cloud/) | Annotation-based business applications; routes and regular bean wiring generated at compile time | Sponsorship-based license |
+| **Core** | Java AIO networking, HTTP server and client | [HTTP & networking](https://smartboot.tech/feat/server/) |
+| **AI** | Model APIs, streaming, tools, agents and MCP | [AI integration](https://smartboot.tech/feat/ai/) |
+| **Cloud** | Annotation-driven business applications with compile-time generation | [Cloud development](https://smartboot.tech/feat/cloud/) |
 
-**New in 2.5.0 (December 19, 2026):** HTTP security hardening, improved streaming responses, OpenAI Responses API support, an incubating Agent Harness, and MCP 2025-11-25 support (also compatible with 2025-06-18). Feat Cloud method interceptors include breaking changes; read the [upgrade notes](https://smartboot.tech/feat/guides/version_history/) first.
+The layers build on each other: **Core → AI → Cloud**. Use Core on its own, add AI capabilities when needed, or build a business application on Cloud.
 
-If Feat is useful to you, consider starring the project or sharing your experience.
+### What makes Feat different
+
+- **Compile-time, not runtime guesswork.** Feat Cloud generates routes and regular bean wiring during compilation, avoiding runtime annotation scanning for those paths.
+- **AIO at the foundation.** A compact HTTP stack built on smart-socket, with HTTP/1.0, HTTP/1.1, HTTP/2, WebSocket and SSE support.
+- **AI belongs in the architecture.** Feat AI brings model integration, tool calling, agents and MCP into the Java application stack—not just code generation assistance.
+
+> **2.5.0 · December 19, 2026** — OpenAI Responses API support, an incubating Agent Harness, MCP 2025-11-25 support (also compatible with 2025-06-18), HTTP security hardening and streaming improvements. Feat Cloud method interceptors include breaking changes; read the [upgrade notes](https://smartboot.tech/feat/guides/version_history/) before upgrading.
+
+---
 
 ## Quick Start — Feat Core
 
@@ -101,53 +126,6 @@ The [benchmark report](https://smartboot.tech/feat/appendix/benchmark/) compares
 
 All four reported 0% errors in this test. These are simple-endpoint results, not guarantees for production workloads; see the report for interpretation and limitations.
 
-## 📦 Third-party Package Dependencies
-
-The main third-party package dependencies for each module in the Feat framework are as follows:
-
-<table>
-<thead>
-<tr>
-<th>Module</th>
-<th>Dependency</th>
-<th>Type</th>
-<th>Description</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td rowspan="2">Feat Core</td>
-<td><a href="https://gitee.com/smartboot/smart-socket" target="_blank">smart-socket</a></td>
-<td>Runtime</td>
-<td>A Java AIO-based network communication framework</td>
-</tr>
-<tr>
-<td><a href="https://gitee.com/alibaba/fastjson2" target="_blank">fastjson2</a></td>
-<td>Runtime</td>
-<td>Alibaba's JSON processing library</td>
-</tr>
-<tr>
-<td rowspan="2">Feat Cloud</td>
-<td><a href="https://github.com/mybatis/mybatis-3" target="_blank">mybatis</a></td>
-<td>Compile-time</td>
-<td>An excellent persistence layer framework</td>
-</tr>
-<tr>
-<td><a href="https://github.com/snakeyaml/snakeyaml" target="_blank">snakeyaml</a></td>
-<td>Compile-time</td>
-<td>YAML configuration file parsing library</td>
-</tr>
-<tr>
-<td rowspan="2">Feat AI</td>
-<td>-</td>
-<td>-</td>
-<td>-</td>
-</tr>
-</tbody>
-</table>
-
----
-
 ## Documentation & Community
 
 ### 📚 Learning Resources
@@ -183,5 +161,5 @@ Feat Core and Feat AI are licensed under the [Apache License 2.0](LICENSE). Feat
 
 ---
 
-<p align="center">Feat — Lightweight Java infrastructure for web and AI applications</p>
-<p align="center">High Performance • Low Resource Consumption • Developer Friendly</p>
+<p align="center"><strong>Build lean. Run fast. Think ahead.</strong></p>
+<p align="center">If Feat helps you ship something, leave a ⭐ or tell us what you built.</p>
