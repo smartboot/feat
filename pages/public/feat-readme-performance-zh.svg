@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="430" viewBox="0 0 1200 430">
+<rect width="1200" height="430" rx="24" fill="#f7f6f1"/>
+<text x="48" y="54" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="2.4" fill="#bd6c1c">HELLO WORLD · 每秒请求数</text>
+<text x="48" y="96" font-family="Arial,sans-serif" font-size="30" font-weight="800" fill="#202522">更高吞吐，更低等待。</text>
+<text x="48" y="126" font-family="Arial,sans-serif" font-size="15" fill="#74786f">简单 HTTP 接口测试 · 柱条越长，吞吐量越高</text>
+<g font-family="Arial,sans-serif">
+<text x="48" y="183" font-size="19" font-weight="700" fill="#202522">Feat</text>
+<rect x="210" y="154" width="690" height="42" rx="8" fill="#e8e5dc"/>
+<rect x="210" y="154" width="683.9" height="42" rx="8" fill="#e99a32"/>
+<text x="914" y="182" font-size="19" font-weight="800" fill="#202522">158,588</text>
+<text x="1065" y="182" font-size="17" fill="#565b54">0.83 ms</text>
+<text x="48" y="253" font-size="19" font-weight="700" fill="#202522">Vert.x</text>
+<rect x="210" y="224" width="690" height="42" rx="8" fill="#e8e5dc"/>
+<rect x="210" y="224" width="366.0" height="42" rx="8" fill="#a9b9ae"/>
+<text x="914" y="252" font-size="19" font-weight="700" fill="#202522">84,843</text>
+<text x="1065" y="252" font-size="17" fill="#565b54">1.29 ms</text>
+<text x="48" y="323" font-size="19" font-weight="700" fill="#202522">Quarkus</text>
+<rect x="210" y="294" width="690" height="42" rx="8" fill="#e8e5dc"/>
+<rect x="210" y="294" width="347.5" height="42" rx="8" fill="#a9b9ae"/>
+<text x="914" y="322" font-size="19" font-weight="700" fill="#202522">80,539</text>
+<text x="1065" y="322" font-size="17" fill="#565b54">1.55 ms</text>
+<text x="48" y="393" font-size="19" font-weight="700" fill="#202522">Spring Boot</text>
+<rect x="210" y="364" width="690" height="42" rx="8" fill="#e8e5dc"/>
+<rect x="210" y="364" width="172.3" height="42" rx="8" fill="#a9b9ae"/>
+<text x="914" y="392" font-size="19" font-weight="700" fill="#202522">39,952</text>
+<text x="1065" y="392" font-size="17" fill="#565b54">3.87 ms</text>
+</g>
+</svg>
