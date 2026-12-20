@@ -291,8 +291,8 @@ curl -i -X DELETE http://localhost:8080/tasks/1
 curl -i http://localhost:8080/tasks/999
 
 # 标题为空，应得到参数校验失败结果
-curl -i -X POST http://localhost:8080/tasks \\
-  -H 'Content-Type: application/json' \\
+curl -i -X POST http://localhost:8080/tasks \
+  -H 'Content-Type: application/json' \
   -d '{"title":"   "}'
 ```
 
