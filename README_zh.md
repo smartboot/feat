@@ -1,22 +1,47 @@
-# <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-mark.svg" width="52" height="52" alt="Feat 标志"/> Feat
+# Feat
 
-**轻量 Java 应用框架，从 HTTP 服务到 AI 应用。**
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-readme-hero.svg" alt="Feat — 轻装构建，快速运行，面向 AI 时代" width="100%"/>
+</p>
 
-[English](README.md) · [官方文档](https://smartboot.tech/feat/) · [2.5.0 版本说明](https://smartboot.tech/feat/guides/version_history/) · [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core)
+<p align="center">
+  <strong>面向 HTTP 服务与 AI 原生应用的轻量 Java 基础设施。</strong><br/>
+  从网络 I/O 到模型、Agent，再到编译期应用装配，一套轻量技术栈贯通。
+</p>
 
-[![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
+<p align="center">
+  <a href="README.md">English</a> ·
+  <a href="https://smartboot.tech/feat/">官方文档</a> ·
+  <a href="https://smartboot.tech/feat/guides/version_history/">2.5.0 版本说明</a> ·
+  <a href="https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core">Maven Central</a>
+</p>
 
-Feat 将基于 Java AIO 的 HTTP 底座、编译期生成的注解式开发模型，以及 AI 模型与 Agent 接入能力结合起来。你可以按应用场景选择需要的模块。
+<p align="center">
+  <img src="https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg" alt="Core and AI Apache 2.0"/>
+  <a href="https://deepwiki.com/smartboot/feat"><img src="https://deepwiki.com/badge.svg" alt="Ask DeepWiki"/></a>
+</p>
 
-| 模块 | 适用场景 | 授权 |
+## 不再堆叠一套笨重的技术栈
+
+Feat 想解决的是一个简单的问题：**让运行时保持轻量，把更多工作前移到编译期，并让 AI 成为应用架构的一部分。**
+
+| 层次 | 负责什么 | 从这里开始 |
 |---|---|---|
-| [Feat Core](https://smartboot.tech/feat/server/) | HTTP 服务、客户端及底层网络应用 | Apache 2.0 |
-| [Feat AI](https://smartboot.tech/feat/ai/) | 模型接入、流式对话、工具调用、Agent 与 MCP 服务 | Apache 2.0 |
-| [Feat Cloud](https://smartboot.tech/feat/cloud/) | 注解式业务应用；路由与常规 Bean 装配在编译期生成 | 赞助授权 |
+| **Core** | Java AIO 网络底座、HTTP 服务端与客户端 | [HTTP 与网络服务](https://smartboot.tech/feat/server/) |
+| **AI** | 模型 API、流式响应、工具调用、Agent 与 MCP | [AI 能力接入](https://smartboot.tech/feat/ai/) |
+| **Cloud** | 基于注解的业务应用，编译期生成代码 | [Cloud 应用开发](https://smartboot.tech/feat/cloud/) |
 
-**2.5.0（2026 年 12 月 19 日发布）：** HTTP 安全加固、流式响应增强、OpenAI Responses API 支持、孵化中的 Agent Harness，以及 MCP 2025-11-25 支持（兼容 2025-06-18）。Feat Cloud 方法拦截器含破坏性变更，升级前请阅读[版本历史](https://smartboot.tech/feat/guides/version_history/)。
+模块依赖关系为 **Core → AI → Cloud**。可以单独使用 Core，也可以按需加入 AI 能力，或基于 Cloud 构建业务应用。
 
-如果 Feat 对你有帮助，欢迎 Star 项目或分享使用体验。
+### Feat 有什么不同
+
+- **编译期完成，而不是运行时扫描。** Feat Cloud 在编译期生成路由和常规 Bean 装配代码，相关路径无需运行时注解扫描。
+- **以 AIO 为网络基础。** 基于 smart-socket 构建轻量 HTTP 技术栈，支持 HTTP/1.0、HTTP/1.1、HTTP/2、WebSocket 与 SSE。
+- **AI 是架构能力，而不是外挂。** Feat AI 将模型接入、工具调用、Agent 和 MCP 带入 Java 应用技术栈，而不只是辅助生成代码。
+
+> **2.5.0 · 2026 年 12 月 19 日** — 支持 OpenAI Responses API，新增孵化中的 Agent Harness，支持 MCP 2025-11-25（兼容 2025-06-18），并增强 HTTP 安全与流式响应。Feat Cloud 方法拦截器存在破坏性变更，升级前请先阅读[版本说明](https://smartboot.tech/feat/guides/version_history/)。
+
+---
 
 ## 快速开始 — Feat Core
 
@@ -101,53 +126,6 @@ public class HelloWorld {
 
 本组测试报告中四个框架的错误率均为 0%。结果仅代表简单请求路径，不等于真实业务性能或成本保证，详见完整报告的解读与限制。
 
-## 📦 三方包依赖
-
-Feat 框架各模块的主要三方包依赖如下：
-
-<table>
-<thead>
-<tr>
-<th>模块</th>
-<th>依赖包</th>
-<th>依赖形式</th>
-<th>说明</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td rowspan="2">Feat Core</td>
-<td><a href="https://gitee.com/smartboot/smart-socket" target="_blank">smart-socket</a></td>
-<td>运行时</td>
-<td>基于Java AIO的网络通信框架</td>
-</tr>
-<tr>
-<td><a href="https://gitee.com/alibaba/fastjson2" target="_blank">fastjson2</a></td>
-<td>运行时</td>
-<td>阿里巴巴的JSON处理库</td>
-</tr>
-<tr>
-<td rowspan="2">Feat Cloud</td>
-<td><a href="https://github.com/mybatis/mybatis-3" target="_blank">mybatis</a></td>
-<td>编译时</td>
-<td>优秀的持久层框架</td>
-</tr>
-<tr>
-<td><a href="https://github.com/snakeyaml/snakeyaml" target="_blank">snakeyaml</a></td>
-<td>编译时</td>
-<td>YAML配置文件解析库</td>
-</tr>
-<tr>
-<td rowspan="2">Feat AI</td>
-<td>-</td>
-<td>-</td>
-<td>-</td>
-</tr>
-</tbody>
-</table>
-
----
-
 ## 文档与社区
 
 ### 📚 学习资源
@@ -182,5 +160,5 @@ Feat Core 与 Feat AI 使用 [Apache License 2.0](LICENSE)。Feat Cloud 采用�
 
 ---
 
-<p align="center">Feat — 面向 Web 与 AI 应用的轻量 Java 基础设施</p>
-<p align="center">高性能 • 低资源消耗 • 开发者友好</p>
+<p align="center"><strong>轻装构建，快速运行，面向 AI 时代。</strong></p>
+<p align="center">如果 Feat 帮你交付了一个项目，欢迎点亮 ⭐，也欢迎分享你的实践。</p>
