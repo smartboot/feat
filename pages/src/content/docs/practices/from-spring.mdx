@@ -59,6 +59,28 @@ public class UserController {
 
 两段代码表达的是同一件事：读取用户 ID，调用同一个业务服务，再返回用户数据。差异不只在注解名称：Feat Cloud 的类级路径前缀写在 `@Controller("users")`，HTTP 方法通过 `RequestMapping.method` 指定，统一响应体使用 `RestResult`。此外，Feat Cloud 的路由和常规装配代码在编译期生成。
 
+## HTTP 常量对照
+
+Spring 里常用 `HttpStatus`、`HttpHeaders`、`MediaType` 表达状态码和 Header，Feat 也有对应物，但**类型和使用方式不同**，照搬会编译不过：
+
+| 用途 | Spring Boot | Feat | 关键差异 |
+|---|---|---|---|
+| 状态码 | `HttpStatus.OK`（枚举） | `HttpStatus.OK`（对象） | `setHttpStatus` 只收 `HttpStatus` 对象，没有 `setHttpStatus(int)` 重载 |
+| Header 名 | `HttpHeaders.CONTENT_TYPE`（String 常量） | `HeaderName.CONTENT_TYPE`（对象） | 需要字符串时用 `.getName()` |
+| Header 值 | `MediaType.APPLICATION_JSON` | `HeaderValue.ContentType.APPLICATION_JSON` | Feat 是 String 常量，按内部接口分组 |
+
+```java
+// Spring Boot
+response.setStatus(HttpStatus.FORBIDDEN.value());
+response.setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
+
+// Feat
+response.setHttpStatus(HttpStatus.FORBIDDEN);
+response.setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON);
+```
+
+三者在 `tech.smartboot.feat.core.common` 包下，完整清单与更多示例见 [HTTP 常量](/feat/server/http-constants/)。
+
 ## 配置体系对照
 
 | Spring Boot | Feat Cloud |

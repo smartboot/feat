@@ -35,6 +35,8 @@ void handle(HttpRequest request, CompletableFuture<Void> future)
 
 如果使用 Feat Core 的 Router，异步处理器需要实现 `RouterHandler`，并重写 `handle(Context, CompletableFuture<Void>)`；单参数 Lambda 对应的是同步处理。具体写法见 [Router 异步路由处理器](/feat/server/router/)。
 
+下面示例中的状态码使用 `HttpStatus` 常量，需 `import tech.smartboot.feat.core.common.HttpStatus;`；`setHttpStatus` 没有单参数 `int` 重载，详见 [HTTP 常量](/feat/server/http-constants/)。
+
 使用 `HttpHandler` 的异步模式只需做两件事：
 
 1. **决定业务任务由哪个执行器或异步 API 执行**。
@@ -74,7 +76,7 @@ public class AsyncDemo {
                                 Thread.sleep(100);
                                 request.getResponse().write("Async response");
                             } catch (Exception e) {
-                                request.getResponse().setHttpStatus(500);
+                                request.getResponse().setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR);
                                 request.getResponse().write("Internal error");
                                 e.printStackTrace();
                             } finally {
@@ -84,7 +86,7 @@ public class AsyncDemo {
                         });
                     } catch (RejectedExecutionException e) {
                         // 任务未能提交，也必须结束本次请求
-                        request.getResponse().setHttpStatus(503);
+                        request.getResponse().setHttpStatus(HttpStatus.SERVICE_UNAVAILABLE);
                         request.getResponse().write("Service unavailable");
                         future.complete(null);
                     }
@@ -115,7 +117,7 @@ Feat.httpServer()
             }).whenComplete((result, error) -> {
                 try {
                     if (error != null) {
-                        request.getResponse().setHttpStatus(500);
+                        request.getResponse().setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR);
                         request.getResponse().write("Internal error");
                     } else {
                         request.getResponse().write(result);
@@ -204,11 +206,11 @@ public class AsyncDatabaseDemo {
                                     "{\"id\":\"" + user.id + "\",\"name\":\"" + user.name + "\"}"
                                 );
                             } else {
-                                request.getResponse().setHttpStatus(404);
+                                request.getResponse().setHttpStatus(HttpStatus.NOT_FOUND);
                                 request.getResponse().write("User not found");
                             }
                         } catch (Exception e) {
-                            request.getResponse().setHttpStatus(500);
+                            request.getResponse().setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR);
                             request.getResponse().write("Internal error");
                             e.printStackTrace();
                         } finally {
@@ -265,7 +267,7 @@ public class AsyncHttpCallDemo {
                             String result = callExternalApi();
                             request.getResponse().write(result);
                         } catch (Exception e) {
-                            request.getResponse().setHttpStatus(502);
+                            request.getResponse().setHttpStatus(HttpStatus.BAD_GATEWAY);
                             request.getResponse().write("External service error");
                         } finally {
                             future.complete(null);

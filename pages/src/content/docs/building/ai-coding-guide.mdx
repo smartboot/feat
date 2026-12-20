@@ -21,6 +21,7 @@ Feat Cloud 尤其需要注意这一点。它使用熟悉的 Java 注解组织业
 - [构建第一个业务应用](/feat/building/first-business-application/)：理解 Controller、Service 和 Bean 如何组成业务链路。
 - [编译期工作模型](/feat/cloud/runtime/)：理解代码生成、服务加载和重新构建要求。
 - [Bean 与依赖注入](/feat/cloud/bean/)与[HTTP 接口与响应](/feat/cloud/http/)：查找最常用的开发 API。
+- [HTTP 常量](/feat/server/http-constants/)：状态码、Header 名与 Header 值的正确写法，避免 `setHttpStatus(404)` 这类编译不过的调用。
 - [故障排查](/feat/practices/faq/)：遇到启动或生成问题时定位原因。
 
 llms 文件由文档站点构建时自动生成。维护文档时应修改对应的 Markdown / MDX 源文件，不要手工维护一份与页面内容分离的 llms 副本。
@@ -63,6 +64,11 @@ Feat Cloud 的注解设计有意保持直观，但不能据此推断 Spring API 
 | 配置文件 | `feat.yml`、`feat-dev.yml` 等 | `application.yml` |
 | 请求上下文 | `tech.smartboot.feat.router.Context` | `HttpServletRequest`、`HttpServletResponse` |
 | 启动入口 | `FeatCloud.cloudServer().listen()` | Spring Application 启动方式 |
+| 设置 HTTP 状态码 | `setHttpStatus(HttpStatus.CREATED)` | `setHttpStatus(201)`（无此重载，编译失败） |
+| 读写标准 Header 名 | `getHeader(HeaderName.AUTHORIZATION)` | `"Authorization"` 裸字符串 |
+| 常见 Header 值 | `HeaderValue.ContentType.APPLICATION_JSON` | `"application/json"` 裸字符串 |
+
+三个 HTTP 常量类的完整清单与用法见 [HTTP 常量](/feat/server/http-constants/)，它们在 `tech.smartboot.feat.core.common` 包下，Feat Core 服务端与客户端共用。注意它们与 Spring 的同名类型语义不同：Feat 的 `HttpStatus`、`HeaderName` 是对象，`HeaderValue` 是分组字符串常量。
 
 这些是高频边界，不是完整 API 列表。遇到事务、Session、缓存、异步响应、拦截器等具体需求时，仍应读取对应专题，不能只根据这张表补全实现。
 
@@ -151,6 +157,7 @@ mvn clean compile
 - Controller 负责 HTTP 输入输出，业务规则放在 Service。
 - Bean 使用 @Bean；依赖注入使用字段 @Autowired，并提供匹配的 setter。
 - 配置使用 feat.yml 和 Feat 支持的 @Value 占位符。
+- HTTP 状态码用 HttpStatus.XXX（setHttpStatus 没有单参数 int 重载，不要写裸数字）；Header 名用 HeaderName.XXX；常见 Header 值用 HeaderValue 的分组常量；常量表没有的自定义值再用 int / 字符串重载。
 - 不引入 Servlet API，不虚构全局异常处理、自动配置或其他框架能力。
 - 不硬编码密码、Token、数据库凭据或生产密钥。
 - 不修改或绕过 Feat Cloud License 校验。

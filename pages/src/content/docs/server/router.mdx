@@ -44,7 +44,7 @@ router.route("/users", ctx -> {
 });
 ```
 
-如果需要区分 HTTP 方法，可以在路径后指定方法：
+如果需要区分 HTTP 方法，可以在路径后指定方法。设置状态码请使用 `HttpStatus` 常量（先 `import tech.smartboot.feat.core.common.HttpStatus;`），`setHttpStatus` 没有单参数 `int` 重载，详见 [HTTP 常量](/feat/server/http-constants/)：
 
 ```java
 router.route("/articles", "GET", ctx -> {
@@ -52,7 +52,7 @@ router.route("/articles", "GET", ctx -> {
 });
 
 router.route("/articles", "POST", ctx -> {
-    ctx.Response.setHttpStatus(201);
+    ctx.Response.setHttpStatus(HttpStatus.CREATED);
     ctx.Response.write("Article created");
 });
 ```
@@ -208,7 +208,7 @@ router.addInterceptor("/admin/*", (context, future, chain) -> {
     String token = context.Request.getHeader("X-Token");
 
     if (!"expected-token".equals(token)) {
-        context.Response.setHttpStatus(403);
+        context.Response.setHttpStatus(HttpStatus.FORBIDDEN);
         context.Response.write("Forbidden");
         return;
     }
@@ -319,14 +319,14 @@ router.route("/report", new RouterHandler() {
                     String report = loadReport();
                     context.Response.write(report);
                 } catch (Exception e) {
-                    context.Response.setHttpStatus(500);
+                    context.Response.setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR);
                     context.Response.write("Internal error");
                 } finally {
                     future.complete(null);
                 }
             });
         } catch (RejectedExecutionException e) {
-            context.Response.setHttpStatus(503);
+            context.Response.setHttpStatus(HttpStatus.SERVICE_UNAVAILABLE);
             context.Response.write("Service unavailable");
             future.complete(null);
         }
@@ -359,7 +359,7 @@ router.route("/profile", context -> {
     String user = session.get("user");
 
     if (user == null) {
-        context.Response.setHttpStatus(401);
+        context.Response.setHttpStatus(HttpStatus.UNAUTHORIZED);
         context.Response.write("Please login");
         return;
     }

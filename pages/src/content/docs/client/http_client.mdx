@@ -162,14 +162,19 @@ client.get("/users")
 - `add()` - 追加 header，支持同名多值（如 Set-Cookie）
 
 ```java
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+
 client.post("/upload")
         .header(header -> {
-            header.set(HeaderName.CONTENT_TYPE, "application/json");  // 覆盖
+            header.set(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON);  // 覆盖
             header.add("X-Custom-Header", "value1");  // 追加
             header.add("X-Custom-Header", "value2");  // 同名追加
         })
         .submit();
 ```
+
+标准 Header 值也有常量，见 [HTTP 常量](/feat/server/http-constants/)；自定义 Header 直接传字符串即可。
 
 ## 处理响应
 

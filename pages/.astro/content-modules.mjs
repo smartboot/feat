@@ -43,6 +43,7 @@ export default new Map([
 ["src/content/docs/practices/static-files.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fpractices%2Fstatic-files.mdx&astroContentModuleFlag=true")],
 ["src/content/docs/practices/testing.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fpractices%2Ftesting.mdx&astroContentModuleFlag=true")],
 ["src/content/docs/server/async.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fserver%2Fasync.mdx&astroContentModuleFlag=true")],
+["src/content/docs/server/http-constants.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fserver%2Fhttp-constants.mdx&astroContentModuleFlag=true")],
 ["src/content/docs/server/https.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fserver%2Fhttps.mdx&astroContentModuleFlag=true")],
 ["src/content/docs/server/index.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fserver%2Findex.mdx&astroContentModuleFlag=true")],
 ["src/content/docs/server/request-pipeline.mdx", () => import("astro:content-layer-deferred-module?astro%3Acontent-layer-deferred-module=&fileName=src%2Fcontent%2Fdocs%2Fserver%2Frequest-pipeline.mdx&astroContentModuleFlag=true")],

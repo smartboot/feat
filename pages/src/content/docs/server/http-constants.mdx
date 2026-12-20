@@ -1,0 +1,162 @@
+---
+title: HTTP 常量：状态码、Header 名与 Header 值
+description: 用 HttpStatus、HeaderName、HeaderValue 代替裸数字和裸字符串，避免写出编译不过或语义走样的 Feat 代码
+sidebar:
+  order: 3
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Feat 把 HTTP 状态码、Header 名称、常见 Header 值收敛到 `tech.smartboot.feat.core.common` 包的三个常量类：`HttpStatus`、`HeaderName`、`HeaderValue`。写 Feat Core 服务端或客户端代码时，应优先使用它们，而不是散落的裸数字与裸字符串。
+
+这不只是风格问题。Feat 的 `setHttpStatus` **没有单参数 `int` 重载**，写 `response.setHttpStatus(404)` 会编译失败；Header 的 `set/get` 方法接收 `HeaderName` 对象，把字符串塞进去同样编译不过。带着 Spring 或其他框架习惯的 AI 尤其容易在这里写错，因为那些框架里 `HttpStatus` 是枚举、`HttpHeaders` 是字符串常量类，用法并不通用。
+
+## 三个类分别管什么
+
+| 类 | 类型 | 用途 | 典型写法 |
+|---|---|---|---|
+| `HttpStatus` | 对象（含状态码 int、原因短语） | HTTP 响应状态 | `setHttpStatus(HttpStatus.NOT_FOUND)` |
+| `HeaderName` | 对象（含 name、lowCaseName） | Header 名称 | `getHeader(HeaderName.AUTHORIZATION)` |
+| `HeaderValue` | String 常量，按内部接口分组 | 常见 Header 值 | `HeaderValue.ContentType.APPLICATION_JSON` |
+
+三者都在 `tech.smartboot.feat.core.common` 包下，服务端和客户端共用同一套常量。
+
+## HttpStatus：状态码是对象，不是数字
+
+`HttpResponse.setHttpStatus` 只有两个重载：
+
+```java
+void setHttpStatus(HttpStatus httpStatus);
+void setHttpStatus(int httpStatus, String reasonPhrase);
+```
+
+所以标准状态码一律用常量：
+
+```java
+import tech.smartboot.feat.core.common.HttpStatus;
+
+ctx.Response.setHttpStatus(HttpStatus.CREATED);      // 201
+ctx.Response.setHttpStatus(HttpStatus.NOT_FOUND);    // 404
+ctx.Response.setHttpStatus(HttpStatus.FORBIDDEN);    // 403
+```
+
+不要写 `ctx.Response.setHttpStatus(201)`：没有 `setHttpStatus(int)` 这个重载，代码无法编译。
+
+常用常量按语义分组，完整清单见源码 `HttpStatus.java`：
+
+| 语义 | 常量 | 码 |
+|---|---|---|
+| 成功 | `OK`、`CREATED`、`ACCEPTED`、`NO_CONTENT` | 200 / 201 / 202 / 204 |
+| 重定向 | `MOVED_PERMANENTLY`、`FOUND`、`NOT_MODIFIED`、`TEMPORARY_REDIRECT` | 301 / 302 / 304 / 307 |
+| 客户端错误 | `BAD_REQUEST`、`UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`CONFLICT`、`TOO_MANY_REQUESTS` | 400 / 401 / 403 / 404 / 405 / 409 / 429 |
+| 服务端错误 | `INTERNAL_SERVER_ERROR`、`NOT_IMPLEMENTED`、`BAD_GATEWAY`、`SERVICE_UNAVAILABLE`、`GATEWAY_TIMEOUT` | 500 / 501 / 502 / 503 / 504 |
+| 协议 | `CONTINUE`、`SWITCHING_PROTOCOLS` | 100 / 101 |
+
+需要数字或原因短语、或状态码不在常量表里时：
+
+```java
+int code = HttpStatus.OK.value();                       // 200
+String reason = HttpStatus.NOT_FOUND.getReasonPhrase(); // "Not Found"
+
+// 非标准状态码：用双参数重载，不要 new HttpStatus(599)
+response.setHttpStatus(599, "Custom Status");
+```
+
+抛给框架统一渲染的错误，用 `HttpException`，它同样接收 `HttpStatus`：
+
+```java
+import tech.smartboot.feat.core.common.HttpStatus;
+import tech.smartboot.feat.core.common.exception.HttpException;
+
+throw new HttpException(HttpStatus.FORBIDDEN, "没有权限");
+```
+
+<Aside type="caution">
+`HttpStatus.valueOf(int)` 对常量表里没有的状态码返回 `null`，不要假设它总能拿到对象。标准状态码直接用常量，非标准状态码用 `setHttpStatus(int, String)` 或 `new HttpStatus(code, reason)`。
+</Aside>
+
+## HeaderName：Header 名是对象，不是字符串
+
+服务端 `HttpRequest.getHeader`、`HttpResponse.setHeader` / `addHeader` / `getHeader` / `getHeaders`，以及客户端 `HttpRequest`、`Header`，都提供了 `HeaderName` 重载：
+
+```java
+import tech.smartboot.feat.core.common.HeaderName;
+
+// 服务端
+String ua = context.Request.getHeader(HeaderName.USER_AGENT);
+context.Response.setHeader(HeaderName.CONTENT_TYPE, "text/plain; charset=utf-8");
+
+// 客户端
+client.get("/users")
+        .header(header -> header.set(HeaderName.ACCEPT, "application/json"))
+        .submit();
+```
+
+需要字符串时，用 `getName()`（原始大小写）或 `getLowCaseName()`：
+
+```java
+HeaderName.CONTENT_TYPE.getName();       // "Content-Type"
+HeaderName.CONTENT_TYPE.getLowCaseName(); // "content-type"
+```
+
+自定义 Header 不在常量表里，直接用字符串重载即可，这一点和其他框架一致：
+
+```java
+String token = context.Request.getHeader("X-Token");
+```
+
+## HeaderValue：Header 值是 String 常量
+
+`HeaderValue` 是字符串常量，按内部接口分组，直接当值传。顶层还有 `CONTINUE`（`100-continue`）和 `NO_CACHE`（`no-cache`）两个常量。
+
+| 分组 | 包含的常量 |
+|---|---|
+| `HeaderValue.ContentType` | `APPLICATION_JSON`、`APPLICATION_JSON_UTF8`、`TEXT_HTML_UTF8`、`TEXT_PLAIN_UTF8`、`EVENT_STREAM`、`MULTIPART_FORM_DATA`、`X_WWW_FORM_URLENCODED` |
+| `HeaderValue.Connection` | `UPGRADE`、`KEEPALIVE`、`keepalive`、`CLOSE` |
+| `HeaderValue.Upgrade` | `WEBSOCKET`、`H2`、`H2C` |
+| `HeaderValue.TransferEncoding` | `CHUNKED` |
+| `HeaderValue.ContentEncoding` | `GZIP` |
+
+```java
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+
+context.Response.setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON);
+
+request.addHeader(HeaderName.UPGRADE, HeaderValue.Upgrade.WEBSOCKET);
+request.setHeader(HeaderName.CONNECTION, HeaderValue.Connection.UPGRADE);
+```
+
+注意 `HeaderValue` 同时是客户端响应里表示「同名多值」链表的实现类（有 `nextValue` 字段）。常量分组是它的内部接口，两者用途不同，别混淆。
+
+## 正确与错误对照
+
+| 场景 | 不要写 | 应该写 |
+|---|---|---|
+| 201 响应 | `setHttpStatus(201)` | `setHttpStatus(HttpStatus.CREATED)` |
+| 403 响应 | `setHttpStatus(403)` | `setHttpStatus(HttpStatus.FORBIDDEN)` |
+| 500 响应 | `setHttpStatus(500)` | `setHttpStatus(HttpStatus.INTERNAL_SERVER_ERROR)` |
+| 自定义状态码 | `setHttpStatus(599)` | `setHttpStatus(599, "Custom Status")` |
+| 读 Authorization | `getHeader("Authorization")` | `getHeader(HeaderName.AUTHORIZATION)` |
+| 设 Content-Type | `setHeader("Content-Type", "application/json")` | `setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON)` |
+| WebSocket 升级 | `setHeader("Connection", "Upgrade")` | `setHeader(HeaderName.CONNECTION, HeaderValue.Connection.UPGRADE)` |
+| 抛权限错误 | `throw new RuntimeException("403")` | `throw new HttpException(HttpStatus.FORBIDDEN, "...")` |
+
+## 给 AI 的提示词片段
+
+如果让 AI 生成 Feat Core 代码，可以把下面这段直接加进提示词：
+
+```text
+写 Feat 代码时，HTTP 状态码、Header 名、Header 值必须使用
+tech.smartboot.feat.core.common 包下的常量：
+- 状态码用 HttpStatus.XXX，写 response.setHttpStatus(HttpStatus.XXX)；
+  Feat 没有 setHttpStatus(int) 单参数重载，不要写裸数字。
+- Header 名用 HeaderName.XXX，getHeader/setHeader/addHeader 都接收 HeaderName 对象；
+  需要字符串时用 .getName()，不要用 "Content-Type" 这类裸字符串。
+- 常见 Header 值用 HeaderValue.ContentType.XXX / Connection.XXX / Upgrade.XXX 等分组常量，
+  不要自己拼 "application/json"、"Upgrade"。
+- 抛给框架统一渲染的 HTTP 错误用 new HttpException(HttpStatus.XXX, "消息")。
+- 常量表里没有的自定义状态码或 Header，再用 int/字符串重载，别伪造常量。
+```
+
+相关页面：[Router 与请求处理](/feat/server/router/)、[HTTP 请求处理管线](/feat/server/request-pipeline/)、[安全实践](/feat/practices/security/)。
