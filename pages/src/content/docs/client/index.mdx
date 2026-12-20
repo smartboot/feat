@@ -1,161 +1,76 @@
 ---
 title: 快速开始
-description: 用 Feat HttpClient 发送第一个 HTTP 请求，理解异步回调模型
+description: 用 Feat HttpClient 请求本地 HTTP 服务，验证响应正文，了解 submit() 和异步回调。
 sidebar:
   hidden: true
 ---
 
-import { CardGrid, LinkCard, Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+先启动[服务端示例 HelloFeat](/feat/server/)，保持它运行。本例向 `http://localhost:8080/` 发送 GET 请求，预期控制台打印 `Hello Feat`。
 
-Feat Core 客户端提供轻量级、高性能的 HTTP/SSE/WebSocket 客户端实现，适合需要从 Java 程序主动连接外部服务、处理流式响应或建立双向实时通信的场景。
+## 1. 添加依赖
 
-## 客户端类型选择
+使用 JDK 8+。如果已在服务端示例项目中引入 `feat-core`，直接进入第 2 步。独立项目任选一种构建方式。
 
-| 特性 | HTTP | SSE | WebSocket |
-|-----|------|-----|-----------|
-| 通信模式 | 请求-响应 | 服务端推送 | 双向实时 |
-| 连接方式 | 请求/响应，可复用连接 | 长连接 | 长连接 |
-| 客户端发送 | ✅ | ❌ | ✅ |
-| 服务端发送 | ✅ | ✅ | ✅ |
-| 协议开销 | 高（每次请求头） | 中 | 低（首次握手后） |
-| 适用场景 | REST API | 通知推送 | 聊天、协作 |
-
-<Aside type="tip">
-选择建议：简单数据获取 → HTTP；服务端单向推送 → SSE；双向实时交互 → WebSocket
-</Aside>
-
-## 第一个 HTTP 请求
-
-### 前置要求
-
-- **JDK**: 8 或更高版本
-- **构建工具**: Maven 3.6+ 或 Gradle
-- **依赖**: `feat-core`
-
-### 添加依赖
-
-#### Maven
+### Maven
 
 ```xml title="pom.xml"
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-core</artifactId>
-    <version>${feat.version}</version>
+    <version>2.5.0</version>
 </dependency>
 ```
 
-#### Gradle
+### Gradle
 
 ```groovy title="build.gradle"
-def featVersion = "2.4.3" // 请替换为项目使用的 Feat 版本
-
 dependencies {
-    implementation "tech.smartboot.feat:feat-core:${featVersion}"
+    implementation "tech.smartboot.feat:feat-core:2.5.0"
 }
 ```
 
-<Aside type="note">
-`${feat.version}` 请替换为实际版本。最新版本可在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core) 查看。
-</Aside>
-
-### 编写代码
+## 2. 发送 GET 请求
 
 ```java title="HttpGetDemo.java"
 import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.client.HttpClient;
+import java.util.concurrent.TimeUnit;
 
 public class HttpGetDemo {
-    public static void main(String[] args) {
-        Feat.httpClient("https://smartboot.tech")
-                .get("/feat/")
-                .onSuccess(response -> System.out.println(response.body()))
-                .onFailure(Throwable::printStackTrace)
-                .submit();
+    public static void main(String[] args) throws Exception {
+        HttpClient client = Feat.httpClient("http://localhost:8080");
+        try {
+            String body = client.get("/")
+                    .submit()
+                    .get(5, TimeUnit.SECONDS)
+                    .body();
+            System.out.println(body);
+        } finally {
+            client.close();
+        }
     }
 }
 ```
 
-### 核心概念
+运行 `HttpGetDemo.main()`。如果没有打印 `Hello Feat`，先用 `curl http://localhost:8080/` 检查服务，再核对客户端地址是否包含 `http://`、端口和正确的请求路径。
 
-```
-Feat.httpClient(baseUrl)  →  创建客户端
-        ↓
-    .get(path)            →  定义请求
-        ↓
-    .onSuccess(callback)   →  成功回调
-    .onFailure(callback)   →  失败回调
-        ↓
-    .submit()              →  执行请求
-```
+## 3. 理解异步执行
 
-<Aside type="tip">
-`submit()` 返回 `CompletableFuture<HttpResponse>`，可与其它异步流程组合使用。
-</Aside>
+`get("/")` 设置请求路径，`submit()` 发出请求并返回 `CompletableFuture<HttpResponse>`。示例中的第二个 `get` 让主线程最多等待 5 秒。这个时间只限制等待，不会自动取消请求。
 
-## 继续学习
-
-<CardGrid>
-  <LinkCard
-    title="HTTP 客户端"
-    href="/feat/client/http_client/"
-    description="完整掌握请求头、查询参数、POST JSON、文件上传和响应处理。"
-  />
-  <LinkCard
-    title="SSE 客户端"
-    href="/feat/client/sse_client/"
-    description="处理服务端持续推送的流式事件。"
-  />
-  <LinkCard
-    title="WebSocket 客户端"
-    href="/feat/client/ws_client/"
-    description="建立双向实时通信连接。"
-  />
-</CardGrid>
-
-## 适用场景
-
-Feat 客户端的设计哲学是**简单高效**，采用异步回调模型，适合以下场景：
-
-- **高并发服务端** - 异步非阻塞模型，不会阻塞线程
-- **微服务间通信** - 轻量级，启动快，内存占用低
-- **嵌入式场景** - 不依赖 Spring 等重量级框架
-- **需要精细控制** - 支持流式处理、连接池、代理等高级配置
-
-### 什么时候考虑其他方案
-
-- **需要声明式 HTTP 客户端**（如 Spring 的 `@FeignClient`）→ 考虑 OpenFeign
-- **需要完整的 Reactive Streams 支持**（Mono/Flux）→ 考虑 WebFlux 的 WebClient
-- **团队已深度使用 Spring** 且需要无缝集成 → Spring 生态的客户端集成更好
-
-<Aside type="tip">
-相比 WebFlux 的 `Mono`/`Flux`，Feat 使用标准的 `CompletableFuture`，学习成本更低。如果你需要异步 HTTP 客户端但不想引入复杂的响应式编程模型，Feat 是一个很好的选择。
-</Aside>
-
-## 常见问题
-
-### 连接失败："localhost:8080" 报错
-
-**原因**: `HttpClient(String url)` 需要完整 URL，包含协议头。
-
-**解决**:
-```java
-// ❌ 错误
-new HttpClient("localhost:8080");
-
-// ✅ 正确
-new HttpClient("http://localhost:8080");
-```
-
-### 如何开启调试日志
+在异步处理器中，复用应用管理的 `client`，通过回调处理结果，避免阻塞 I/O 线程。应用退出时再关闭客户端。
 
 ```java
-httpClient.options().debug(true);
+client.get("/")
+        .onSuccess(response -> System.out.println(response.body()))
+        .onFailure(Throwable::printStackTrace)
+        .submit();
 ```
 
-### 异步结果如何转为同步
+## 按通信方式选择客户端
 
-```java
-HttpResponse response = Feat.httpClient("https://api.example.com")
-        .get("/data")
-        .submit()
-        .get();  // 阻塞等待结果
-```
+| 需求 | 教程 |
+| --- | --- |
+| 查询参数、提交 JSON、上传文件 | [HTTP 客户端](/feat/client/http_client/) |
+| 持续接收服务端推送的事件 | [SSE 客户端](/feat/client/sse_client/) |
+| 双向收发实时消息 | [WebSocket 客户端](/feat/client/ws_client/) |
