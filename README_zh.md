@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start--feat-core">30 秒开始体验 ↓</a> ·
+  <a href="#quick-start">30 秒开始体验 ↓</a> ·
   <a href="https://github.com/smartboot/feat/tree/master/demo">浏览完整示例</a> ·
   <a href="README.md">English</a> ·
   <a href="https://smartboot.tech/feat/">官方文档</a> ·
@@ -44,6 +44,8 @@ Feat 想解决的是一个简单的问题：**让运行时保持轻量，把更�
 > **2.5.0 · 2026 年 12 月 19 日** — 支持 OpenAI Responses API，新增孵化中的 Agent Harness，支持 MCP 2025-11-25（兼容 2025-06-18），并增强 HTTP 安全与流式响应。Feat Cloud 方法拦截器存在破坏性变更，升级前请先阅读[版本说明](https://smartboot.tech/feat/guides/version_history/)。
 
 ---
+
+<a id="quick-start"></a>
 
 ## 快速开始 — Feat Core
 
