@@ -49,6 +49,7 @@
 | 30 | 安全与静态资源示例 | WAF 的 HttpHandler 示例错误地使用 Context 字段；BasicAuth Router 示例调用不存在的 Context.write；文档未说明 WAF 根路径放行及静态资源 Handler 的异步入口限制 | HttpHandler 接收 HttpRequest；RouterHandler 接收 Context；WAF.checkUri 对 `/` 直接放行；HttpStaticResourceHandler 同步 handle 直接抛 UnsupportedOperationException，异步入口先 URL 解码再检查穿越片段 | `practices/security.mdx`、`practices/static-files.mdx` | 已回写（2026-11-28；本轮复核） |
 | 31 | Core HttpHandler 示例参数类型 | 日志、部署、测试文档把 `HttpHandler` 的 `HttpRequest` 参数当作 Router 的 `Context`，调用不存在的 `write(...)` | `HttpHandler#handle` 接收 `HttpRequest`，应使用 `request.getResponse().write(...)`；RouterHandler 才接收 `Context` | `practices/logging.mdx`、`practices/deploy-core.mdx`、`practices/testing.mdx` | 已回写（2026-11-28；本轮复核） |
 | 32 | Header 缓存与 PROXY protocol 边界 | 性能页把自定义 Header 名称加到通用 ByteTree；FAQ 容易让人误以为 `proxyProtocolSupport()` 能读取 X-Forwarded-For | Header 名称解析使用 `getHeaderNameByteTree()`；`proxyProtocolSupport()` 安装 PROXY protocol 插件，不解析 HTTP 转发头 | `practices/performance.mdx`、`practices/faq.mdx` | 已回写（2026-11-28；本轮复核） |
+| 33 | 入门示例与 AI 索引 | 仓库索引硬编码旧版本，HTTP、AOT、排错入口已迁移，Core 示例混入输出 | 根 POM、`demo/helloworld/pom.xml` 与 `feat-cloud-starter/pom.xml`，现有 `cloud/http`、`cloud/runtime`、`practices/faq` 页面 | README、llms.txt、AGENTS.md 与各模块快速开始 | 已回写（2026-12-20） |
 
 ## 已确认「不补」的
 

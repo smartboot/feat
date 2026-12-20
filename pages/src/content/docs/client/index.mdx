@@ -1,5 +1,5 @@
 ---
-title: 快速开始
+title: Feat Core 客户端快速开始
 description: 用 Feat HttpClient 发送第一个 HTTP 请求，理解异步回调模型
 sidebar:
   hidden: true
@@ -40,14 +40,14 @@ Feat Core 客户端提供轻量级、高性能的 HTTP/SSE/WebSocket 客户端�
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-core</artifactId>
-    <version>${feat.version}</version>
+    <version>2.5.0</version>
 </dependency>
 ```
 
 #### Gradle
 
 ```groovy title="build.gradle"
-def featVersion = "2.4.3" // 请替换为项目使用的 Feat 版本
+def featVersion = "2.5.0" // 请替换为项目使用的 Feat 版本
 
 dependencies {
     implementation "tech.smartboot.feat:feat-core:${featVersion}"
@@ -55,7 +55,7 @@ dependencies {
 ```
 
 <Aside type="note">
-`${feat.version}` 请替换为实际版本。最新版本可在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core) 查看。
+示例使用 Feat 2.5.0。已有项目请与其他 Feat 模块保持版本一致。最新版本可在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core) 查看。
 </Aside>
 
 ### 编写代码
@@ -74,22 +74,16 @@ public class HttpGetDemo {
 }
 ```
 
-### 核心概念
+### 验证请求
 
-```
-Feat.httpClient(baseUrl)  →  创建客户端
-        ↓
-    .get(path)            →  定义请求
-        ↓
-    .onSuccess(callback)   →  成功回调
-    .onFailure(callback)   →  失败回调
-        ↓
-    .submit()              →  执行请求
-```
+运行 `HttpGetDemo.main()`。请求目标是 `https://smartboot.tech/feat/`，成功回调打印响应体。收到 HTML 时，检查内容是否为目标页面。若触发失败回调，先根据异常检查网络连接和服务地址。
 
-<Aside type="tip">
-`submit()` 返回 `CompletableFuture<HttpResponse>`，可与其它异步流程组合使用。
-</Aside>
+| 调用 | 作用 |
+| --- | --- |
+| `Feat.httpClient(baseUrl)` | 指定含协议的服务地址 |
+| `.get(path)` | 设置请求方法和路径 |
+| `.onSuccess(...)`、`.onFailure(...)` | 注册响应和异常处理逻辑 |
+| `.submit()` | 发出请求，返回 `CompletableFuture<HttpResponse>` |
 
 ## 继续学习
 
@@ -132,17 +126,12 @@ Feat 客户端的设计哲学是**简单高效**，采用异步回调模型，�
 
 ## 常见问题
 
-### 连接失败："localhost:8080" 报错
+### 服务地址缺少协议怎么办？
 
-**原因**: `HttpClient(String url)` 需要完整 URL，包含协议头。
+将协议写在服务地址中，具体路径交给 `.get(...)`。
 
-**解决**:
 ```java
-// ❌ 错误
-new HttpClient("localhost:8080");
-
-// ✅ 正确
-new HttpClient("http://localhost:8080");
+Feat.httpClient("http://localhost:8080").get("/hello").submit();
 ```
 
 ### 如何开启调试日志

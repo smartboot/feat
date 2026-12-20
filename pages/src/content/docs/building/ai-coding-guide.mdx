@@ -5,11 +5,20 @@ sidebar:
   order: 3
 ---
 
-AI 编程助手可以快速生成项目结构、Controller、Service 和数据访问代码。但使用一个不熟悉的框架时，代码“看起来合理”并不代表它真的能编译，更不代表运行时行为符合框架设计。
+本页面向用 Codex、Claude Code 等编程助手开发 **Feat Cloud 业务应用** 的团队。在 Java 代码中调用大模型请看 [Feat AI 快速开始](/feat/ai/)。
 
-Feat Cloud 尤其需要注意这一点。它使用熟悉的 Java 注解组织业务代码，但路由和常规装配由编译期处理器生成；它不是 Spring Boot 的兼容实现。AI 如果只根据 Spring 经验补全代码，很容易生成不存在的注解、错误的配置键，或者遗漏重新构建这一步。
+## 先确定项目版本和任务范围
 
-这篇指南的目标不是让 AI 替开发者做所有决定，而是让 AI **先获取正确的 Feat 知识，再生成代码，并用编译和运行结果证明代码可用**。
+1. 读取项目的 `AGENTS.md` 和 `pom.xml`。如果版本来自父 POM 或依赖管理，用 `mvn dependency:tree -Dincludes=tech.smartboot.feat` 核对实际依赖。
+2. 按下表查找与任务直接相关的页面。先看对应章节和完整代码块，跨模块问题再检索全量文档。
+3. 把验证方法写进任务。修改接口后，分别记录编译结果、生成文件、启动路由、HTTP 状态码和响应正文。不能执行的步骤标明原因。
+
+| 任务 | 首选文档 | 需要核对的细节 |
+| --- | --- | --- |
+| 增加接口 | [HTTP 接口与响应](/feat/cloud/http/) | 控制器前缀、HTTP 方法、参数来源、返回类型 |
+| 注入服务或读取配置 | [Bean](/feat/cloud/bean/)、[环境配置](/feat/cloud/options/) | Bean 名称、setter、配置键和生效阶段 |
+| 修改数据库操作 | [MyBatis](/feat/cloud/mybatis/) | Mapper 注册、事务边界和失败路径 |
+| 解决启动后 404 | [FAQ](/feat/practices/faq/)、[部署](/feat/cloud/deployment/) | 是否生成路由、是否加载服务、打包后是否保留服务文件 |
 
 ## 先给 AI 正确的知识入口
 
@@ -29,7 +38,7 @@ llms 文件由文档站点构建时自动生成。维护文档时应修改对应
 
 可以先把下面这段发给 AI 编程助手：
 
-> 我要使用 Feat Cloud 开发 Java 业务应用。请先阅读 Feat 官方文档索引 https://smartboot.tech/feat/llms.txt，并根据任务继续读取 https://smartboot.tech/feat/llms-full.txt 中相关章节。
+> 我要使用 Feat Cloud 开发 Java 业务应用。请先阅读 Feat 官方文档索引 https://smartboot.tech/feat/llms.txt，再按任务选择专题页。需要跨页查证时检索 https://smartboot.tech/feat/llms-full.txt 。
 >
 > 不要把 Feat Cloud 当成 Spring Boot。开始编码前，先确认当前项目使用的 Feat 版本、依赖和现有代码结构；所有注解、配置键和 API 都必须能在当前版本的官方文档或源码中找到依据。文档没有说明时，不要猜测，先查源码或提出需要确认的问题。
 >

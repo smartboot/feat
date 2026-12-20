@@ -1,5 +1,5 @@
 ---
-title: 快速开始
+title: Feat AI快速开始
 description: 连接一个可用模型，完成第一次对话，并了解 Feat AI 的学习路径
 sidebar:
     hidden: true
@@ -11,7 +11,7 @@ Feat AI 面向已经熟悉 Java 服务端开发、希望把模型能力接入业
 
 ## 编写第一个应用
 
-先准备以下环境：
+选择本地 Ollama 或云端服务中的一种，完成对应示例后直接进入第 4 步。准备以下环境：
 
 - JDK 8+
 - Maven 3.6+
@@ -25,18 +25,18 @@ Feat AI 面向已经熟悉 Java 服务端开发、希望把模型能力接入业
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-ai</artifactId>
-    <version>\${feat.version}</version>
+    <version>2.5.0</version>
 </dependency>
 ~~~
 
-将版本占位符替换为实际使用的 Feat 版本。最新发布版本可在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-ai) 查看。
+已有项目请与其他 Feat 模块保持版本一致。最新发布版本可在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-ai) 查看。
 
 ### 2. 连接本地 Ollama
 
 先确认 Ollama 服务已经启动，并且本地存在可用模型：
 
 ~~~shell
-ollama run qwen2.5:7b
+ollama pull qwen2.5:7b
 ~~~
 
 创建 HelloFeatAI.java：
@@ -61,7 +61,7 @@ public class HelloFeatAI {
 
 本地 Ollama 直接访问本机服务，不需要配置云端 API Key。
 
-### 3. 连接云端模型
+### 3. 连接云端模型（与本地方案二选一）
 
 Feat AI 默认使用 Gitee AI 的 OpenAI 兼容接口。先将 API Key 放入环境变量：
 

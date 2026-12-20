@@ -46,6 +46,8 @@ Feat Cloud 的注解长得很像 Spring Boot，但**工作方式不同**：没�
 
 ## 最小可运行工程（Feat Cloud）
 
+下面保留 JDK 8 与 Feat 2.4.2 的历史实测示例。新建项目请先看[当前 Cloud 快速开始](pages/src/content/docs/cloud/index.mdx)，已有项目以实际依赖版本为准。
+
 `pom.xml`——**一个依赖就够**。`feat-cloud-starter` 会传递引入运行期的 `feat-cloud` 与编译期的 `feat-cloud-aot`（注解处理器），缺了它 Controller 不会被转成可加载的 `CloudService`：
 
 ```xml
@@ -206,7 +208,7 @@ grep -rlnE "关键词" --include=*.java feat-core/src feat-cloud/src feat-cloud-
 - Session 与 Redis 会话：https://smartboot.tech/feat/cloud/session/
 - 业务缓存：https://smartboot.tech/feat/cloud/cache/
 - 从 Spring Boot 迁移：https://smartboot.tech/feat/practices/from-spring/
-- 报错排查：https://smartboot.tech/feat/cloud/troubleshooting/
+- 报错排查：https://smartboot.tech/feat/practices/faq/
 - Feat Core 路由：https://smartboot.tech/feat/server/router/
 
 ## 修改 Feat 本身时的约束

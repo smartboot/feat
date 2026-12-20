@@ -1,28 +1,136 @@
 ---
-title: 快速开始
-description: 用 Feat Cloud 写出第一个注解式 Web 应用，理解整体学习路径
+title: Feat Cloud 快速开始
+description: 用 Maven 创建 Feat Cloud 应用，编译生成路由，启动服务并用 curl 验证 GET /hello。附生成代码缺失和 404 的排查方法。
 sidebar:
   hidden: true
 ---
 
+用两个文件实现一个接口。请求 `GET /hello`，预期得到 HTTP 200 和正文 `hello Feat Cloud`。
+
+准备 [JDK 8+ 和 Maven 3.6+](/feat/guides/system-requirements/)，确认本机 8080 端口空闲。以下示例使用 Feat 2.5.0。企业使用 Feat Cloud 需通过[项目赞助](/feat/sponsors/)获取 Feat Cloud License。
+
+## 1. 创建 Maven 项目
+
+在空目录中创建 `pom.xml`。已有项目请保留原有构建配置，检查依赖版本和注解处理器即可。
+
+```xml title="pom.xml"
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>demo</groupId>
+    <artifactId>hello-feat</artifactId>
+    <version>1.0.0</version>
+
+    <properties>
+        <feat.version>2.5.0</feat.version>
+        <maven.compiler.source>8</maven.compiler.source>
+        <maven.compiler.target>8</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <dependencies>
+        <dependency>
+            <groupId>tech.smartboot.feat</groupId>
+            <artifactId>feat-cloud-starter</artifactId>
+            <version>${feat.version}</version>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+                <configuration>
+                    <annotationProcessorPaths>
+                        <path>
+                            <groupId>tech.smartboot.feat</groupId>
+                            <artifactId>feat-cloud-aot</artifactId>
+                            <version>${feat.version}</version>
+                        </path>
+                    </annotationProcessorPaths>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>
+```
+
+`feat-cloud-starter` 会引入运行时的 `feat-cloud` 和编译期的 `feat-cloud-aot`。这里显式指定处理器路径，让 Maven 在编译时执行代码生成。已有项目如果配置了其他处理器，请在原列表中追加 Feat AOT。
+
+## 2. 声明 GET 接口
+
+创建目录 `src/main/java/demo`，将以下内容保存为 `Bootstrap.java`。
+
+```java title="src/main/java/demo/Bootstrap.java"
+package demo;
+
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+import tech.smartboot.feat.cloud.annotation.RequestMethod;
+
+@Controller
+public class Bootstrap {
+
+    @RequestMapping(value = "/hello", method = RequestMethod.GET)
+    public String helloWorld() {
+        return "hello Feat Cloud";
+    }
+
+    public static void main(String[] args) {
+        FeatCloud.cloudServer().listen();
+    }
+}
+```
+
+`main` 启动服务。`@Controller` 没有指定前缀，所以方法上的 `/hello` 就是完整路径。省略 `method` 会允许所有 HTTP 方法，这里显式限定为 GET。
+
+## 3. 编译并启动
+
+在 `pom.xml` 所在目录执行以下命令。第一条命令生成并编译路由，第二条运行入口类。也可以在编译后用 IDE 运行 `demo.Bootstrap.main()`。
+
+```bash
+mvn clean compile
+mvn org.codehaus.mojo:exec-maven-plugin:3.5.0:java -Dexec.mainClass=demo.Bootstrap
+```
+
+在启动日志中查找 `/hello` 对应的 `Bootstrap@helloWorld`。保持服务运行，在另一个终端验证。
+
+## 4. 验证响应
+
+```bash
+curl -i http://localhost:8080/hello
+```
+
+检查状态行和正文，响应头在这里省略。
+
+```text
+HTTP/1.1 200 OK
+
+hello Feat Cloud
+```
+
 ![最小 Feat Cloud 应用从编写到浏览器成功响应的流程插画](./img/index_1.png)
 
-Feat Cloud 是 Feat 面向 Java 业务应用开发的核心入口。它把 Controller、Bean、依赖注入和 HTTP 服务组织在一套注解式开发模型中，适合希望保持 Java 开发习惯、同时减少运行时框架装配工作的团队。
+## 没有得到预期结果？
 
-## 为什么考虑 Feat Cloud
+| 现象 | 先检查什么 |
+| --- | --- |
+| 编译成功，启动时没有路由 | 查看 `target/generated-sources/annotations/` 下是否有 `FeatApplication*.java`。缺失时检查处理器路径和 Maven 编译日志。 |
+| 连接失败 | 确认服务进程仍在运行，查看日志中的监听端口和端口占用错误。 |
+| 服务返回 404 | 对照启动日志检查请求路径、控制器前缀和方法。只有打包后失败时检查 [CloudService 服务发现文件](/feat/cloud/deployment/)。 |
+| 修改注解或 `feat.yml` 后仍是旧行为 | 停止旧进程，重新执行第 3 步。重启旧包会继续使用旧的生成结果。 |
 
-选择一个 Web 框架，不只是选择一组注解。它还决定了应用如何启动、对象如何连接、请求如何进入业务代码，以及团队需要维护怎样的运行时环境。
+更多问题见[常见问题与故障排查](/feat/practices/faq/)。
 
-Feat Cloud 的设计重点是：
+## 下一步
 
-- **熟悉的业务代码结构。** 使用 Controller 接收 HTTP 请求，用 Bean 组织 Service 和其他业务对象，通过字段注入建立依赖。开发者可以把精力放在业务边界，而不是手工拼接请求分发。
-- **把常规装配前移到编译期。** `feat-cloud-starter` 的注解处理器会生成路由和常规 Bean 装配代码。运行时加载生成结果，不需要为这些路径重新扫描注解。
-- **不依赖 Servlet 容器模型。** Cloud 建立在 Feat Core 的 HTTP Server 之上，不需要引入 Tomcat 这类 Servlet 容器才能处理请求。
-- **为 AI 应用保留组合空间。** Feat Cloud 依赖 Feat AI；当业务需要模型对话、流式输出或工具协作时，可以在同一技术体系中接入这些能力。
-
-如果你计划借助 Claude Code、Codex 等 AI 编程助手构建应用，可以先阅读[使用 AI 开发 Feat Cloud 应用](/feat/building/ai-coding-guide/)。其中包含官方知识入口、项目级 AGENTS.md 模板，以及从生成代码到编译和接口验证的工作流程。
-
-这并不意味着 Feat Cloud 是 Spring Boot 的完全替代品。它没有照搬 Spring 的全部扩展点和生态，编译期配置也意味着修改相关注解或配置后需要重新构建。迁移前应先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)并核对项目依赖。
+- 为接口增加参数和 JSON 响应，阅读 [HTTP 接口与响应](/feat/cloud/http/)。
+- 将业务逻辑拆到 Service，跟做[任务管理 API](/feat/building/first-business-application/)。
+- 了解路由如何生成和加载，阅读[编译期工作模型](/feat/cloud/runtime/)。
+- 让编程助手参与开发，使用[应用项目模板与验证流程](/feat/building/ai-coding-guide/)。
+- 评估上线条件，查看[生产环境部署架构与运维实践](/feat/cloud/production-architecture/)。
 
 ## 模块关系与工作边界
 
@@ -48,103 +156,8 @@ Feat Cloud 值得优先评估的场景包括：
 - 团队愿意接受编译期生成和相应的构建流程，并且不依赖大量 Spring 专属扩展。
 - 业务需要在 Java 服务中组合 HTTP、模型调用和工具能力。
 
-如果项目深度依赖 Spring Security、Spring Cloud 或大量 Spring Boot Starter，迁移成本可能高于收益。建议先选一个边界清楚的模块做验证，不要只凭基准数字决定整体迁移。
+如果项目深度依赖 Spring Security、Spring Cloud 或大量 Spring Boot Starter，迁移成本可能高于收益。可先对照[从 Spring Boot 迁移](/feat/practices/from-spring/)。建议先选一个边界清楚的模块做验证，不要只凭基准数字决定整体迁移。
 
 ## 授权方式
 
 Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 赞助完成后联系项目方办理 License，适用范围与使用方式以实际发放的授权信息为准。请在项目技术评估阶段一并确认授权安排，具体流程见[赞助支持](/feat/sponsors/)。
-
-## 一个最小应用
-
-最终效果很小：访问 `http://localhost:8080/hello` 返回 `hello Feat Cloud`。但这条链路会经过 Feat Cloud 最重要的机制：编译期扫描注解、生成服务代码、启动时注册路由。
-
-需要 JDK 8+ 和 Maven 3.6+，详见[系统要求](/feat/guides/system-requirements/)。
-
-## 添加依赖
-
-在 `pom.xml` 中加入：
-
-```xml title="pom.xml"
-<!--运行期依赖-->
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud</artifactId>
-    <version>${feat.version}</version>
-</dependency>
-
-<!--编译期生成代码-->
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud-starter</artifactId>
-    <version>${feat.version}</version>
-    <scope>provided</scope>
-</dependency>
-```
-
-将 `${feat.version}` 替换为同一个已发布版本，版本号见 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。
-
-这里有一个容易忽略的分工：`feat-cloud` 是运行期依赖，`feat-cloud-starter` 负责在编译期生成代码。如果少了后者，Controller 不会被转成可加载的 `CloudService`。
-
-## 编写入口和控制器
-
-创建 `Bootstrap.java`：
-
-```java title="Bootstrap.java"
-import tech.smartboot.feat.cloud.FeatCloud;
-import tech.smartboot.feat.cloud.annotation.Controller;
-import tech.smartboot.feat.cloud.annotation.RequestMapping;
-
-@Controller
-public class Bootstrap {
-
-    @RequestMapping("/hello")
-    public String helloWorld() {
-        return "hello Feat Cloud";
-    }
-
-    public static void main(String[] args) {
-        FeatCloud.cloudServer().listen();
-    }
-}
-```
-
-这个类同时承担两个角色：`main` 方法是应用启动入口；`@Controller` 和 `@RequestMapping` 让编译器知道这里有一个 HTTP 路由。在真实项目里，你通常会把启动类和 Controller 拆开。这里合在一起，是为了让第一条链路尽量短。
-
-## 编译、运行并验证
-
-先执行 Maven 编译，确保注解处理器生成代码：
-
-```bash
-mvn clean compile
-```
-
-然后运行 `Bootstrap.main()`。如果使用 IDE 直接运行，请确认 IDE 的构建过程会触发 Maven 注解处理器；生成代码没有更新时，优先用上面的命令重新编译。
-
-控制台出现路由注册信息，说明路由已注册：
-
-```text
-Feat Router:
- |-> /hello ==> Bootstrap@helloWorld
-http://0.0.0.0:8080/
-```
-
-访问 `http://localhost:8080/hello`，或执行：
-
-```bash
-curl -i http://localhost:8080/hello
-```
-
-预期响应：
-
-```http
-HTTP/1.1 200 OK
-Content-Type: text/plain; charset=utf-8
-
-hello Feat Cloud
-```
-
-准备评估企业部署时，可以继续阅读[生产环境部署架构与运维实践](/feat/cloud/production-architecture/)，从单实例、多实例状态共享、数据库事务到日志与健康检查，了解框架能力和应用工程责任的边界。
-
-到这里，你已经跑通了 Feat Cloud 的基本闭环。接下来可以先读[HTTP 接口与响应](/feat/cloud/http/)，完整理解请求绑定和响应处理；再沿着[构建第一个业务应用](/feat/building/first-business-application/)把 Controller、Bean 和 Service 组合起来。想了解注解如何变成运行时服务，再阅读[编译期工作模型](/feat/cloud/runtime/)。
-
-如果你来自 Spring Boot，[从 Spring Boot 迁移](/feat/practices/from-spring/)提供了一张注解与配置的对照地图，可以和主线教程并行阅读。

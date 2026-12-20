@@ -5,12 +5,16 @@
 ## 官方知识来源
 
 - 文档索引：https://smartboot.tech/feat/llms.txt
+- HTTP 路由、参数与响应：https://smartboot.tech/feat/cloud/http/
+- Bean 与依赖注入：https://smartboot.tech/feat/cloud/bean/
+- 配置与环境：https://smartboot.tech/feat/cloud/options/
+- 故障排查：https://smartboot.tech/feat/practices/faq/
 - 全量文档：https://smartboot.tech/feat/llms-full.txt
 - Feat Cloud 快速开始：https://smartboot.tech/feat/cloud/
 - 第一个业务应用：https://smartboot.tech/feat/building/first-business-application/
 - AI 辅助开发指南：https://smartboot.tech/feat/building/ai-coding-guide/
 
-先查官方文档，再按需查当前版本源码。不要根据 Spring Boot、Spring MVC 或其他框架的经验推断 Feat API。文档和源码都无法确认时，明确指出未知，不要编造注解、方法、配置键或依赖。
+按任务先查对应专题，跨页问题再检索全量文档。官方文档没有说明时，查当前版本源码。不要根据 Spring Boot、Spring MVC 或其他框架的经验推断 Feat API。文档和源码都无法确认时，明确指出未知，不要编造注解、方法、配置键或依赖。
 
 ## 产品与授权边界
 

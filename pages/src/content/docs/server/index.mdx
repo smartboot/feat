@@ -1,5 +1,5 @@
 ---
-title: 快速开始
+title: Feat Core 服务端快速开始
 description: 从零开始构建 Feat HTTP 服务，理解请求处理模型，掌握路由、异步和配置
 sidebar:
   hidden: true
@@ -27,12 +27,12 @@ Feat Core 服务端适合需要直接操作 HTTP 协议、精确控制每个字�
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-core</artifactId>
-    <version>${feat.version}</version>
+    <version>2.5.0</version>
 </dependency>
 ```
 
 <Aside>
-`${feat.version}` 请替换为实际版本。最新版本可以在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core) 查看。
+示例使用 Feat 2.5.0。已有项目请与其他 Feat 模块保持版本一致。最新版本可以在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core) 查看。
 </Aside>
 
 ### 2. 编写服务
@@ -61,16 +61,13 @@ public class HelloFeat {
 
 #### curl
 
-```shell
-        curl -i http://localhost:8080
-        HTTP/1.1 200 OK
-        Server: feat
-        Content-Type: text/html; charset=utf-8
+运行 `HelloFeat.main()` 后，在另一个终端执行以下命令。
 
-        Hello Feat
-        ```
+```bash
+curl -i http://localhost:8080/
+```
 
-看到 `Hello Feat` 说明依赖、服务和链路都正常。
+预期状态为 HTTP 200，正文为 `Hello Feat`。
 
 ### 自定义响应
 
@@ -94,16 +91,15 @@ public class HelloWorld {
 
 #### curl
 
-```shell
-        curl -i http://localhost:8081
-        HTTP/1.1 200 OK
-        Server: feat
-        Content-Type: text/html; charset=utf-8
+运行 `HelloWorld.main()` 后，在另一个终端执行以下命令。
 
-        Hello World
-        ```
+```bash
+curl -i http://localhost:8081/
+```
 
-Feat Core 的模型：创建服务 → 注册处理器 → 启动监听。
+预期状态为 HTTP 200，正文为 `Hello World`。
+
+两个示例分别监听 8080 和 8081。访问自定义处理器时请使用 8081。
 
 ## 下一步：配置你的服务
 

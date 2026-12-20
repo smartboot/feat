@@ -1,41 +1,35 @@
 # Feat
 
-> Feat 是面向 Java 应用开发的技术体系（JDK 8+）。如果目标是构建业务 Web 应用，建议从 Feat Cloud 开始：它以编译期代码生成组织 Controller、Bean 与常规装配，不依赖 Servlet 容器模型；Feat AI 与 Feat Core 提供底层模型交互和 HTTP 运行能力。Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业通过赞助获取 Feat Cloud License。
+> Feat 是支持 JDK 8+ 的 Java Web 框架。Feat Cloud 用注解描述路由和 Bean，在编译期生成常规装配代码。Feat Core 提供 HTTP 服务端与客户端。Feat AI 用于应用内的模型调用。Core 与 AI 采用 Apache 2.0，企业使用 Cloud 需通过[项目赞助](https://smartboot.tech/feat/sponsors/)获取 Feat Cloud License。
 
-本文件只做**入口索引**，不复制正文。文档正文以站点的 llms-full.txt 为唯一来源，避免同一份内容在仓库里出现第二份副本。
+先确认目标项目的 Feat 版本，再按任务读取专题。仓库版本见 [pom.xml](./pom.xml)，最小应用的依赖版本见 [demo/helloworld/pom.xml](./demo/helloworld/pom.xml)。已有项目以实际解析的依赖为准。
 
-## 机器可读文档
+## 先区分开发场景
+
+- [开发 Cloud 业务应用](https://smartboot.tech/feat/building/ai-coding-guide/): 使用[应用 AGENTS.md 模板](./pages/public/feat-cloud-AGENTS.md)，按项目约定验证。
+- [修改 Feat 框架](./AGENTS.md): 阅读[文档缺口台账](./pages/DOCS_GAPS.md)和 [MDX 源文件](./pages/src/content/docs/)。
+- [调用模型与 Agent](https://smartboot.tech/feat/ai/): Java 应用通过 Feat AI 发起模型请求。
+- [手写服务端路由](https://smartboot.tech/feat/server/router/): 使用 Feat Core Router 与 Handler。
+- [调用 HTTP 服务](https://smartboot.tech/feat/client/): 使用 Feat Core 客户端处理异步响应。
+
+## Feat Cloud 任务索引
+
+- [快速开始](https://smartboot.tech/feat/cloud/): 依赖、启动入口、GET /hello 和预期响应
+- [HTTP 接口](https://smartboot.tech/feat/cloud/http/): @RequestMapping、@Param、@PathParam、JSON 和 RestResult
+- [Bean 与注入](https://smartboot.tech/feat/cloud/bean/): @Bean、@Autowired、setter 和生命周期
+- [环境配置](https://smartboot.tech/feat/cloud/options/): feat.yml、Profile 和运行时占位符
+- [AOT](https://smartboot.tech/feat/cloud/runtime/): 编译期生成与 CloudService 加载
+- [任务管理 API](https://smartboot.tech/feat/building/first-business-application/): Controller、Service 和 Bean
+- [Feat Plus 案例](https://smartboot.tech/feat/building/feat-plus-case/): 登录、权限和审计
+- [MyBatis](https://smartboot.tech/feat/cloud/mybatis/): Mapper 与事务边界
+- [Session](https://smartboot.tech/feat/cloud/session/): 请求状态和 Redis 会话
+- [业务缓存](https://smartboot.tech/feat/cloud/cache/): 内存与 Redis 实现
+- [部署](https://smartboot.tech/feat/cloud/deployment/): Fat Jar、服务发现文件与 Native Image
+- [Spring Boot 迁移](https://smartboot.tech/feat/practices/from-spring/): 注解差异和配置边界
+- [故障排查](https://smartboot.tech/feat/practices/faq/): 路由 404、配置未生效和打包问题
+
+## 站点构建生成的文档
 
 - [文档索引](https://smartboot.tech/feat/llms.txt): 按主题分组的全部文档目录
 - [全量文档](https://smartboot.tech/feat/llms-full.txt): 完整正文，适合直接作为上下文
 - [精简文档](https://smartboot.tech/feat/llms-small.txt): 去掉示例细节的压缩版
-
-## 仓库内
-
-- [AGENTS.md](./AGENTS.md): 用 Feat 写代码的规则，含 Spring 习惯会踩的 12 个坑、最小可运行工程、校验清单、文档优先的取证顺序
-- [pages/DOCS_GAPS.md](./pages/DOCS_GAPS.md): 文档缺口台账。动工前先查，收工前回写
-- [demo/helloworld](./demo/helloworld): 最小 Feat Cloud 工程
-- [demo/mybatis](./demo/mybatis): 数据库访问示例
-- [demo/feat-plus](./demo/feat-plus): 前后端一体的完整示例
-- [pages/src/content/docs](./pages/src/content/docs): 文档源文件（Astro MDX）
-
-## 按任务找文档
-
-- 开始构建业务应用：https://smartboot.tech/feat/cloud/
-- 完成第一个业务应用：https://smartboot.tech/feat/building/first-business-application/
-- 阅读完整后台案例（Feat Plus）：https://smartboot.tech/feat/building/feat-plus-case/
-- 写 HTTP 接口：https://smartboot.tech/feat/cloud/controller/
-- 依赖注入与生命周期：https://smartboot.tech/feat/cloud/bean/
-- 数据库与事务：https://smartboot.tech/feat/cloud/mybatis/
-- 配置与环境：https://smartboot.tech/feat/cloud/options/
-- 部署与交付：https://smartboot.tech/feat/cloud/deployment/
-- 从 Spring Boot 迁移：https://smartboot.tech/feat/practices/from-spring/
-- 报错排查：https://smartboot.tech/feat/cloud/troubleshooting/
-- 直接控制 HTTP 请求处理：https://smartboot.tech/feat/server/
-- 在 Java 应用中使用模型与 Agent：https://smartboot.tech/feat/ai/
-- AOT 与编译期生成原理：https://smartboot.tech/feat/appendix/aot/
-
-## 版本
-
-- 最新发布版：2.4.2（Maven Central：`tech.smartboot.feat:feat-cloud`）
-- 仓库内开发版：见 `pom.xml`

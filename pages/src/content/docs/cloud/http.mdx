@@ -5,9 +5,20 @@ sidebar:
   order: 2
 ---
 
-Feat Cloud 的 HTTP 开发可以从一个简单的约定开始：用 `@Controller` 声明控制器，用 `@RequestMapping` 声明接口。请求进入方法后，参数由框架绑定；方法返回后，结果再被写入 HTTP 响应。
+本页使用 Feat Cloud 的注解路由。先按[快速开始](/feat/cloud/)启动应用，再添加下面的 `UserController`。手写 Handler 的项目请查 [Feat Core Router](/feat/server/router/)。
 
-这一章把请求的入口和出口放在一起讲。因为对业务开发者来说，它们本来就是同一条链路：**客户端发来什么，业务方法如何接收，方法返回什么，客户端最终得到什么。**
+## 参数绑定速查
+
+下表假设控制器前缀为 `@Controller("users")`。每个方法都用 `@RequestMapping` 声明路径和 HTTP 方法。
+
+| 请求中的值 | 方法路径 | Java 参数 | 注意事项 |
+| --- | --- | --- | --- |
+| `GET /users/42` 中的 `42` | `/:userId` | `@PathParam("userId") String userId` | 名称与路径占位符一致 |
+| `GET /users/search?page=2` 中的页码 | `/search` | `@Param("page") Integer page` | 可选参数用包装类型，处理缺省值 |
+| 表单或 JSON 中的 `username` | `/` | `@Param("username") String username` | 请求头需匹配实际的请求体格式 |
+| 整个 JSON 对象 | `/` | `User user` | 使用 `application/json`，直接声明 POJO |
+
+后文的方法片段放在控制器内，按需从 `tech.smartboot.feat.cloud.annotation` 导入 `Param` 和 `PathParam`。同一路径和 HTTP 方法的不同写法请分别试验。
 
 ## 从一个接口开始
 
@@ -42,6 +53,8 @@ Feat Router:
 ```bash
 curl -i http://localhost:8080/users/hello
 ```
+
+预期状态为 HTTP 200，正文为 `hello controller`。
 
 `@Controller` 的 `value` 是控制器下所有接口的路径前缀。比如控制器路径为 `api/v1`、方法路径为 `/users`，最终路径就是 `/api/v1/users`。控制器路径为空时，方法路径就是完整路径。
 
@@ -90,6 +103,12 @@ Feat Cloud 支持冒号和花括号两种路径写法：
 
 两种形式等价。路径参数目前支持 `String`、`int` / `Integer` 和 `long` / `Long`；数值转换失败时使用 `0` 作为默认值，其他类型暂不支持。
 
+```bash
+curl -i http://localhost:8080/users/42
+```
+
+预期正文为 `用户ID: 42`。
+
 ### JSON 请求体
 
 创建或更新资源时，通常把数据放在 JSON 请求体中。Controller 方法可以直接声明一个自定义 POJO 参数，不需要额外注解：
@@ -121,6 +140,8 @@ curl -X POST http://localhost:8080/users/ \
   -H 'Content-Type: application/json' \
   -d '{"username":"Bob","role":"admin"}'
 ```
+
+预期正文为 `created user: Bob`。
 
 ### HTTP 方法
 
