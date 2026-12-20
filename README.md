@@ -1,4 +1,4 @@
-# <img src="pages/public/feat-mark.svg" width="52" height="52" alt="Feat logo"/> Feat
+# <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-mark.svg" width="52" height="52" alt="Feat logo"/> Feat
 
 **A lightweight Java framework for HTTP services and AI applications.**
 
