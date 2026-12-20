@@ -39,7 +39,7 @@ public class RouterQuickStart {
 ```java
 router.route("/articles", "GET", ctx -> ctx.Response.write("Article list"));
 router.route("/articles", "POST", ctx -> {
-    ctx.Response.setHttpStatus(201);
+    ctx.Response.setHttpStatus(201, "Created");
     ctx.Response.write("Article created");
 });
 router.route("/preview", new String[]{"GET", "POST"},
@@ -116,7 +116,7 @@ router.addInterceptor("/admin/*", (context, future, chain) -> {
     String token = context.Request.getHeader("X-Token");
 
     if (!"expected-token".equals(token)) {
-        context.Response.setHttpStatus(403);
+        context.Response.setHttpStatus(403, "Forbidden");
         context.Response.write("Forbidden");
         return;
     }
@@ -189,16 +189,14 @@ router.route("/report", new RouterHandler() {
                 try {
                     String report = "Report ready"; // 替换为实际的报表查询
                     context.Response.write(report);
-                } catch (Exception e) {
-                    context.Response.setHttpStatus(500);
-                    context.Response.write("Internal error");
-                } finally {
                     future.complete(null);
+                } catch (Exception e) {
+                    future.completeExceptionally(e);
+                    return;
                 }
             });
         } catch (RejectedExecutionException e) {
-            context.Response.setHttpStatus(503);
-            context.Response.write("Service unavailable");
+            context.Response.setHttpStatus(503, "Service Unavailable");
             future.complete(null);
         }
     }
@@ -230,7 +228,7 @@ router.route("/profile", context -> {
     String user = session.get("user");
 
     if (user == null) {
-        context.Response.setHttpStatus(401);
+        context.Response.setHttpStatus(401, "Unauthorized");
         context.Response.write("Please login");
         return;
     }
