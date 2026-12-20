@@ -1,137 +1,75 @@
----
-const code = [
-  '<span class="tok-annotation">@Controller</span>',
-  '<span class="tok-keyword">public class</span> HelloController {',
-  '    <span class="tok-annotation">@RequestMapping</span>(<span class="tok-string">"/hello"</span>)',
-  '    <span class="tok-keyword">public</span> <span class="tok-type">String</span> hello() {',
-  '        <span class="tok-keyword">return</span> <span class="tok-string">"Hello Feat"</span>;',
-  '    }',
-  '}'
-];
----
-<main class="feat-home" id="main-content">
-  <section class="hero">
-    <div class="hero-inner">
-      <div class="hero-copy">
-        <p class="eyebrow">JAVA APPLICATION FRAMEWORK</p>
-        <h1>让 Java 应用<br />更轻，也更从容。</h1>
-        <p class="lead">熟悉的开发方式，轻量的运行时。</p>
-        <a class="button" href="/feat/guides/">认识 Feat <span>↗</span></a>
-      </div>
-      <div class="hero-visual" aria-label="Java Controller 代码示例">
-        <svg class="orbit-art" viewBox="0 0 680 360" aria-hidden="true">
-          <defs>
-            <linearGradient id="orbitStroke" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#f6c9a4" stop-opacity=".08"/><stop offset=".48" stop-color="#e99a5d" stop-opacity=".58"/><stop offset="1" stop-color="#f6d9c1" stop-opacity=".08"/></linearGradient>
-            <radialGradient id="orbitGlow"><stop stop-color="#fff5e9"/><stop offset=".35" stop-color="#f6a15c"/><stop offset="1" stop-color="#e77b2b" stop-opacity="0"/></radialGradient>
-            <filter id="orbitBlur"><feGaussianBlur stdDeviation="5"/></filter>
-          </defs>
-          <path d="M18 235C-4 150 115 88 235 28S480-24 625 31" fill="none" stroke="url(#orbitStroke)" stroke-width="3"/>
-          <path d="M40 282C85 350 205 315 285 238S455 75 650 93" fill="none" stroke="url(#orbitStroke)" stroke-width="2.5"/>
-          <path d="M85 320C-5 250 80 168 194 145S410 160 566 8" fill="none" stroke="#f4c8a6" stroke-opacity=".35" stroke-width="2"/>
-          <path d="M145 340C88 278 148 204 251 142S468 22 584 18" fill="none" stroke="#efbd96" stroke-opacity=".24" stroke-width="4"/>
-          <circle cx="90" cy="224" r="24" fill="#f4a15f" opacity=".32" filter="url(#orbitBlur)"/>
-          <circle cx="90" cy="224" r="10" fill="url(#orbitGlow)"/><circle cx="90" cy="224" r="3.2" fill="#fff8ee"/>
-        </svg>
-        <div class="editor">
-          <div class="editor-head"><span class="lights"><i></i><i></i><i></i></span><b>HelloController.java</b><small>JAVA</small></div>
-          <div class="editor-body">
-            {code.map((line, i) => <div class="code-row"><span>{i + 1}</span><code set:html={line} /></div>)}
-          </div>
+<div class="feat-home">
+  <header class="wrap">
+    <a class="brand" href="/feat/"><img src="/feat/feat-mark.svg" width="36" height="36" alt="" />Feat</a>
+    <nav id="links" aria-label="首页导航">
+      <a href="/feat/guides/">开发文档</a>
+      <a href="/feat/building/ai-coding-guide/">AI 辅助开发</a>
+      <a href="#performance">性能测试</a>
+      <a href="/feat/sponsors/">赞助支持</a>
+    </nav>
+    <a class="github" href="https://github.com/smartboot/feat">
+      <svg viewBox="0 0 24 24" width="20" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.15c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.06-.73.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.72 1.27 3.38.97.1-.75.41-1.27.74-1.56-2.58-.3-5.29-1.29-5.29-5.74 0-1.27.46-2.31 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.19a11.1 11.1 0 0 1 5.82 0c2.22-1.5 3.2-1.19 3.2-1.19.64 1.6.24 2.78.12 3.08.74.81 1.2 1.85 1.2 3.12 0 4.46-2.72 5.44-5.3 5.74.42.36.79 1.06.79 2.14v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg>
+      GitHub <span>↗</span>
+    </a>
+    <button class="menu" aria-label="导航菜单" aria-controls="links" aria-expanded="false"><i></i><i></i></button>
+  </header>
+  <main id="main-content">
+    <section class="hero wrap">
+      <div class="intro">
+        <p class="label">JAVA WEB FRAMEWORK</p>
+        <h1>让 Java 应用<br/><em>轻装上阵。</em></h1>
+        <p class="lead">用熟悉的注解写业务，在编译期生成路由和装配代码。<br/>从 HTTP 服务到 AI 应用，使用同一套 Java 框架。</p>
+        <div class="actions">
+          <a class="primary" href="/feat/cloud/">快速开始 <span>→</span></a>
+          <a class="outline" href="/feat/guides/"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>阅读文档</a>
         </div>
       </div>
-    </div>
-  </section>
-
-  <section class="workflow">
-    <div class="workflow-inner">
-      <div class="workflow-intro">
-        <h2>从代码到运行。</h2>
-        <p>编译期生成，让应用更轻。</p>
-        <a href="/feat/cloud/runtime/">理解编译期模型 <span>→</span></a>
+      <canvas class="silk" width="1500" height="1200" aria-hidden="true"></canvas>
+    </section>
+    <section class="modules wrap" aria-label="选择 Feat 模块">
+      <a href="/feat/cloud/">
+        <svg viewBox="0 0 40 40"><path d="M12 31h17a8 8 0 0 0 0-16 11 11 0 0 0-21 3 7 7 0 0 0 4 13Z"/><path d="m15 23 5-5 5 5m-5-4v9"/></svg>
+        <h2>Feat Cloud</h2><span>↗</span>
+        <p>通过 Controller 和 Bean 组织业务，在编译期生成应用代码。</p>
+      </a>
+      <a href="/feat/server/">
+        <svg viewBox="0 0 40 40"><path d="m20 5 16 8-16 8-16-8zM4 20l16 8 16-8M4 27l16 8 16-8"/></svg>
+        <h2>Feat Core</h2><span>↗</span>
+        <p>构建 HTTP 服务端和异步客户端，直接控制请求与响应。</p>
+      </a>
+      <a href="/feat/ai/">
+        <svg viewBox="0 0 40 40"><path d="M17 6Q19 20 32 22 19 24 17 37 15 24 2 22 15 20 17 6ZM31 3q1 6 7 7-6 1-7 7-1-6-7-7 6-1 7-7Z"/></svg>
+        <h2>Feat AI</h2><span>↗</span>
+        <p>接入大模型，处理流式对话，让 Agent 调用业务工具。</p>
+      </a>
+    </section>
+    <section class="split wrap">
+      <div>
+        <p class="label">FEAT CLOUD</p>
+        <h2>写下接口，<br/>编译时生成路由。</h2>
+        <p>用注解声明一个 HTTP 接口。编译时，Feat Cloud 生成路由和常规 Bean 装配代码，启动时直接加载生成结果。</p>
+        <a href="/feat/cloud/runtime/">了解编译期模型 →</a>
       </div>
-      <div class="step" data-reveal><div class="step-icon laptop"><svg viewBox="0 0 48 48"><rect x="7" y="7" width="34" height="27" rx="3"/><path d="M3 39h42l-3 4H6zM17 17l-5 4 5 4m14-8 5 4-5 4m-5-10-4 13"/></svg></div><b>业务代码</b><small>Controller · Bean</small></div>
-      <span class="arrow">→</span>
-      <div class="step" data-reveal><div class="step-icon"><svg viewBox="0 0 48 48"><path d="M24 5l4 3 5-1 2 5 5 3-2 5 2 5-5 3-2 5-5-1-4 3-4-3-5 1-2-5-5-3 2-5-2-5 5-3 2-5 5 1z"/><circle cx="24" cy="22" r="7"/></svg></div><b>编译期处理</b><small>生成所需元数据</small></div>
-      <span class="arrow">→</span>
-      <div class="step"><div class="step-icon"><svg viewBox="0 0 48 48"><path d="M27 7c7-4 13-3 15-3 0 3 1 9-3 16L25 34l-11-1-1-11z"/><circle cx="30" cy="15" r="4"/><path d="M13 24 6 31l1 8 8 1 7-7M20 35l-2 8M11 26l-8 2"/></svg></div><b>轻量运行</b><small>快速启动与执行</small></div>
-    </div>
-  </section>
-
-  <section class="architecture">
-    <div class="architecture-inner">
-      <div class="architecture-copy">
-        <h2>Built for AI Era.</h2>
-        <strong data-architecture-title>Core → AI → Cloud</strong>
-        <i></i>
-        <p data-architecture-description aria-live="polite">从 Core 运行基础出发，向上扩展 AI 应用能力与 Cloud 企业级能力。</p>
+      <div class="panel">
+        <div class="file">HelloController.java <button type="button" data-copy>复制代码</button></div>
+        <pre><code is:raw><b>@Controller</b>
+public class HelloController {
+    <b>@RequestMapping</b>(<i>"/hello"</i>)
+    public String hello() {
+        return <i>"Hello Feat"</i>;
+    }
+}</code></pre>
+        <div class="result">GET /hello <span>200 OK</span> Hello Feat</div>
       </div>
-      <div class="stack-art" aria-label="Feat Core、Feat AI、Feat Cloud 三层架构示意">
-        <svg viewBox="0 0 390 250" role="img">
-          <defs>
-            <linearGradient id="topFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffbf73"/><stop offset=".5" stop-color="#e88e3e"/><stop offset="1" stop-color="#9e5526"/></linearGradient>
-            <linearGradient id="sideFace" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#ffc27f"/><stop offset=".45" stop-color="#c98247"/><stop offset="1" stop-color="#80502e"/></linearGradient>
-            <linearGradient id="glassFace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffe0b5"/><stop offset=".45" stop-color="#d99456"/><stop offset="1" stop-color="#fff0d8"/></linearGradient>
-            <filter id="glow"><feGaussianBlur stdDeviation="8"/></filter>
-          </defs>
-          <ellipse cx="194" cy="208" rx="125" ry="23" fill="#e78e43" opacity=".2" filter="url(#glow)"/>
-          <g fill="none" stroke="#d88c4b" opacity=".24"><path d="M25 95 190 10 365 95 194 184z"/><path d="M25 132 190 47 365 132 194 221z"/></g>
-          <g class="plate plate-core">
-            <path d="M83 151 193 96 307 151 194 210z" fill="url(#glassFace)" stroke="#e5ad79" stroke-opacity=".65"/>
-            <path d="M83 151v15l111 58v-14z" fill="url(#sideFace)" stroke="#e5ad79" stroke-opacity=".32"/><path d="M307 151v15l-113 58v-14z" fill="#a9784d" stroke="#e5ad79" stroke-opacity=".3"/>
-            <g class="layer-logo logo-core" transform="translate(194 152)" fill="none" stroke="#e4c9ad" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <g class="logo-glyph">
-                <path d="M-10-13h20l7 7v12l-7 7h-20l-7-7V-6z" fill="#fff0d3" fill-opacity=".12"/>
-                <path d="M-7-5h14M-7 1h14M-7 7h8"/>
-                <path d="M-14-7h-4m4 7h-4m4 7h-4M14-7h4m-4 7h4m-4 7h4"/>
-                <circle cx="7" cy="7" r="2" fill="#fff0d3" stroke="none"/>
-              </g>
-            </g>
-          </g>
-          <g class="plate plate-ai">
-            <path d="M83 112 193 57 307 112 194 171z" fill="url(#glassFace)" stroke="#f0b77f" stroke-opacity=".8"/>
-            <path d="M83 112v17l111 58v-16z" fill="url(#sideFace)" stroke="#e8b17c" stroke-opacity=".4"/><path d="M307 112v17l-113 58v-16z" fill="#bd8652" stroke="#f4c08b" stroke-opacity=".35"/>
-            <g class="layer-logo logo-ai" transform="translate(194 113)" fill="none" stroke="#ffd09b" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <g class="logo-glyph">
-                <path d="M0-16c-7-8-18-2-16 7-7 5-4 16 4 17 2 7 10 9 14 3 4 6 12 4 14-3 8-1 11-12 4-17 2-9-9-15-16-7z" fill="#fff0d3" fill-opacity=".13"/>
-                <path d="M0-14v27M-12-7l7 4v7l-6 4M12-7 5-3v7l6 4M-8 11l5-3M8 11 5 8"/>
-                <circle cx="-7" cy="-4" r="2.3" fill="#fff0d3" stroke="none"/>
-                <circle cx="7" cy="-4" r="2.3" fill="#fff0d3" stroke="none"/>
-                <circle cx="0" cy="8" r="2.3" fill="#fff0d3" stroke="none"/>
-              </g>
-            </g>
-          </g>
-          <g class="plate plate-cloud">
-            <path d="M83 72 193 17 307 72 194 132z" fill="url(#topFace)" stroke="#ffd39d" stroke-width="2"/>
-            <path d="M83 72v17l111 59V132z" fill="#d68a49" stroke="#ffce91" stroke-opacity=".5"/><path d="M307 72v17l-113 59V132z" fill="#a96535" stroke="#ffce91" stroke-opacity=".35"/>
-            <path d="M92 72 193 22 296 72" fill="none" stroke="#fff0d3" stroke-opacity=".72" stroke-width="2"/>
-            <g class="layer-logo logo-cloud" transform="translate(194 74)" fill="none" stroke="#fff0d3" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <g class="logo-glyph">
-                <path d="M-17 5h30a9 9 0 0 0 1-18 12 12 0 0 0-22-2 10 10 0 0 0-9 10 10 10 0 0 0 0 10z" fill="#fff0d3" fill-opacity=".15"/>
-                <path d="M-6-2v11m0-11-4 4m4-4 4 4M7 9V-2m0 11-4-4m4 4 4-4"/>
-                <path d="M-12 14h24" stroke-opacity=".65"/>
-              </g>
-            </g>
-          </g>
-          <g fill="none" stroke="#e7a05d" stroke-width="1" opacity=".5"><path d="M83 72 45 91M307 72l34 18M83 151l-35 18M307 151l35 18"/></g>
-        </svg>
+    </section>
+    <section id="performance" class="split wrap">
+      <div>
+        <p class="label">BENCHMARK</p>
+        <h2>每秒处理多少请求？</h2>
+        <p>切换纯文本和 JSON 响应，比较相同测试环境下的吞吐量和平均延迟。实际表现取决于硬件、配置与业务负载。</p>
+        <a href="/feat/appendix/benchmark/">查看测试环境和完整报告 →</a>
       </div>
-      <div class="module-list">
-        <button type="button" class="module" data-layer="cloud" data-title="企业级应用开发" data-description="Feat Cloud 构建在 Feat AI 之上，面向企业级业务应用，并提供 AOT 构建期能力。" aria-pressed="false"><span class="module-icon cloud-icon"><svg viewBox="0 0 40 40"><path d="M10 28h20a7 7 0 0 0 0-14 10 10 0 0 0-19-2 8 8 0 0 0-1 16z"/></svg></span><span class="module-copy"><b>Feat Cloud</b><small>企业级业务应用开发 · AOT</small></span></button>
-        <button type="button" class="module" data-layer="ai" data-title="AI 应用开发能力" data-description="Feat AI 构建在 Feat Core 之上，为 AI 应用提供所需的基础能力。" aria-pressed="false"><span class="module-icon ai-icon"><svg viewBox="0 0 40 40"><path d="M20 4v32M4 20h32M9 9l22 22m0-22L9 31"/><circle cx="20" cy="20" r="5"/></svg></span><span class="module-copy"><b>Feat AI</b><small>AI 应用开发能力</small></span></button>
-        <button type="button" class="module" data-layer="core" data-title="基础运行能力" data-description="Feat Core 提供 HTTP Server 与 HTTP Client，是 Feat 技术体系的运行基础。" aria-pressed="false"><span class="module-icon core-icon"><svg viewBox="0 0 40 40"><path d="m20 4 15 8v16l-15 8-15-8V12zM5 12l15 9 15-9M20 21v15"/></svg></span><span class="module-copy"><b>Feat Core</b><small>HTTP Server · HTTP Client</small></span></button>
-      </div>
-    </div>
-  </section>
-
-  <section class="performance" aria-labelledby="performance-title">
-    <div class="performance-inner">
-      <div class="performance-intro">
-        <p class="performance-kicker">PERFORMANCE</p>
-        <h2 id="performance-title">性能，自己说话。</h2>
-        <p>相同测试条件下，看看简单 HTTP 请求的实际表现。</p>
-        <a href="/feat/appendix/benchmark/">查看完整测试报告 <span>→</span></a>
-      </div>
-      <div class="performance-results" data-benchmark data-scene="hello">
+      <div class="panel benchmark" data-benchmark data-scene="hello">
         <div class="performance-topline">
           <div class="scene-switch" role="group" aria-label="选择测试场景">
             <button type="button" data-scene-button="hello" aria-pressed="true">Hello World</button>
@@ -151,121 +89,47 @@ const code = [
         </div>
         <p class="benchmark-footnote">wrk · 4 Threads · 100 Connections · 60 Seconds <span>错误率均为 0%</span></p>
       </div>
-    </div>
-  </section>
-
-  <section class="closing">
-    <div class="closing-inner">
-      <div class="closing-copy">
-        <h2>让下一个 Java 应用，轻装上阵。</h2>
-        <p>从熟悉的开发方式开始，逐步用上 Feat 的轻量运行能力。</p>
-      </div>
-      <div class="closing-actions">
-        <a class="button closing-primary" href="/feat/building/first-business-application/">构建第一个应用 <span>↗</span></a>
-        <a class="closing-secondary" href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">查看源码 <span>↗</span></a>
-      </div>
-    </div>
-  </section>
-  <footer class="footer">
-    <div class="footer-inner">
-      <div class="footer-brand"><div class="footer-brand-lockup"><img src="/feat/feat-mark.svg" alt="" /><b>Feat</b></div><p>轻量、高性能的 Java 应用框架</p></div>
-      <nav aria-label="页脚导航">
-        <a href="/feat/cloud/">Feat Cloud</a>
-        <a href="/feat/server/">Feat Core</a>
-        <a href="/feat/ai/">Feat AI</a>
-        <a href="/feat/appendix/benchmark/">性能报告</a>
-        <a href="/feat/sponsors/">赞助 Feat</a>
-        <a href="https://github.com/smartboot/feat" target="_blank" rel="noopener noreferrer">GitHub <span>↗</span></a>
-      </nav>
-      <p class="footer-note">Part of the smartboot ecosystem.</p>
-    </div>
+    </section>
+    <section class="end wrap">
+      <h2>从第一个 Java 应用开始</h2>
+      <a class="primary" href="/feat/building/first-business-application/">跟做实战教程 <span>→</span></a>
+    </section>
+  </main>
+  <footer class="wrap">
+    <div><a class="brand" href="/feat/"><img src="/feat/feat-mark.svg" width="30" height="30" alt="" />Feat</a>
+    <a href="/feat/client/">HTTP 客户端</a><a href="/feat/llms.txt">llms.txt</a><a href="/feat/sponsors/">赞助 Feat</a><a href="https://github.com/smartboot/feat">GitHub ↗</a></div>
+    <p>Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。Feat Cloud 采用赞助授权模式，企业使用需通过<a href="/feat/sponsors/">项目赞助</a>获取 Feat Cloud License。</p>
   </footer>
-</main>
+</div>
 
-<script>
-  const revealItems = document.querySelectorAll('[data-reveal]');
-  if ('IntersectionObserver' in window) {
-    const revealObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach((entry) => {
-        if (entry.isIntersecting) {
-          entry.target.classList.add('is-visible');
-          observer.unobserve(entry.target);
-        }
-      });
-    }, { threshold: 0.2 });
-    revealItems.forEach((item, index) => {
-      item.style.setProperty('--reveal-delay', `${index * 110}ms`);
-      revealObserver.observe(item);
-    });
-  } else {
-    revealItems.forEach((item) => item.classList.add('is-visible'));
+<script is:inline>
+(() => {
+  const menu = document.querySelector('.feat-home .menu');
+  const links = document.getElementById('links');
+  function setMenu(open) {
+    menu.setAttribute('aria-expanded', String(open));
+    links.classList.toggle('open', open);
   }
-
-  const architecture = document.querySelector('.architecture-inner');
-  const modules = architecture?.querySelectorAll('[data-layer]');
-  const description = architecture?.querySelector('[data-architecture-description]');
-  const title = architecture?.querySelector('[data-architecture-title]');
-  const defaultModule = [...(modules ?? [])].find((module) => module.dataset.layer === 'cloud') ?? modules?.[0] ?? null;
-  let selectedModule = defaultModule;
-  let hoveredModule = null;
-  let focusedModule = null;
-
-  const renderArchitectureState = () => {
-    if (!architecture) return;
-    const previewModule = hoveredModule || focusedModule;
-    const activeModule = previewModule || selectedModule || defaultModule;
-    if (!activeModule) return;
-
-    architecture.dataset.selected = (selectedModule || defaultModule).dataset.layer;
-    architecture.dataset.active = activeModule.dataset.layer;
-    if (previewModule) architecture.dataset.hovered = previewModule.dataset.layer;
-    else delete architecture.dataset.hovered;
-
-    if (title) title.textContent = activeModule.dataset.title;
-    if (description) description.textContent = activeModule.dataset.description;
-    modules?.forEach((module) => {
-      module.setAttribute('aria-pressed', String(module === selectedModule));
-    });
-  };
-
-  modules?.forEach((module) => {
-    module.addEventListener('pointerenter', () => {
-      hoveredModule = module;
-      renderArchitectureState();
-    });
-    module.addEventListener('pointerleave', () => {
-      hoveredModule = null;
-      renderArchitectureState();
-    });
-    module.addEventListener('focus', () => {
-      if (module.matches(':focus-visible')) {
-        focusedModule = module;
-        renderArchitectureState();
-      }
-    });
-    module.addEventListener('blur', () => {
-      if (focusedModule === module) {
-        focusedModule = null;
-        renderArchitectureState();
-      }
-    });
-    module.addEventListener('click', () => {
-      selectedModule = module;
-      renderArchitectureState();
-    });
-    module.addEventListener('keydown', (event) => {
-      if (event.key === 'Escape') {
-        selectedModule = defaultModule;
-        hoveredModule = null;
-        focusedModule = null;
-        renderArchitectureState();
-        module.blur();
-      }
-    });
+  menu.addEventListener('click', () => setMenu(!links.classList.contains('open')));
+  links.addEventListener('click', () => setMenu(false));
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && links.classList.contains('open')) {
+      setMenu(false);
+      menu.focus();
+    }
   });
-
-  // Cloud is the selected layer on first render; its logo is visible but not emphasized.
-  renderArchitectureState();
+  const copy = document.querySelector('[data-copy]');
+  copy.addEventListener('click', async () => {
+    const code = document.querySelector('.feat-home pre code');
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copy.textContent = '已复制';
+    } catch {
+      window.getSelection().selectAllChildren(code);
+      copy.textContent = '已选中，请手动复制';
+    }
+    setTimeout(() => copy.textContent = '复制代码', 2200);
+  });
 
   const benchmark = document.querySelector('[data-benchmark]');
   if (benchmark) {
@@ -290,183 +154,178 @@ const code = [
     buttons.forEach((button) => button.addEventListener('click', () => renderBenchmark(button.dataset.sceneButton)));
   }
 
+
+  // Draw once at a fixed resolution. CSS handles resizing without an animation loop.
+  const canvas = document.querySelector('.feat-home canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.scale(2, 2);
+  ctx.translate(375, 300);
+  const {sin, cos, PI} = Math;
+  let seed = 247;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 2050; i++) {
+    const x = random()*740-370, y = random()*590-295;
+    ctx.fillStyle = 'rgba(255,168,99,' + random()**3 * .6 + ')';
+    const r = random()**4 * 1.6 + .35;
+    ctx.fillRect(x,y,r,r);
+  }
+
+  // A twisted band of filaments following a three-lobed knot.
+  ctx.rotate(-.34);
+  function point(t, u, jitter) {
+    const a = t + .32*u + .035*jitter;
+    const spread = 83 + 21*u*cos(3*t+.5) + jitter*5;
+    const x = spread*(sin(a)+2*sin(2*a)) + u*35*cos(2*t);
+    const y = spread*(cos(a)-2*cos(2*a)) + u*46*sin(2*t);
+    return [x, y*.89 + 19];
+  }
+  for (let line = 0; line < 285; line++) {
+    const u = line/142 - 1;
+    const dust = line%4 === 0;
+    const jitter = (random()-.5)*(dust ? 5 : .27);
+    const bright = random()**4;
+    for (let j=0; j<48; j++) {
+      const start = j*PI/24, t = start+.065;
+      const depth = .55+.45*sin(3*t+.6);
+      const energy = (.1+.9*depth)*(.3+bright)*(.6+u*u);
+      ctx.beginPath();
+      for (let k=0; k<=12; k++) {
+        const [x,y] = point(start+k*PI/288,u,jitter);
+        if (k===0) ctx.moveTo(x,y);
+        else ctx.lineTo(x,y);
+        if (random()<.028) {
+          const size = random()**4*1.8+.45;
+          ctx.fillStyle = 'rgba(255,157,73,' + energy*.8 + ')';
+          ctx.fillRect(x+(random()-.5)*18,y+(random()-.5)*18,size,size);
+        }
+      }
+      ctx.lineWidth = dust ? .45 : .72;
+      ctx.strokeStyle = 'rgba(255,' + (79+67*depth) + ',38,' + energy*(dust ? .25 : .53) + ')';
+      ctx.stroke();
+    }
+  }
+})();
 </script>
 
 <style>
-:global(body){background:#fff;color:#242522}
-.feat-home{--orange:#e47725;--ink:#242522;--muted:#85827d;width:100%;overflow:hidden;background:#fff;color:var(--ink);font-family:inherit}
-.feat-home *{box-sizing:border-box}
-.hero{height:366px;position:relative;background:radial-gradient(ellipse at 88% 48%,#f8eadd 0,transparent 48%),linear-gradient(105deg,#fffdfa,#faf6f1)}
-.hero:before{content:"";position:absolute;inset:0;opacity:.3;background:radial-gradient(#d7c6b4 .55px,transparent .7px);background-size:7px 7px;mask-image:linear-gradient(90deg,transparent,#000)}
-.hero-inner{width:min(1048px,calc(100% - 64px));height:100%;margin:auto;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:55px;position:relative}
-.hero-copy{padding-bottom:2px;position:relative;z-index:2}
-.eyebrow{margin:0 0 16px;color:#c95d12;font-size:15px;font-weight:700;letter-spacing:.01em}
-.hero h1{margin:0;font-size:52px;line-height:1.18;letter-spacing:-.055em;font-weight:780;color:#20211f}
-.lead{margin:19px 0 25px;font-size:20px;color:#252521;letter-spacing:.01em}
-.button{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:48px;padding:0 31px;border-radius:30px;background:linear-gradient(105deg,#ef9348,#d96519);box-shadow:0 5px 12px #d86d2525;color:white;text-decoration:none;font-size:14px;font-weight:700}
-.hero-copy>.button{position:relative;isolation:isolate;overflow:hidden;transition:transform 320ms cubic-bezier(.22,.61,.36,1),box-shadow 320ms ease,background-position 420ms ease;box-shadow:0 5px 12px #d86d2525,0 0 0 0 #e4772520}
-.hero-copy>.button:before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,#f5a65f 0%,#e47725 48%,#d65e17 100%);background-size:200% 100%;background-position:0 50%;transition:background-position 420ms cubic-bezier(.22,.61,.36,1)}
-.hero-copy>.button span{display:inline-block;transition:transform 320ms cubic-bezier(.22,.61,.36,1)}
-.hero-copy>.button:hover{transform:translateY(-2px);background-position:100% 50%;box-shadow:0 9px 20px #d86d2538,0 0 0 4px #e4772512}
-.hero-copy>.button:hover:before{background-position:100% 50%}
-.hero-copy>.button:hover span{transform:translate(3px,-2px)}
-.hero-copy>.button:active{transform:translateY(0) scale(.98);box-shadow:0 3px 8px #d86d2528}
-.hero-copy>.button:focus-visible{outline:3px solid #e4772580;outline-offset:4px}
-@media(prefers-reduced-motion:reduce){.hero-copy>.button,.hero-copy>.button:before,.hero-copy>.button span{transition:none}}
-.hero-visual{height:286px;position:relative;display:flex;align-items:center;justify-content:center}
-.orbit{display:none}
-.orbit-art{position:absolute;width:132%;height:116%;left:-15%;top:-8%;opacity:.72;overflow:visible;pointer-events:none}
-.orbit-b{display:none}
-.orbit-point{display:none}
-.editor{z-index:1;width:100%;max-width:452px;height:270px;border:1px solid #4a4a47;border-radius:12px;background:linear-gradient(135deg,#292a29,#202120);box-shadow:0 24px 38px #29241d38;overflow:hidden}
-.editor-head{height:43px;border-bottom:1px solid #ffffff12;display:flex;align-items:center;padding:0 14px;gap:22px;color:#eee;font-size:12px}
-.lights{display:flex;gap:7px}.lights i{width:11px;height:11px;border-radius:50%;background:#fa675d}.lights i:nth-child(2){background:#f5bd4f}.lights i:nth-child(3){background:#54c45b}
-.editor-head small{margin-left:auto;color:#aaa;font-size:11px}
-.editor-body{padding:17px 24px}
-.code-row{height:29px;display:grid;grid-template-columns:38px 1fr;align-items:center;font:14px ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre}
-.code-row>span{color:#9b9b95}.code-row code{color:#eee;font:inherit}
-:global(.tok-annotation),:global(.tok-keyword){color:#f0a15c}:global(.tok-type){color:#a7d8df}:global(.tok-string){color:#c6d98d}
-.workflow{height:214px;border-top:1px solid #eeeae5;background:#fff}
-.workflow-inner{width:min(1048px,calc(100% - 64px));height:100%;margin:auto;display:grid;grid-template-columns:230px minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr);align-items:center;gap:12px}
-.workflow-intro h2,.performance-intro h2{font-size:27px;letter-spacing:-.04em;margin:0 0 11px;font-weight:750}
-.workflow-intro p,.performance-intro p{font-size:15px;color:#777;margin:0 0 17px}
-.workflow-intro a,.performance-intro a{font-size:13px;color:#d86b20;text-decoration:none;font-weight:650}
-.step{height:136px;border:1px solid #eeeae5;border-radius:15px;background:linear-gradient(145deg,#fbf9f6,#f8f5f1);box-shadow:0 5px 18px #7b5a3b08;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:7px}
-.step-icon{height:46px;color:#e77925}.step-icon svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:2.8;stroke-linecap:round;stroke-linejoin:round}
-.step b{font-size:18px}.step small{font-size:14px;color:#777}
-.arrow{color:#b7b2ac;font-size:24px;text-align:center}
-.architecture{min-height:252px;padding:0 28px}
-.architecture-inner{min-height:252px;width:min(1048px,100%);margin:auto;border-radius:17px;background:radial-gradient(ellipse at 50% 45%,#393a37,#272927 62%);display:grid;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr) minmax(0,1fr);align-items:center;gap:12px;color:#f6f4ef;padding:22px 28px;overflow:hidden}
-.architecture-copy{min-width:0}
-.architecture-copy h2{font-size:clamp(27px,3vw,37px);line-height:1.1;letter-spacing:-.045em;margin:0 0 12px;font-weight:750}
-.architecture-copy strong{font-size:clamp(18px,2vw,23px);color:#f2b47e;font-weight:650}
-.architecture-copy i{display:block;width:39px;height:1px;background:#b78b66;margin:18px 0}
-.architecture-copy p{max-width:31ch;font-size:14px;line-height:1.7;color:#c8c6c0;margin:0;white-space:normal;overflow-wrap:anywhere}
-.stack-art{height:208px;min-width:0;display:flex;align-items:center;justify-content:center;position:relative}
-.stack-art svg{width:100%;height:100%;overflow:visible}
-.module-list{display:flex;flex-direction:column;gap:9px;padding-left:5px;position:relative;min-width:0}
-.module-list:before{content:"";position:absolute;left:-15px;top:34px;bottom:34px;width:1px;background:#b17b4e55}
-.module{width:100%;height:63px;appearance:none;font:inherit;color:inherit;text-align:left;cursor:pointer;border:1px solid #ffffff24;border-radius:11px;background:linear-gradient(110deg,#ffffff0b,#ffffff05);display:flex;align-items:center;gap:13px;padding:0 14px;position:relative;transition:border-color 180ms ease,background 180ms ease}
-.module:before{content:"";position:absolute;left:-16px;width:16px;height:1px;background:#bd8a5d80}
-.module:focus-visible{outline:2px solid #f2b47e;outline-offset:3px}
-.module:hover{border-color:#f2b47eaa;background:linear-gradient(110deg,#f2b47e18,#ffffff0a)}
-.module[aria-pressed="true"]{border-color:#f2b47e88;background:#ffffff0d}
-.module-icon{width:43px;height:43px;display:grid;place-items:center;flex:none}
-.module-icon svg{width:38px;height:38px;fill:none;stroke:#f2ae65;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ai-icon svg{stroke:#e4a46e}.core-icon svg{stroke:#ad9a87}
-.module-copy{display:block;min-width:0}.module b,.module small{display:block}.module b{font-size:17px;line-height:1.2}.module small{font-size:12px;color:#c4c1ba;margin-top:4px;white-space:normal}
-.performance{padding:28px 0 38px;background:#fff}
-.performance-inner{width:min(1048px,calc(100% - 64px));margin:auto;display:grid;grid-template-columns:.82fr 1.18fr;align-items:center;gap:66px}
-.performance-kicker{margin:0 0 12px;color:#c96b2b;font-size:11px;font-weight:750;letter-spacing:.13em}
-.performance-intro h2{font-size:27px;letter-spacing:-.04em;margin:0 0 11px;font-weight:750}
-.performance-intro>p:not(.performance-kicker){font-size:14px;line-height:1.7;color:#777;margin:0 0 16px}
-.performance-intro a{font-size:13px;color:#d86b20;text-decoration:none;font-weight:650}
-.performance-results{min-width:0;padding:2px 0}
-.performance-topline{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #eee9e3;padding-bottom:12px}
-.scene-switch{display:flex;align-items:center;gap:22px}
-.scene-switch button{appearance:none;border:0;border-bottom:2px solid transparent;padding:0 0 7px;margin-bottom:-14px;background:transparent;color:#8a857f;font:inherit;font-size:13px;cursor:pointer;transition:color 220ms ease,border-color 220ms ease}
-.scene-switch button[aria-pressed="true"]{color:#292824;border-color:#e47725;font-weight:700}
-.scene-switch button:focus-visible{outline:2px solid #e4772580;outline-offset:5px;border-radius:2px}
-.performance-unit{font-size:10px;letter-spacing:.1em;color:#9a948d;white-space:nowrap}
-.performance-lead{display:flex;align-items:baseline;gap:8px;padding:15px 0 13px}
-.performance-lead>strong{font-size:38px;line-height:1;letter-spacing:-.055em;font-weight:760;color:#242522;font-variant-numeric:tabular-nums}
-.performance-lead>span:nth-child(2){font-size:13px;color:#8c867f}
-.performance-latency{margin-left:auto;font-size:12px;color:#8c867f;white-space:nowrap}
-.performance-latency b{margin-left:5px;color:#292824;font-size:15px;font-weight:700;font-variant-numeric:tabular-nums}
-.benchmark-bars{display:flex;flex-direction:column;gap:10px}
-.benchmark-row{display:grid;grid-template-columns:88px minmax(70px,1fr) 62px;align-items:center;gap:12px;font-size:12px}
-.benchmark-name{color:#77716a;white-space:nowrap}
-.benchmark-row.is-featured .benchmark-name{color:#292824;font-weight:700}
-.benchmark-track{height:7px;background:#f0eeeb;border-radius:8px;overflow:hidden}
-.benchmark-track i{display:block;height:100%;border-radius:8px;background:#c9c5bf;transition:width 520ms cubic-bezier(.22,.61,.36,1)}
-.benchmark-row.is-featured .benchmark-track i{background:#e47725}
-.benchmark-row>b{text-align:right;color:#77716a;font-size:12px;font-weight:550;font-variant-numeric:tabular-nums}
-.benchmark-row.is-featured>b{color:#292824;font-weight:750}
-.benchmark-footnote{display:flex;justify-content:space-between;gap:12px;margin:14px 0 0;padding-top:10px;border-top:1px solid #f0ece7;color:#99928a;font-size:10px;letter-spacing:.01em}
-.benchmark-footnote span{white-space:nowrap}
-.closing{position:relative;min-height:184px;padding:0 40px;background:linear-gradient(105deg,#fbf7f2 0%,#f8efe6 52%,#fbf6ef 100%);border-top:1px solid #f0e8df;border-bottom:1px solid #eee7df;overflow:hidden}
-.closing:after{content:"";position:absolute;width:430px;height:260px;right:7%;top:-125px;background:radial-gradient(ellipse,#efb27c24,transparent 68%);pointer-events:none}
-.closing-inner{position:relative;z-index:1;width:min(1088px,100%);min-height:184px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:32px}
-.closing-copy{min-width:0}
-.closing-kicker{display:flex;align-items:center;gap:8px;margin:0 0 10px}
-.closing-kicker img{width:22px;height:22px;display:block}
-.closing-brand-name{font-size:15px;font-weight:780;letter-spacing:-.045em;color:#282723}
-.closing-eyebrow{margin:0 0 0 5px;padding-left:13px;border-left:1px solid #e4cbb6;color:#c66b2c;font-size:10px;font-weight:750;letter-spacing:.13em}
-.closing-inner h2{font-size:30px;line-height:1.25;margin:0 0 9px;letter-spacing:-.045em;font-weight:760;color:#282723}
-.closing-inner p:not(.closing-eyebrow){margin:0;color:#77716a;font-size:14px;line-height:1.6}
-.closing-actions{display:flex;align-items:center;gap:23px;flex:none}
-.closing-primary{height:46px;padding:0 25px;border-radius:24px;background:#e47725;box-shadow:0 4px 10px #d86d251c;transition:transform 300ms cubic-bezier(.22,.61,.36,1),box-shadow 300ms ease,background 300ms ease}
-.closing-primary span,.closing-secondary span{display:inline-block;transition:transform 300ms cubic-bezier(.22,.61,.36,1)}
-.closing-primary:hover{transform:translateY(-2px);background:#d96b20;box-shadow:0 7px 16px #d86d2528}
-.closing-primary:hover span{transform:translate(3px,-2px)}
-.closing-primary:active{transform:scale(.98)}
-.closing-primary:focus-visible,.closing-secondary:focus-visible{outline:3px solid #e4772580;outline-offset:4px}
-.closing-secondary{display:inline-flex;align-items:center;gap:7px;color:#6e6257;text-decoration:none;font-size:14px;font-weight:650;transition:color 220ms ease}
-.closing-secondary:hover{color:#c96520}
-.closing-secondary:hover span{transform:translate(2px,-2px)}
-.footer{background:#fff}
-.footer-inner{width:min(1088px,calc(100% - 64px));min-height:88px;margin:auto;display:flex;align-items:center;gap:28px}
-.footer-brand{display:flex;align-items:center;gap:15px;white-space:nowrap}
-.footer-brand-lockup{display:flex;align-items:center;gap:7px}
-.footer-brand-lockup img{width:26px;height:26px;display:block}
-.footer-brand-lockup b{font-size:22px;letter-spacing:-.06em;color:#242522}
-.footer-brand p{margin:0;padding-left:15px;border-left:1px solid #e8e3dd;color:#89847e;font-size:12px}
-.footer nav{margin-left:auto;display:flex;align-items:center;gap:21px}
-.footer a{font-size:12px;color:#77716a;text-decoration:none;transition:color 180ms ease}
-.footer a:hover{color:#d66c24}
-.footer a span{display:inline-block;transition:transform 180ms ease}
-.footer a:hover span{transform:translate(2px,-2px)}
-.footer-note{margin:0;color:#aaa49d;font-size:11px;white-space:nowrap}
-@media(max-width:850px){.hero{height:auto;min-height:650px;padding:55px 0 35px}.hero-inner{grid-template-columns:1fr;gap:8px}.hero h1{font-size:46px}.hero-visual{height:300px}.workflow{height:auto;padding:35px 0}.workflow-inner{grid-template-columns:1fr 25px 1fr;gap:12px}.workflow-intro{grid-column:1/-1;margin-bottom:8px}.workflow .step:last-child{grid-column:3}.workflow .arrow:nth-of-type(2){display:none}.architecture{height:auto;padding:0 18px}.architecture-inner{grid-template-columns:1fr 1fr;padding:25px}.architecture-copy{grid-column:1/-1}.stack-art{height:200px}.module-list{padding-left:0}.module-list:before,.module:before{display:none}.performance{padding:34px 0}.performance-inner{grid-template-columns:1fr;gap:26px}.performance-intro{grid-column:auto}.closing{padding:28px 20px}.closing-inner{min-height:unset;align-items:flex-start;flex-direction:column;gap:22px}.closing-actions{gap:20px}.footer-inner{width:calc(100% - 40px);padding:22px 0;align-items:flex-start;flex-direction:column;gap:18px}.footer nav{margin-left:0;flex-wrap:wrap;gap:18px}.footer-note{white-space:normal}}
-@media(max-width:560px){.hero-inner,.workflow-inner,.performance-inner{width:calc(100% - 40px)}.hero h1{font-size:40px}.lead{font-size:16px}.editor{height:250px}.editor-body{padding:14px 13px}.code-row{font-size:10px;height:27px}.workflow-inner{grid-template-columns:1fr;gap:10px}.workflow-intro{grid-column:auto}.step{height:120px}.workflow .arrow{display:none}.workflow .step:last-child{grid-column:auto}.architecture-inner{grid-template-columns:1fr;padding:24px 20px}.architecture-copy h2{font-size:32px}.stack-art{height:190px}.module-list{padding:0}.module{height:60px}.performance-inner{grid-template-columns:1fr;gap:24px}.performance-intro{grid-column:auto}.performance-lead>strong{font-size:34px}.benchmark-row{grid-template-columns:78px minmax(55px,1fr) 58px;gap:9px}.benchmark-footnote{font-size:9px}.closing{padding:28px 20px}.closing-inner{gap:18px}.closing-inner h2{font-size:24px}.closing-inner p:not(.closing-eyebrow){font-size:13px}.closing-actions{width:100%;gap:18px}.closing-primary{height:42px;padding:0 20px}.closing-secondary{font-size:13px}.footer-inner{gap:15px}.footer-brand{align-items:flex-start;flex-direction:column;gap:5px}.footer-brand p{padding:0;border:0}.footer nav{gap:15px}.footer a{font-size:12px}}
-
-.editor{animation:editor-arrive 700ms cubic-bezier(.2,.7,.2,1) both}
-.code-row{opacity:0;animation:code-appear 420ms ease-out forwards}
-.code-row:nth-child(1){animation-delay:180ms}.code-row:nth-child(2){animation-delay:270ms}.code-row:nth-child(3){animation-delay:360ms}.code-row:nth-child(4){animation-delay:450ms}.code-row:nth-child(5){animation-delay:540ms}.code-row:nth-child(6){animation-delay:630ms}.code-row:nth-child(7){animation-delay:720ms}
-@keyframes editor-arrive{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@keyframes code-appear{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
-.step[data-reveal]{opacity:0;transform:translateY(9px);transition:opacity 520ms ease-out,transform 520ms cubic-bezier(.2,.7,.2,1);transition-delay:var(--reveal-delay,0ms)}
-.step[data-reveal].is-visible{opacity:1;transform:translateY(0)}
-.step{transition:border-color 220ms ease,box-shadow 220ms ease,transform 220ms ease}
-.step:hover{border-color:#edc39f;box-shadow:0 9px 24px #c8793520;transform:translateY(-3px)}
-.stack-art .plate{opacity:.36;filter:saturate(.72);transition:opacity 360ms ease,filter 520ms ease}
-/* Idle: Cloud is primary; AI and Core remain visible but subdued. */
-.stack-art .plate-cloud{opacity:1;filter:saturate(1)}
-/* A logo is nested in its own plate, so both inherit exactly the same layer state. */
-.architecture-inner[data-active] .plate{opacity:.36;filter:saturate(.72)}
-.architecture-inner[data-active="cloud"] .plate-cloud,.architecture-inner[data-active="ai"] .plate-ai,.architecture-inner[data-active="core"] .plate-core{opacity:1;filter:saturate(1)}
-/* Every selected layer uses the same vivid orange face treatment as the default Cloud layer. */
-.architecture-inner[data-active="ai"] .plate-ai > path:first-child,
-.architecture-inner[data-active="core"] .plate-core > path:first-child{fill:url(#topFace);stroke:#ffd39d;stroke-width:2}
-.architecture-inner[data-active="ai"] .plate-ai > path:nth-child(2),
-.architecture-inner[data-active="core"] .plate-core > path:nth-child(2){fill:#d68a49;stroke:#ffce91;stroke-opacity:.75}
-.architecture-inner[data-active="ai"] .plate-ai > path:nth-child(3),
-.architecture-inner[data-active="core"] .plate-core > path:nth-child(3){fill:#a96535;stroke:#ffce91;stroke-opacity:.65}
-/* Layers above the selected layer recede almost completely, revealing the selected face and logo. */
-.architecture-inner[data-active="ai"] .plate-cloud,
-.architecture-inner[data-active="core"] .plate-ai,
-.architecture-inner[data-active="core"] .plate-cloud{opacity:.2;filter:saturate(.52)}
-.stack-art .logo-cloud{color:#fff0d3}.stack-art .logo-ai{color:#ffd09b}.stack-art .logo-core{color:#e4c9ad}
-  /* Only the selected layer keeps a quiet logo visible when no preview is active. */
-  .stack-art .layer-logo{opacity:0;transition:opacity 180ms ease,filter 420ms ease}
-  .architecture-inner[data-selected="cloud"]:not([data-hovered]) .logo-cloud,
-  .architecture-inner[data-selected="ai"]:not([data-hovered]) .logo-ai,
-  .architecture-inner[data-selected="core"]:not([data-hovered]) .logo-core{opacity:1;filter:none}
-  /* Hover/focus is the only state that adds logo glow and scale. */
-  .architecture-inner[data-hovered="cloud"] .logo-cloud,
-  .architecture-inner[data-hovered="ai"] .logo-ai,
-  .architecture-inner[data-hovered="core"] .logo-core{opacity:1;filter:drop-shadow(0 0 1px #fff8ee) drop-shadow(0 0 4px #ffad62)}
-  .architecture-inner[data-hovered="ai"] .logo-ai,
-  .architecture-inner[data-hovered="core"] .logo-core{color:#fff0d3}
-  .stack-art .logo-glyph{transform-box:fill-box;transform-origin:center;transition:transform 520ms cubic-bezier(.22,.61,.36,1)}
-/* Scale only the logo currently under hover/focus; click selection stays calm. */
-.architecture-inner[data-hovered="cloud"] .logo-cloud .logo-glyph,
-.architecture-inner[data-hovered="ai"] .logo-ai .logo-glyph,
-.architecture-inner[data-hovered="core"] .logo-core .logo-glyph{transform:scale(1.16)}
-.architecture-copy [data-architecture-title]{display:block;min-height:1.2em}
-.architecture-copy [data-architecture-description]{min-height:48px;max-width:31ch}
-.module[aria-pressed="true"]{border-color:#f2b47e88}
-.orbit-art circle:first-of-type{animation:orbit-pulse 3.8s ease-in-out infinite}
-@keyframes orbit-pulse{0%,100%{opacity:.22}50%{opacity:.55}}
-@media(prefers-reduced-motion:reduce){.benchmark-track i{transition:none}.editor,.code-row,.orbit-art circle:first-of-type{animation:none}.code-row{opacity:1}.step[data-reveal]{opacity:1;transform:none;transition:none}.step,.module,.stack-art .plate,.stack-art .layer-logo,.architecture-copy [data-architecture-title],.architecture-copy [data-architecture-description]{transition:none}}
+  .feat-home {
+    --ink:#f7f6f4; --accent:#ffa462; --line:#ffffff1c; --muted:#a6a6ac;
+    background:#0c0c0e; color:var(--ink); color-scheme:dark; overflow:clip;
+    font:16px/1.65 Inter,Arial,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  }
+  :where(.feat-home) *, :where(.feat-home) *::before, :where(.feat-home) *::after {margin:0;padding:0;box-sizing:border-box}
+  :where(.feat-home) a {color:inherit;text-decoration:none;transition:color .2s,background .2s,border-color .2s}
+  :where(.feat-home) button {font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+  .feat-home :focus-visible {outline:2px solid var(--accent);outline-offset:4px}
+  .feat-home ::selection {background:#ffc28f;color:#111}
+  .wrap {width:min(84%,1180px);margin-inline:auto}
+  header,.brand,nav,.github,.actions,.primary,.outline,.file,footer div,.end {display:flex;align-items:center}
+  header {height:84px;justify-content:space-between;position:relative;z-index:3;border-bottom:1px solid var(--line)}
+  .brand {font-size:30px;letter-spacing:-1.35px;font-weight:700;gap:11px}
+  nav {gap:38px;color:#cbcace;font-size:15px}
+  nav a:hover,.github:hover,footer a:hover,.file button:hover {color:var(--accent)}
+  .github {font-weight:600;gap:9px;font-size:15px}
+  .github span {color:var(--muted)}
+  .menu {display:none}
+  .hero {position:relative;display:flex;align-items:center;min-height:clamp(535px,44vw,645px)}
+  .intro {position:relative;z-index:1;padding:60px 0}
+  .label {color:var(--accent);font:600 12px/1.4 ui-monospace,Consolas,monospace;letter-spacing:2.1px;display:flex;gap:12px;align-items:center}
+  .label:before {content:"";width:26px;height:2px;background:currentColor}
+  h1 {font-size:clamp(58px,5.65vw,84px);line-height:1.15;letter-spacing:-.04em;margin:21px 0 22px}
+  em {font-style:normal;color:#ff9953;background:linear-gradient(105deg,#ffba79,#ff7835);background-clip:text;-webkit-text-fill-color:transparent}
+  .lead {font-size:clamp(16px,1.26vw,18px);color:#bab9bc;line-height:1.9}
+  .actions {gap:16px;margin-top:34px}
+  .actions a,.end a {gap:11px;justify-content:center;border-radius:10px;padding:0 24px;height:50px;font-weight:600}
+  .feat-home .primary {background:#ff984f;color:#1c1009}
+  .primary span {font:23px Arial}
+  .primary:hover {background:#ffb67d}
+  .outline {border:1px solid #ffffff38;background:#ffffff06}
+  .outline:hover {background:#ffffff12;border-color:#ffffff60}
+  .silk {position:absolute;width:65%;height:auto;right:-6%;top:47%;transform:translateY(-50%);pointer-events:none;background:radial-gradient(ellipse closest-side,#ff78112b,transparent);mask-image:radial-gradient(ellipse closest-side,#000 78%,transparent 100%)}
+  .modules {display:grid;grid-template-columns:repeat(3,1fr);gap:18px;position:relative;padding-bottom:85px}
+  .modules a {border:1px solid var(--line);border-radius:16px;background:linear-gradient(125deg,#19191c,#121214);padding:30px;display:grid;grid-template-columns:auto 1fr auto;gap:16px;align-items:center;grid-template-rows:auto 1fr}
+  .modules a:hover {background:#201b18;border-color:#ff974e80}
+  .modules svg {stroke:var(--accent);stroke-linejoin:round;stroke-linecap:round;stroke-width:2;fill:none;width:37px}
+  .modules h2 {font-size:24px;letter-spacing:-.7px}
+  .modules span {font:23px Arial;color:#999}
+  .modules a:hover span {color:var(--accent)}
+  .modules p {grid-column:1/-1;align-self:start;color:var(--muted);font-size:15px;line-height:1.85}
+  .split,.end,footer {border-top:1px solid var(--line);padding:84px 0}
+  .split {display:grid;grid-template-columns:40% 52%;align-items:center;justify-content:space-between}
+  .split h2,.end h2 {font-size:clamp(31px,3vw,44px);line-height:1.35;letter-spacing:-.045em}
+  .split h2 {margin:21px 0}
+  .split h2+p,footer {color:var(--muted)}
+  .split a {display:inline-block;margin-top:25px;color:var(--accent)}
+  .split a:hover {text-decoration:underline}
+  .panel {min-width:0;border:1px solid var(--line);background:#141416;border-radius:16px;overflow:hidden}
+  .file,.result {padding:15px 25px;font:14px/1.6 monospace;color:#ccc}
+  .file {justify-content:space-between;border-bottom:1px solid var(--line)}
+  pre {padding:24px;overflow:auto;font:15px/1.8 ui-monospace,Consolas,monospace}
+  pre :global(b) {font-weight:400;color:var(--accent)}
+  pre :global(i) {font-style:normal;color:#bcdba4}
+  .result {border-top:1px solid var(--line)}
+  .result span {color:#9bd7ae;margin:0 12px}
+  .benchmark {padding:28px;font-variant-numeric:tabular-nums}
+  .performance-topline,.performance-lead,.benchmark-row {display:flex;align-items:center;gap:10px}
+  .performance-topline {justify-content:space-between}
+  .performance-unit,.benchmark-footnote,.performance-latency {color:var(--muted);font-size:12px}
+  .scene-switch button {padding:7px 12px;border-radius:7px;font-size:14px}
+  .scene-switch button[aria-pressed=true] {background:#ff994524;color:var(--accent)}
+  .performance-lead {margin:20px 0;align-items:baseline;color:var(--accent)}
+  .performance-lead strong {font-size:35px}
+  .benchmark-row {font-size:13px;margin:13px 0}
+  .benchmark-name {width:80px}
+  .benchmark-track {flex:1;background:#262629;border-radius:6px}
+  .benchmark-track i {display:block;background:#73737b;border-radius:6px;height:8px;transition:width .35s}
+  .is-featured i {background:var(--accent)}
+  .benchmark-row b {text-align:right;min-width:60px}
+  .benchmark-footnote {margin-top:25px}
+  .end {justify-content:space-between}
+  footer {font-size:13px;padding:38px 0}
+  footer div {gap:25px;color:#ddd;margin-bottom:18px;flex-wrap:wrap}
+  footer .brand {font-size:24px;margin-right:auto}
+  footer p a {color:var(--accent)}
+  @media(max-width:1080px){
+    .wrap {width:90%}
+    .modules a {padding:22px;gap:10px}
+    .modules h2 {font-size:21px}
+    .lead {max-width:390px}
+    .lead br,.performance-unit {display:none}
+    .silk {right:-10%}
+  }
+  @media(max-width:800px){
+    header {height:68px}
+    .brand {font-size:25px;gap:8px}
+    .brand img {width:30px;height:30px}
+    .github {margin-left:auto;font-size:14px}
+    .menu {display:grid;width:42px;height:42px;place-content:center;gap:6px;margin-left:14px}
+    .menu i {height:2px;width:22px;background:currentColor}
+    nav {display:none;position:absolute;inset:100% 0 auto;background:#18181a;border:1px solid var(--line);border-radius:12px;gap:0}
+    nav.open {display:grid}
+    nav a {padding:13px 20px}
+    .hero {display:block;min-height:0}
+    .intro {padding:54px 0 0}
+    h1 {font-size:clamp(44px,10.9vw,66px);margin:19px 0}
+    .lead {max-width:530px;font-size:16px}
+    .actions {margin-top:25px;gap:12px}
+    .actions a,.end a {height:46px;font-size:15px;padding:0 19px}
+    .silk {display:block;position:relative;top:auto;right:auto;transform:none;width:min(115%,560px);margin:-2% 0 4% 50%;translate:-50%}
+    .modules,.split {grid-template-columns:100%}
+    .modules {padding-bottom:48px;gap:12px}
+    .split,.end {padding:48px 0;gap:32px}
+    .end {align-items:flex-start;flex-direction:column}
+    .split h2,.end h2 {font-size:29px}
+    .panel pre {font-size:13px;padding:18px}
+    .benchmark {padding:16px}
+    .performance-lead {flex-wrap:wrap;gap:6px}
+    .performance-lead strong {font-size:29px}
+    footer div {gap:14px}
+    footer .brand {width:100%}
+  }
+  @media(max-width:365px){
+    .actions a {padding:0 12px}
+    .file,.result {padding:12px;font-size:12px}
+  }
 </style>
