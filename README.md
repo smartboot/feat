@@ -25,13 +25,13 @@
 
 Feat is built around a simple idea: **keep the runtime small, move more work to compile time, and make AI a first-class part of the application stack.**
 
-| Layer | Responsibility | Start here |
-|---|---|---|
-| **Core** | Java AIO networking, HTTP server and client | [HTTP & networking](https://smartboot.tech/feat/server/) |
-| **AI** | Model APIs, streaming, tools, agents and MCP | [AI integration](https://smartboot.tech/feat/ai/) |
-| **Cloud** | Annotation-driven business applications with compile-time generation | [Cloud development](https://smartboot.tech/feat/cloud/) |
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-readme-architecture-en.svg" alt="Feat architecture: Core, AI and Cloud" width="100%"/>
+</p>
 
-The layers build on each other: **Core → AI → Cloud**. Use Core on its own, add AI capabilities when needed, or build a business application on Cloud.
+Explore each layer: [Core — HTTP & networking](https://smartboot.tech/feat/server/) · [AI — models, agents & MCP](https://smartboot.tech/feat/ai/) · [Cloud — application development](https://smartboot.tech/feat/cloud/)
+
+The dependency direction is **Core → AI → Cloud**. Use Core on its own, add AI capabilities when needed, or build a business application on Cloud.
 
 ### What makes Feat different
 
