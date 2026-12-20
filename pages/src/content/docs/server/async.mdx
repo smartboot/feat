@@ -1,289 +1,111 @@
 ---
 title: 异步处理
-description: 掌握 Feat 服务端异步处理模型：将耗时操作移出主线程，提升并发处理能力
+description: 在 Feat Core 中隔离阻塞任务、组合 HTTP 客户端 Future，并处理请求成功、异常和线程池拒绝。
 toc: true
 sidebar:
     order: 6
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-Feat Core 基于 AIO 处理网络 I/O。同步处理器会在当前请求处理调用链中执行；如果在其中执行阻塞式数据库访问、远程调用或文件操作，就会占用执行该请求的线程。对于这类阻塞任务，可以把业务工作提交到应用管理的线程池，再通过完成回调通知 Feat。
-
-是否需要异步，不应由一个固定的毫秒数决定。更重要的是操作是否会阻塞、线程是否需要隔离，以及应用能否接受额外的线程切换和异步编排成本。
-
 ## 同步与异步的区别
 
-| 特性 | 同步处理 | 异步处理 |
-|------|---------|---------|
-| 业务代码执行位置 | 当前请求处理线程 | 由应用选择的执行器或回调线程 |
-| 阻塞影响 | 阻塞当前执行线程 | 提交任务后可释放当前处理调用 |
-| 适用场景 | 快速、非阻塞的处理逻辑 | 需要隔离的阻塞操作或异步任务 |
-| 代码复杂度 | 较低 | 需要管理任务执行与 CompletableFuture |
+| 业务操作 | 处理方式 | 谁结束请求 |
+| --- | --- | --- |
+| 内存查询、构造简单响应 | 单参数 `httpHandler(req -> ...)` | 默认实现返回时完成请求 Future |
+| JDBC、阻塞式文件操作 | 重写双参数 `handle`，把工作提交给有界线程池 | 业务任务或提交失败分支 |
+| 调用异步 HTTP 客户端 | 重写双参数 `handle`，直接接入结果回调 | 回调或调用失败分支 |
 
-<Aside type="tip">
-选择时先看操作本身：快速的内存计算通常直接同步完成；阻塞式数据库访问、外部 API 调用或文件操作，则应考虑线程隔离。若所用客户端本身提供非阻塞 API，也可以组合异步结果，而不必再套一层线程池。
-</Aside>
-
-## 异步处理模型
-
-Feat 的异步处理依赖 `HttpHandler` 接口的双参数方法：
-
-```java
-void handle(HttpRequest request, CompletableFuture<Void> future)
-```
-
-如果使用 Feat Core 的 Router，异步处理器需要实现 `RouterHandler`，并重写 `handle(Context, CompletableFuture<Void>)`；单参数 Lambda 对应的是同步处理。具体写法见 [Router 异步路由处理器](/feat/server/router/)。
-
-使用 `HttpHandler` 的异步模式只需做两件事：
-
-1. **决定业务任务由哪个执行器或异步 API 执行**。
-2. **在响应处理完成后调用 `future.complete(null)` 通知 Feat**。
-
-<Aside type="caution">
-如果忘记调用 `future.complete(null)`，请求将一直挂起，客户端收不到响应。
-</Aside>
-
-## 基础用法
-
-### 创建异步处理器
-
-```java
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.server.HttpHandler;
-import tech.smartboot.feat.core.server.HttpRequest;
-
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.RejectedExecutionException;
-
-public class AsyncDemo {
-    public static void main(String[] args) {
-        // 创建业务线程池
-        ExecutorService executor = Executors.newFixedThreadPool(4);
-
-        Feat.httpServer()
-            .httpHandler(new HttpHandler() {
-                @Override
-                public void handle(HttpRequest request, CompletableFuture<Void> future) {
-                    try {
-                        executor.execute(() -> {
-                            try {
-                                // 模拟耗时操作
-                                Thread.sleep(100);
-                                request.getResponse().write("Async response");
-                            } catch (Exception e) {
-                                request.getResponse().setHttpStatus(500);
-                                request.getResponse().write("Internal error");
-                                e.printStackTrace();
-                            } finally {
-                                // 业务任务结束后通知 Feat
-                                future.complete(null);
-                            }
-                        });
-                    } catch (RejectedExecutionException e) {
-                        // 任务未能提交，也必须结束本次请求
-                        request.getResponse().setHttpStatus(503);
-                        request.getResponse().write("Service unavailable");
-                        future.complete(null);
-                    }
-                }
-
-                @Override
-                public void handle(HttpRequest request) {
-                    // 异步模式下这里不处理主逻辑
-                }
-            })
-            .listen(8080);
-    }
-}
-```
-
-### 简化写法
-
-如果不需要复杂的线程池管理，可以按同样的模式组织异步处理器： 这里省略了 Executor 参数，因此任务会使用 `ForkJoinPool.commonPool()`；这适合演示，不代表所有业务都应该共用默认线程池。
-
-```java
-Feat.httpServer()
-    .httpHandler(new HttpHandler() {
-        @Override
-        public void handle(HttpRequest request, CompletableFuture<Void> future) {
-            CompletableFuture.supplyAsync(() -> {
-                // 耗时操作
-                return fetchDataFromDatabase();
-            }).whenComplete((result, error) -> {
-                try {
-                    if (error != null) {
-                        request.getResponse().setHttpStatus(500);
-                        request.getResponse().write("Internal error");
-                    } else {
-                        request.getResponse().write(result);
-                    }
-                } finally {
-                    // 成功或失败都要结束请求，避免客户端一直等待
-                    future.complete(null);
-                }
-            });
-        }
-
-        @Override
-        public void handle(HttpRequest request) {
-        }
-    })
-    .listen(8080);
-```
-
-## 回调触发流程
-
-以下泳道图展示了异步请求的处理流程：
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Client as 客户端
-    participant Feat as Feat 服务器
-    participant ThreadPool as 业务线程池
-    participant Handler as HttpHandler
-
-    Client->>Feat: HTTP Request
-    Feat->>Handler: handle(request, future)
-    Handler->>ThreadPool: 提交耗时任务
-    Handler-->>Feat: 立即返回（不阻塞）
-    
-    Feat->>Feat: 继续处理其他请求
-    
-    ThreadPool->>ThreadPool: 执行耗时操作
-    ThreadPool->>Handler: 写入响应并完成业务处理
-    ThreadPool->>Feat: future.complete(null)
-    Handler-->>Feat: 通知请求完成
-    Feat-->>Client: HTTP Response
-```
-
-**流程说明：**
-
-1. **接收请求** - Feat 的网络处理流程完成请求解析
-2. **调用处理器** - 调用 `handle(request, future)` 方法
-3. **提交任务** - 将阻塞式业务操作提交到应用线程池
-4. **返回处理调用** - 处理器返回后，Feat 可以继续推进其他可处理的工作
-5. **异步执行** - 业务线程池执行耗时操作
-6. **完成通知** - 调用 `future.complete(null)` 通知 Feat 请求完成
-7. **发送响应** - Feat 将响应发送给客户端
+**单参数处理器返回时，Feat 就会结束这次处理。** 如果只在里面提交任务，后台线程可能还没写响应，请求就已结束。需要延迟完成时，重写 `handle(HttpRequest, CompletableFuture<Void>)`。
 
 ## 完整示例
 
 ### 数据库查询场景
 
-```java title="AsyncDatabaseDemo.java"
+按 [Core 快速开始](/feat/server/) 引入 `feat-core`。下面用固定字符串代替查询结果，方便直接验证。实际使用时，把阻塞查询放在 `workers.execute` 的任务中，并给查询设置超时。
+
+```java title="AsyncDemo.java"
 import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.common.HttpStatus;
 import tech.smartboot.feat.core.server.HttpHandler;
 import tech.smartboot.feat.core.server.HttpRequest;
-
+import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 
-public class AsyncDatabaseDemo {
-    // 业务线程池
-    private static final ExecutorService executor = Executors.newFixedThreadPool(8);
-    
+public class AsyncDemo implements HttpHandler {
+    private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32));
+
     public static void main(String[] args) {
-        Feat.httpServer(options -> options.debug(true))
-            .httpHandler(new HttpHandler() {
-                @Override
-                public void handle(HttpRequest request, CompletableFuture<Void> future) {
-                    String userId = request.getParameter("id");
-                    
-                    executor.execute(() -> {
-                        try {
-                            // 模拟数据库查询
-                            User user = queryDatabase(userId);
-                            
-                            if (user != null) {
-                                request.getResponse().write(
-                                    "{\"id\":\"" + user.id + "\",\"name\":\"" + user.name + "\"}"
-                                );
-                            } else {
-                                request.getResponse().setHttpStatus(404);
-                                request.getResponse().write("User not found");
-                            }
-                        } catch (Exception e) {
-                            request.getResponse().setHttpStatus(500);
-                            request.getResponse().write("Internal error");
-                            e.printStackTrace();
-                        } finally {
-                            // 无论成功失败，都要完成 future
-                            future.complete(null);
-                        }
-                    });
-                }
+        AsyncDemo handler = new AsyncDemo();
+        Feat.httpServer(options -> options.shutdownHook(handler.workers::shutdown))
+                .httpHandler(handler)
+                .listen(8080);
+    }
 
-                @Override
-                public void handle(HttpRequest request) {
+    @Override
+    public void handle(HttpRequest request) {
+        // HttpHandler 要求实现此方法。普通 HTTP/1.x 请求走下方双参数重载。
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void handle(HttpRequest request, CompletableFuture<Void> done) {
+        try {
+            workers.execute(() -> {
+                try {
+                    String result = "Report ready";
+                    request.getResponse().write(result);
+                    done.complete(null);
+                } catch (Exception e) {
+                    done.completeExceptionally(e);
                 }
-            })
-            .listen(8080);
-    }
-    
-    static User queryDatabase(String userId) throws InterruptedException {
-        // 模拟数据库查询耗时
-        Thread.sleep(50);
-        return new User(userId, "User_" + userId);
-    }
-    
-    static class User {
-        String id, name;
-        User(String id, String name) {
-            this.id = id; this.name = name;
+            });
+        } catch (RejectedExecutionException e) {
+            request.getResponse().setHttpStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            done.complete(null);
         }
     }
 }
 ```
 
+启动 `AsyncDemo` 后执行以下命令。正常返回 200，正文为 `Report ready`。示例的两个工作线程都忙且 32 个排队位置已满时，新任务会被拒绝并返回 503。
+
+```sh
+curl -i http://localhost:8080/report
+```
+
 ### 外部 API 调用场景
 
-```java title="AsyncHttpCallDemo.java"
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.server.HttpHandler;
-import tech.smartboot.feat.core.server.HttpRequest;
+[Feat HTTP 客户端](/feat/client/http_client/) 的 `submit()` 已经返回 Future。复用应用管理的 `client`，把下面的代码放在双参数 `handle` 中。示例将上游非 2xx 响应和请求异常统一映射为 502。
 
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-
-public class AsyncHttpCallDemo {
-    private static final ExecutorService executor = Executors.newFixedThreadPool(4);
-    
-    public static void main(String[] args) {
-        Feat.httpServer()
-            .httpHandler(new HttpHandler() {
-                @Override
-                public void handle(HttpRequest request, CompletableFuture<Void> future) {
-                    executor.execute(() -> {
-                        try {
-                            // 调用外部 API
-                            String result = callExternalApi();
-                            request.getResponse().write(result);
-                        } catch (Exception e) {
-                            request.getResponse().setHttpStatus(502);
-                            request.getResponse().write("External service error");
-                        } finally {
-                            future.complete(null);
-                        }
-                    });
-                }
-
-                @Override
-                public void handle(HttpRequest request) {
-                }
-            })
-            .listen(8080);
-    }
-    
-    static String callExternalApi() throws InterruptedException {
-        // 模拟 HTTP 调用耗时
-        Thread.sleep(200);
-        return "{\"status\":\"ok\",\"data\":[]}";
-    }
+```java
+try {
+    client.get("/report").submit().whenComplete((upstream, error) -> {
+        try {
+            if (error != null || upstream.statusCode() / 100 != 2) {
+                request.getResponse().setHttpStatus(HttpStatus.BAD_GATEWAY);
+            } else {
+                request.getResponse().write(upstream.body());
+            }
+            done.complete(null);
+        } catch (Exception e) {
+            done.completeExceptionally(e);
+        }
+    });
+} catch (RuntimeException e) {
+    done.completeExceptionally(e);
 }
 ```
+
+不要在 I/O 线程里调用阻塞式 `get()` 或 `join()`。这个片段只演示结果转发。线上调用还要设置业务截止时间，让超时和上游回调先竞争同一个结果，再由唯一的完成回调写响应，防止迟到的结果重复写入。
+
+## 回调触发流程
+
+- **成功**。先写响应，再调用 `done.complete(null)`。完成后不要继续访问请求和响应对象。
+- **已处理的失败**。先设置状态码和可选的错误正文，再正常完成。状态码使用 `HttpStatus` 常量或 `setHttpStatus(int, String)`。
+- **未处理的异常**。调用 `done.completeExceptionally(e)`，交给框架的错误处理流程。已写出的正文无法撤回。
+- **客户端一直等待**。检查提交被拒绝、回调异常和依赖超时等分支，确保每条路径都能结束请求。
+
+以上针对普通 HTTP/1.x 请求。Router 拦截器必须同步决定是否放行，见 [Router 与请求处理](/feat/server/router/)。升级连接的生命周期见 [协议升级](/feat/server/upgrade/)。
