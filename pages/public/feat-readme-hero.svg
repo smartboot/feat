@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="420" viewBox="0 0 1200 420">
+<rect width="1200" height="420" rx="28" fill="#f7f6f1"/>
+<circle cx="1050" cy="58" r="115" fill="#f2a23a" opacity=".16"/>
+<circle cx="1120" cy="360" r="150" fill="#8eb9a5" opacity=".17"/>
+<path d="M0 330 C210 270 320 390 520 330 S880 260 1200 330" fill="none" stroke="#e5e1d7" stroke-width="2"/>
+<g transform="translate(68 58)">
+<rect x="0" y="0" width="1064" height="300" rx="22" fill="#fff" stroke="#e8e4da"/>
+<text x="44" y="62" font-family="Arial,sans-serif" font-size="15" font-weight="700" letter-spacing="3" fill="#d77b20">JAVA, WITHOUT THE WEIGHT</text>
+<text x="44" y="126" font-family="Arial,sans-serif" font-size="54" font-weight="800" fill="#202321">Build lean.</text>
+<text x="44" y="184" font-family="Arial,sans-serif" font-size="54" font-weight="800" fill="#202321">Run fast. Think ahead.</text>
+<text x="46" y="226" font-family="Arial,sans-serif" font-size="18" fill="#62665f">A compact foundation for HTTP services and AI-native applications.</text>
+<g transform="translate(710 45)">
+<rect x="0" y="0" width="290" height="58" rx="12" fill="#202522"/>
+<text x="22" y="36" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#fff">CORE</text>
+<text x="245" y="36" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#d8e4dc">HTTP / AIO</text>
+<path d="M145 60 V82" stroke="#d77b20" stroke-width="3" stroke-linecap="round"/>
+<rect x="0" y="86" width="290" height="58" rx="12" fill="#f5a33b"/>
+<text x="22" y="122" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#202522">AI</text>
+<text x="245" y="122" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#202522">MODELS / AGENTS</text>
+<path d="M145 146 V168" stroke="#7eaa91" stroke-width="3" stroke-linecap="round"/>
+<rect x="0" y="172" width="290" height="58" rx="12" fill="#dcebe2"/>
+<text x="22" y="208" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#202522">CLOUD</text>
+<text x="245" y="208" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#46574d">COMPILE-TIME</text>
+</g>
+</g>
+</svg>
