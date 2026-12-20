@@ -10,6 +10,8 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start--feat-core">Try it in 30 seconds ↓</a> ·
+  <a href="https://github.com/smartboot/feat/tree/master/demo">Explore runnable demos</a> ·
   <a href="README_zh.md">简体中文</a> ·
   <a href="https://smartboot.tech/feat/">Documentation</a> ·
   <a href="https://smartboot.tech/feat/guides/version_history/">What's new in 2.5.0</a> ·
@@ -45,7 +47,9 @@ The dependency direction is **Core → AI → Cloud**. Use Core on its own, add 
 
 ## Quick Start — Feat Core
 
-Start with the Apache 2.0-licensed HTTP server. Requires JDK 8+ and Maven 3.6+.
+**Don't read the whole manual first. Get an HTTP server running.** If you already have JDK 8+ and Maven 3.6+, add the dependency below to a Maven project, create one Java class and run its main method.
+
+This uses Feat Core directly—no Servlet container and no extra framework configuration:
 
 ```xml
 <dependency>
@@ -67,7 +71,14 @@ public class HelloWorld {
 }
 ```
 
-Run the main method in your Java project and visit `http://localhost:8081` (or run `curl http://localhost:8081`). See the [full Core quick start](https://smartboot.tech/feat/server/).
+Run the main method, then verify it from your terminal:
+
+```bash
+curl http://localhost:8081
+# Hello World
+```
+
+**That's it: your HTTP server is running.** Explore routing, request handling and protocol features in the [Core quick start](https://smartboot.tech/feat/server/), or browse the [runnable demo projects](https://github.com/smartboot/feat/tree/master/demo).
 
 ### Annotation-based development (Feat Cloud)
 
