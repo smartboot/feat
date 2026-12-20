@@ -1,43 +1,25 @@
 ---
 title: 快速开始
-description: 从零开始构建 Feat HTTP 服务，理解请求处理模型，掌握路由、异步和配置
+description: 用 Feat Core 启动 HTTP 服务，通过 curl 验证默认响应，再自定义端口和响应正文。
 sidebar:
   hidden: true
 ---
 
-import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
-import helloFeat from './img/1_2_hello_feat.png';
-import helloWorld from './img/1_2_hello_world.png';
+运行 `HelloFeat` 后，访问 `http://localhost:8080/` 应看到 `Hello Feat`。如果想用注解定义接口，参见 [Feat Cloud 快速开始](/feat/cloud/)。
 
-Feat Core 服务端适合需要直接操作 HTTP 协议、精确控制每个字节，或者希望从零开始理解 Feat 服务端模型的开发者。
+## 1. 添加依赖
 
-如果你希望用更接近 Spring Boot 的注解式开发体验，建议从 [Feat Cloud 快速开始](/feat/cloud/) 开始。
-
-## 编写第一个应用
-
-你将构建一个最小的 HTTP 服务，访问 `http://localhost:8080` 返回 `Hello Feat`。
-
-**前置要求**：JDK 8+、Maven 3.6+、`curl` 或浏览器。环境准备细节见[系统要求](/feat/guides/system-requirements/)。
-
-### 1. 添加依赖
-
-在 `pom.xml` 中加入：
+使用 [JDK 8+ 和 Maven 3.6+](/feat/guides/system-requirements/)，将以下依赖加入 `pom.xml` 的 `<dependencies>`。
 
 ```xml title="pom.xml"
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-core</artifactId>
-    <version>${feat.version}</version>
+    <version>2.5.0</version>
 </dependency>
 ```
 
-<Aside>
-`${feat.version}` 请替换为实际版本。最新版本可以在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core) 查看。
-</Aside>
-
-### 2. 编写服务
-
-创建 `HelloFeat.java`：
+## 2. 启动并验证服务
 
 ```java title="HelloFeat.java"
 import tech.smartboot.feat.Feat;
@@ -49,32 +31,17 @@ public class HelloFeat {
 }
 ```
 
-关键点：`Feat.httpServer()` 创建服务，`.listen()` 启动监听。
+运行 `HelloFeat.main()`，保持服务运行。在浏览器打开 [http://localhost:8080/](http://localhost:8080/)，或在另一个终端执行以下命令。
 
-### 3. 运行并验证
+```sh
+curl -fsS http://localhost:8080/
+```
 
-运行 `HelloFeat.main()`，访问 `http://localhost:8080`：
+预期正文为 `Hello Feat`。也可以用 [Feat HTTP 客户端](/feat/client/) 请求同一地址。
 
-#### 浏览器
+## 3. 自定义响应
 
-<img src={helloFeat.src} alt="Feat 默认响应" width="60%" className="shadow"/>
-
-#### curl
-
-```shell
-        curl -i http://localhost:8080
-        HTTP/1.1 200 OK
-        Server: feat
-        Content-Type: text/html; charset=utf-8
-
-        Hello Feat
-        ```
-
-看到 `Hello Feat` 说明依赖、服务和链路都正常。
-
-### 自定义响应
-
-接管请求处理，返回自定义响应：
+注册 `httpHandler` 后，处理器负责写入响应正文。下面的服务监听 8081，可以与上例同时运行。
 
 ```java title="HelloWorld.java"
 import tech.smartboot.feat.Feat;
@@ -88,38 +55,16 @@ public class HelloWorld {
 }
 ```
 
-#### 浏览器
+运行 `HelloWorld.main()` 后执行以下命令，预期正文为 `Hello World`。
 
-<img src={helloWorld.src} alt="自定义响应" width="60%" className="shadow"/>
+```sh
+curl -fsS http://localhost:8081/
+```
 
-#### curl
+## 下一步
 
-```shell
-        curl -i http://localhost:8081
-        HTTP/1.1 200 OK
-        Server: feat
-        Content-Type: text/html; charset=utf-8
-
-        Hello World
-        ```
-
-Feat Core 的模型：创建服务 → 注册处理器 → 启动监听。
-
-## 下一步：配置你的服务
-
-刚才的示例使用了默认配置（端口 8080、线程数自动等）。在实际开发中，你几乎总是需要调整这些参数：换端口、调线程、开调试、配 HTTPS...
-
-继续阅读 [ServerOptions 配置](/feat/server/serveroptions/)，了解如何按场景定制服务参数。
-
-## Router 与请求处理
-
-当一个服务需要处理多个 URI 时，可以用 Router 把请求分发到不同处理器。建议阅读[Router 与请求处理](/feat/server/router/)，沿着一次请求的完整链路理解路由注册、路径匹配、拦截器、异步处理和 Session。
-
-如果你还想从网络字节开始理解请求如何经过解码、WAF、请求体读取，最终进入业务处理器，可以继续阅读[HTTP 请求处理管线](/feat/server/request-pipeline/)。
-
-## HTTPS 与协议扩展
-
-基础请求链路稳定之后，可以继续了解服务的传输与连接能力：
-
-- [HTTPS 配置](/feat/server/https/)：通过 SSL 插件为 HTTP 服务启用 TLS。
-- [协议升级](/feat/server/upgrade/)：根据通信需求选择 WebSocket、SSE 或 HTTP/2。
+- [ServerOptions](/feat/server/serveroptions/) 配置端口、线程和调试选项。
+- [Router 与请求处理](/feat/server/router/) 按路径分发请求，添加拦截器。
+- [HTTP 请求处理管线](/feat/server/request-pipeline/) 追踪解码、WAF 和请求体读取顺序。
+- [HTTPS 配置](/feat/server/https/) 启用 TLS。
+- [协议升级](/feat/server/upgrade/) 接入 WebSocket、SSE 或 HTTP/2。
