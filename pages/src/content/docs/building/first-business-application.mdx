@@ -5,11 +5,9 @@ sidebar:
   order: 1
 ---
 
-一个最小的 Hello World 服务很容易写出来。但当接口开始承载业务，代码很快就会遇到新的问题：请求处理和业务规则应该放在哪里？多个接口如何复用同一段逻辑？对象之间怎样建立依赖？
+本教程用一个任务管理 API 演示 Feat Cloud 的最小业务结构：HTTP 请求进入 Controller，由 Service 执行业务操作，再访问数据存储。先不引入数据库、缓存或权限系统。
 
-这一篇先不急着接数据库，也不引入缓存、消息队列或权限系统。我们从一个小型任务管理应用开始，只解决一件事：把 HTTP 请求、业务逻辑和数据操作组织成一条清楚的链路。
-
-完成后，你将得到一组可以运行和验证的接口：
+完成后，你将得到以下接口：
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
@@ -38,14 +36,7 @@ src/main/java/com/example/tasks/
     └── TaskService.java
 ```
 
-每个类只承担一类责任：
-
-- `TaskController` 负责 HTTP 路径、请求参数和响应。
-- `TaskService` 负责任务的创建、查询、更新和删除。
-- `Task` 表示业务数据。
-- `Bootstrap` 负责启动应用。
-
-这个划分不是要求每个项目都必须有固定的目录结构，而是让 HTTP 细节和业务逻辑先分开。项目变大后，你可以再按业务领域拆包。
+职责划分：Controller 处理 HTTP，Service 承载业务逻辑，Task 表示数据，Bootstrap 启动应用。目录结构只是示例，可以按项目规模调整。
 
 ## 定义任务数据
 
@@ -94,13 +85,11 @@ public class Task {
 }
 ```
 
-这里保留了无参构造方法、字段和 getter/setter。对象既要能接收请求体中的 JSON 数据，也要能作为响应数据返回。Feat Cloud 的 POJO 响应序列化会使用对象属性的 getter。
+保留无参构造方法和 getter/setter：请求体 JSON 需要创建对象，响应序列化则读取属性 getter。
 
 ## 把业务动作放进 Service
 
-接下来创建 `TaskService`。它不应该知道 HTTP 路径，也不应该依赖 Controller。它只需要提供任务管理所需的业务方法。
-
-为了让第一篇教程聚焦在应用结构上，这里暂时使用 `ConcurrentHashMap` 保存任务：
+Service 不依赖 HTTP 路径或 Controller，只提供业务方法。这里用 `ConcurrentHashMap` 暂存数据：
 
 ```java title="service/TaskService.java"
 package com.example.tasks.service;
@@ -145,9 +134,7 @@ public class TaskService {
 }
 ```
 
-`@Bean` 告诉 Feat Cloud 这个类需要进入应用的 Bean 管理。它会在编译期被识别，并由生成的服务代码负责创建和装配。
-
-这里使用并发 Map，只是为了让示例不依赖外部数据库。它有两个明确限制：应用重启后数据会消失；多实例运行时，每个实例的数据也不会自动同步。后面接入数据库时，我们会替换数据存储实现，而不是把 SQL 写进 Controller。
+`@Bean` 将 Service 纳入 Feat Cloud 管理，创建和装配代码在编译期生成。内存 Map 仅用于入门：重启后数据丢失，多实例之间也不共享；持久化将在后续 MyBatis 教程中完成。
 
 ## 让 Controller 接收请求
 
@@ -217,13 +204,9 @@ public class TaskController {
 }
 ```
 
-留意两个细节。
+`@Autowired` 标在字段上，按字段名 `taskService` 查找 Bean；同名 setter 供编译期生成代码完成注入。详见 [Bean 与依赖注入](/feat/cloud/bean/)。
 
-第一，`@Autowired` 标在字段上，而不是 setter 上。Feat Cloud 根据字段名 `taskService` 查找对应 Bean；这里提供同名、同类型的 setter，让编译期生成的代码直接完成注入。关于字段名匹配和注入顺序，可以继续阅读 [Bean 与依赖注入](/feat/cloud/bean/)。
-
-第二，Controller 只负责把 HTTP 输入交给 Service，再把结果包装成 `RestResult`。任务如何生成编号、如何保存和删除，都留在 Service 中。这样以后把 Map 换成 MyBatis Mapper，Controller 的职责不需要跟着改变。
-
-路径参数使用 `/:id`，通过 `@PathParam("id")` 读取。请求体中的自定义 POJO 则可以直接作为方法参数，Feat Cloud 会根据 JSON 请求体创建对象。更多请求绑定规则见 [HTTP 接口与响应](/feat/cloud/http/)。
+Controller 只负责请求绑定和响应包装，业务操作留在 Service。路径参数通过 `@PathParam` 读取；请求体 POJO 可直接作为方法参数。详见 [HTTP 接口与响应](/feat/cloud/http/)。
 
 ## 启动应用
 
@@ -249,7 +232,7 @@ public class Bootstrap {
 mvn clean compile
 ```
 
-这一步不能省略。Feat Cloud 的注解处理器在编译期解析 Controller 和 Bean，并生成运行时加载的服务代码。修改注解或编译期配置后，应重新构建，再启动应用。
+Feat Cloud 在编译期解析注解并生成服务代码。修改注解或编译期配置后，重新构建再启动。
 
 然后在 IDE 中运行 `Bootstrap.main()`。默认服务端口为 8080。
 
@@ -305,16 +288,6 @@ curl -i -X POST http://localhost:8080/tasks \
 - 空标题不会进入 Service，也不会写入 Map。
 
 如果这些请求都得到预期结果，说明一条完整的业务链路已经建立：
-
-```mermaid
-flowchart LR
-    Request["HTTP 请求"] --> Controller["TaskController"]
-    Controller --> Service["TaskService"]
-    Service --> Store["ConcurrentHashMap"]
-    Store --> Service
-    Service --> Controller
-    Controller --> Response["HTTP 响应"]
-```
 
 这时，Feat Cloud 不再只是一个能返回 Hello World 的框架。你已经把请求入口、业务对象、依赖注入和数据操作组合成一个可以继续演进的应用。
 
