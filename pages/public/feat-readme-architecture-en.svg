@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="390" viewBox="0 0 1200 390">
+<rect width="1200" height="390" rx="24" fill="#f7f6f1"/>
+<text x="48" y="54" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="2.5" fill="#bd6c1c">ONE STACK · THREE CAPABILITY LAYERS</text>
+<text x="48" y="94" font-family="Arial,sans-serif" font-size="28" font-weight="700" fill="#202522">Start with the foundation. Add only what you need.</text>
+<g transform="translate(48 128)">
+<rect width="330" height="190" rx="18" fill="#202522"/>
+<text x="26" y="44" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1.8" fill="#f5a33b">01 / FOUNDATION</text>
+<text x="26" y="88" font-family="Arial,sans-serif" font-size="32" font-weight="800" fill="#fff">CORE</text>
+<text x="26" y="122" font-family="Arial,sans-serif" font-size="16" fill="#d9e1db">Java AIO · HTTP server &amp; client</text>
+<text x="26" y="153" font-family="Arial,sans-serif" font-size="14" fill="#aebbb2">HTTP/1 · HTTP/2 · WebSocket · SSE</text>
+<rect x="356" y="0" width="330" height="190" rx="18" fill="#f2a23a"/>
+<text x="382" y="44" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1.8" fill="#5e3916">02 / INTELLIGENCE</text>
+<text x="382" y="88" font-family="Arial,sans-serif" font-size="32" font-weight="800" fill="#202522">AI</text>
+<text x="382" y="122" font-family="Arial,sans-serif" font-size="16" fill="#3e382f">Models · tools · agents</text>
+<text x="382" y="153" font-family="Arial,sans-serif" font-size="14" fill="#5c4a32">Streaming · MCP · integrations</text>
+<rect x="712" y="0" width="330" height="190" rx="18" fill="#dcebe2"/>
+<text x="738" y="44" font-family="Arial,sans-serif" font-size="14" font-weight="700" letter-spacing="1.8" fill="#52715e">03 / APPLICATION</text>
+<text x="738" y="88" font-family="Arial,sans-serif" font-size="32" font-weight="800" fill="#202522">CLOUD</text>
+<text x="738" y="122" font-family="Arial,sans-serif" font-size="16" fill="#354a3c">Annotation-driven applications</text>
+<text x="738" y="153" font-family="Arial,sans-serif" font-size="14" fill="#587060">Compile-time code generation</text>
+<path d="M338 95 H350 M694 95 H706" stroke="#bd6c1c" stroke-width="3" stroke-linecap="round"/>
+<path d="M344 89 L350 95 L344 101 M700 89 L706 95 L700 101" fill="none" stroke="#bd6c1c" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<text x="48" y="360" font-family="Arial,sans-serif" font-size="15" fill="#666b64">Dependency direction: Core → AI → Cloud</text>
+<text x="1152" y="360" text-anchor="end" font-family="Arial,sans-serif" font-size="13" fill="#8a8e86">smartboot / feat</text>
+</svg>
