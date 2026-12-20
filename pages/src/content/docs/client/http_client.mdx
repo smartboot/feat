@@ -1,296 +1,174 @@
 ---
 title: HTTP 客户端
-description: 掌握 Feat HttpClient 的完整功能：请求构建、响应处理、连接配置和高级特性
+description: 用 Feat HttpClient 发送 GET、POST、PUT 和 DELETE，区分 HTTP 错误与请求异常，处理上传和流式下载。
 sidebar:
     order: 1
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-HttpClient 支持 GET、POST、PUT、DELETE 等常用请求，以及文件上传、流式响应处理等高级功能。
+第一次使用请先运行[本地 GET 示例](/feat/client/)。下文各片段独立使用，假设已有 `client`，请将示例域名和路径换成实际接口。
 
 ## 创建与配置
 
 ### 创建客户端
 
-使用 Feat 工厂方法创建客户端实例：
-
 ```java
 import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.client.HttpClient;
 
-// 基础创建
-HttpClient client = Feat.httpClient("https://api.example.com");
-
-// 带配置选项
 HttpClient client = Feat.httpClient("https://api.example.com", options -> {
-    options.debug(true)
-           .connectTimeout(5000)
-           .idleTimeout(30000);
+    options.connectTimeout(5000)
+           .idleTimeout(30000)
+           .maxConnections(64);
 });
 ```
 
-<Aside type="caution">
-`HttpClient(String url)` 必须包含协议头（`http://` 或 `https://`），否则将抛出异常。
-</Aside>
+地址包含 `http://` 或 `https://`。使用默认配置时可省略第二个参数。同一服务复用一个客户端，所有请求结束后再调用 `client.close()`。
 
 ### 连接配置
 
-```java
-HttpClient client = Feat.httpClient("https://api.example.com", options -> {
-    options.debug(true)                    // 开启调试日志
-           .connectTimeout(5000)           // 连接超时（毫秒）
-           .idleTimeout(30000)             // 空闲超时（毫秒）
-           .maxConnections(64)             // 连接池上限，高并发调用方按需调整
-           .readBufferSize(8192)           // 读缓冲区大小
-           .setWriteBufferSize(8192);      // 写缓冲区大小
-});
-```
+| 目标 | 创建客户端时设置 |
+| --- | --- |
+| 限制建立连接的时间 | `options.connectTimeout(5000)` |
+| 回收空闲连接 | `options.idleTimeout(30000)` |
+| 限制连接池大小 | `options.maxConnections(64)` |
+| 调整读写缓冲区 | `options.readBufferSize(8192).setWriteBufferSize(8192)` |
+| 开启调试日志 | `options.debug(true)` |
+| 使用 HTTP 代理 | `options.proxy("proxy.example.com", 8080)`，认证时追加用户名和密码 |
 
-### HTTP 代理
-
-```java
-// 基础代理
-HttpClient client = Feat.httpClient("https://api.example.com", options -> {
-    options.proxy("proxy.example.com", 8080);
-});
-
-// 带认证的代理
-HttpClient client = Feat.httpClient("https://api.example.com", options -> {
-    options.proxy("proxy.example.com", 8080, "username", "password");
-});
-```
-
-### 连接池
-
-HttpClient 内部自动维护连接池，通过 `keepalive` 配置启用连接复用：
-
-```java
-client.get("/users")
-        .header(header -> header.keepalive(true))  // 启用连接复用
-        .submit();
-```
+连接超时和空闲超时以毫秒计。要限制调用线程等待响应的时间，见[同步等待](#同步等待)。
 
 ## 发送请求
 
 ### GET 请求
 
-GET 请求用于获取资源，支持链式添加查询参数：
-
 ```java
 client.get("/users")
-        .addQueryParam("page", "1")
-        .addQueryParam("size", "20")
-        .onSuccess(response -> System.out.println(response.body()))
-        .submit();
-```
-
-### POST 请求
-
-POST 请求支持多种数据格式：
-
-#### JSON
-
-```java
-import java.util.HashMap;
-import java.util.Map;
-
-Map<String, Object> payload = new HashMap<>();
-payload.put("name", "feat");
-
-client.post("/users")
-        .postJson(payload)  // 自动序列化并设置 Content-Type
-        .onSuccess(response -> System.out.println(response.body()))
-        .submit();
-```
-
-<Aside type="tip">
-`postJson()` 会自动序列化对象并设置 Content-Type 为 application/json。
-</Aside>
-
-#### 表单
-
-```java
-import java.util.HashMap;
-import java.util.Map;
-
-Map<String, String> formData = new HashMap<>();
-formData.put("name", "feat");
-formData.put("version", "1.0");
-
-client.post("/users")
-        .postBody(body -> body.formUrlencoded(formData))
-        .submit();
-```
-
-#### 原始 Body
-
-```java
-client.post("/users")
-        .body(body -> body.write("raw data".getBytes()))
-        .header(header -> header.set(HeaderName.CONTENT_TYPE, "text/plain"))
-        .submit();
-```
-
-### PUT、DELETE 等请求
-
-使用 `rest()` 方法发送 PUT、DELETE 等请求：
-
-```java
-client.rest("PUT", "/users/1")
-        .postJson(userData)
+        .addQueryParam("page", 1)
+        .addQueryParam("size", 20)
         .onSuccess(response -> System.out.println(response.body()))
         .submit();
 ```
 
 ### 请求头配置
 
-```java
-import tech.smartboot.feat.core.common.HeaderName;
+**先设置查询参数和请求头，再写正文，最后调用 `submit()`。** 写入正文可能已经提交请求头，此后修改会抛出 `IllegalStateException`。
 
+```java
 client.get("/users")
-        .header(header -> header
-                .set(HeaderName.USER_AGENT, "Feat-Client/1.0")
-                .set(HeaderName.AUTHORIZATION, "Bearer token123")
-                .keepalive(true))
+        .header(h -> h.set("Accept", "application/json")
+                      .add("X-Tag", "java")
+                      .add("X-Tag", "feat")
+                      .keepalive(true))
         .submit();
 ```
 
-**set() vs add()：**
+`set` 覆盖同名值，`add` 追加值，`keepalive(true)` 请求复用连接。
 
-- `set()` - 覆盖同名 header，适合设置唯一值（如 Content-Type）
-- `add()` - 追加 header，支持同名多值（如 Set-Cookie）
+### POST 请求
+
+#### JSON
+
+`postJson` 序列化对象并设置 JSON 类型和正文长度。
 
 ```java
-client.post("/upload")
-        .header(header -> {
-            header.set(HeaderName.CONTENT_TYPE, "application/json");  // 覆盖
-            header.add("X-Custom-Header", "value1");  // 追加
-            header.add("X-Custom-Header", "value2");  // 同名追加
-        })
+import java.util.Collections;
+
+client.post("/users")
+        .postJson(Collections.singletonMap("name", "feat"))
         .submit();
+```
+
+#### 表单
+
+```java
+import java.util.Collections;
+
+client.post("/users")
+        .postBody(body -> body.formUrlencoded(Collections.singletonMap("name", "feat")))
+        .submit();
+```
+
+#### 原始 Body
+
+```java
+import java.nio.charset.StandardCharsets;
+
+byte[] data = "你好".getBytes(StandardCharsets.UTF_8);
+client.post("/messages")
+        .header(h -> h.setContentType("text/plain; charset=UTF-8")
+                      .setContentLength(data.length))
+        .body(body -> body.write(data))
+        .submit();
+```
+
+### PUT、DELETE 等请求
+
+`rest(method, path)` 返回 `HttpRest`。只有 `HttpPost` 提供 `postJson`，因此 PUT 示例直接写入 JSON 字节。
+
+```java
+import java.nio.charset.StandardCharsets;
+
+byte[] json = "{\"name\":\"feat\"}".getBytes(StandardCharsets.UTF_8);
+client.rest("PUT", "/users/1")
+        .header(h -> h.setContentType("application/json")
+                      .setContentLength(json.length))
+        .body(body -> body.write(json))
+        .submit();
+
+client.rest("DELETE", "/users/2").submit();
 ```
 
 ## 处理响应
 
 ### 异步回调
 
-Feat 采用异步回调模型处理响应：
+**HTTP 404、500 等响应也会进入 `onSuccess`。** 先判断状态码，再处理业务数据。
 
 ```java
 client.get("/users")
-        .onResponseHeader(response -> {
-            // 收到响应头时触发
-            System.out.println("Status: " + response.statusCode());
-        })
         .onSuccess(response -> {
-            // 收到完整响应体时触发
-            System.out.println("Body: " + response.body());
+            int code = response.statusCode();
+            if (code >= 200 && code < 300) {
+                System.out.println(response.body());
+            } else {
+                System.err.println("HTTP " + code);
+            }
         })
-        .onFailure(error -> {
-            // 请求失败时触发
-            error.printStackTrace();
-        })
-        .onClose(() -> {
-            // 连接关闭时触发
-            System.out.println("Connection closed");
-        })
+        .onFailure(Throwable::printStackTrace)
         .submit();
 ```
 
-以下泳道图展示了请求过程中各回调的触发时机：
+| 普通 HTTP 请求的回调 | 触发条件 |
+| --- | --- |
+| `onResponseHeader` | 收到响应头，可读取状态码和响应头 |
+| `onResponseBody` | 流式接收正文，按块处理 |
+| `onSuccess` | 请求 Future 正常完成 |
+| `onFailure` | Future 异常完成，或 `onSuccess` 内抛出异常 |
+| `onClose` | Future 正常完成，与底层连接是否关闭无关 |
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant App as 应用程序
-    participant Client as HttpClient
-    participant Server as 服务器
-
-    App->>Client: submit() 发送请求
-    Client->>Server: HTTP Request
-    
-    alt 请求成功
-        Server-->>Client: HTTP Response Headers
-        Client-->>App: onResponseHeader()
-        
-        Server-->>Client: Response Body (分块接收)
-        Client-->>App: onResponseBody() (可选)
-        
-        Server-->>Client: 响应完成
-        Client-->>App: onSuccess()
-        Client-->>App: onClose()（正常完成）
-    else 请求异常
-        Client-->>App: onFailure()
-    end
-```
-
-**回调触发顺序说明：**
-
-1. **请求发送** - 调用 `submit()` 后，请求开始发送
-2. **收到响应头** - 服务器返回响应头时触发 `onResponseHeader()`，此时可以获取状态码和响应头
-3. **接收响应体** - 如果注册了 `onResponseBody()`，会分块接收响应体数据
-4. **请求成功** - 响应体完整接收后触发 `onSuccess()`
-5. **请求失败** - 网络异常或超时等情况下触发 `onFailure()`
-6. **正常完成** - Future 正常完成时触发 `onClose()`；异常完成只走 `onFailure()`
-
-<Aside type="tip">
-`onClose()` 只在请求 Future 正常完成时执行；异常完成应通过 `onFailure()` 处理。HTTP 4xx/5xx 仍然是正常收到的 HTTP 响应，应该在 `onSuccess()` 中检查 `statusCode()`，不能把它们等同于网络请求异常。
-</Aside>
+`onSuccess` 和 `onClose` 分别注册在同一个 Future 上，不能依赖两者的执行顺序。需要在成功和失败时都执行的清理逻辑，可挂到 `submit()` 返回的 Future 的 `whenComplete` 上。
 
 ### 读取响应数据
 
-**响应体：**
-
-```java
-client.get("/users")
-        .onSuccess(response -> {
-            String body = response.body();  // 获取响应体字符串
-        })
-        .submit();
-```
-
-**响应头：**
-
-```java
-client.get("/users")
-        .onResponseHeader(response -> {
-            // 获取单个头
-            String contentType = response.getHeader(HeaderName.CONTENT_TYPE);
-            
-            // 获取所有头名称
-            Collection<String> headerNames = response.getHeaderNames();
-            
-            // 获取指定头的所有值（支持多值）
-            Collection<String> values = response.getHeaders("Set-Cookie");
-            
-            System.out.println("Status: " + response.statusCode());
-            System.out.println("Protocol: " + response.getProtocol());
-        })
-        .submit();
-```
+用 `response.getHeader("Content-Type")` 读取单值，用 `response.getHeaders("Set-Cookie")` 读取多值。`getHeaderNames()` 列出所有头名，`getProtocol()` 返回协议。普通文本响应可在 `onSuccess` 中调用 `body()`。
 
 ### 同步等待
 
-如需阻塞等待响应，使用 `CompletableFuture.get()`：
+脚本或测试可限时等待。以下代码放在声明了 `throws Exception` 的方法中。
 
 ```java
-HttpResponse response = client.get("/users")
-        .submit()
-        .get();  // 阻塞等待
+import java.util.concurrent.TimeUnit;
+import tech.smartboot.feat.core.client.HttpResponse;
 
-System.out.println(response.body());
+HttpResponse response = client.get("/users").submit().get(5, TimeUnit.SECONDS);
+System.out.println(response.statusCode());
 ```
 
-<Aside type="tip">
-异步模式不会阻塞线程，适合高并发服务端；同步模式适合简单脚本和测试场景。
-</Aside>
+超时会抛出 `TimeoutException`，请求不会自动取消。避免在 I/O 线程中阻塞等待。
 
 ## 高级用法
 
 ### 文件上传（Multipart）
-
-上传文件使用 `multipart` 表单：
 
 ```java
 import tech.smartboot.feat.core.client.Multipart;
@@ -311,101 +189,39 @@ client.post("/upload")
 
 ### 流式响应处理
 
-如需处理二进制数据或大文件，使用 `onResponseBody` 流式处理：
-
-```java
-client.get("/large-file.zip")
-        .onResponseBody((response, bytes, end) -> {
-            // 分块接收响应体数据
-            // bytes: 当前数据块
-            // end: 是否为最后一块
-        })
-        .submit();
-```
+`onResponseBody` 的三个参数依次是响应、当前字节块和结束标记。结束通知可能携带空字节数组。直接消费每一块，避免将整个文件拼成字符串。
 
 ### 大文件下载
 
-使用流式 API 处理大文件，避免内存溢出：
+以下示例放在声明了 `throws Exception` 的命令行测试方法中。它只写入 HTTP 200 的正文，用 `try` 自动关闭输出流。失败时可能留下部分文件，重试前请清理。高并发场景应避免在 I/O 回调里执行慢磁盘操作。
 
 ```java
-import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.concurrent.TimeUnit;
 
-FileOutputStream fos = new FileOutputStream("download.zip");
-
-client.get("/large-file.zip")
-        .onResponseBody((response, bytes, end) -> {
-            try {
-                fos.write(bytes);
-            } catch (Exception e) {
-                // 处理写入异常
-            }
-            if (end) {
-                try {
-                    fos.close();
-                } catch (Exception ignore) {}
-            }
-        })
-        .submit();
-```
-
-### SSE 客户端
-
-处理 Server-Sent Events 流式响应。详见 [SSE 客户端](/feat/client/sse_client/) 章节。
-
-注意：`onSSE()` 与 `onResponseHeader()` 设置的是同一个响应头回调，后注册的会覆盖先注册的；当响应被识别为 SSE 后，会切换到事件解析流程，此时 `onResponseBody()` 不会再收到原始数据块。
-
-```java
-client.get("/events")
-        .onSSE(sse -> {
-            sse.onOpen(response -> System.out.println("SSE connection opened"));
-            sse.onData(event -> System.out.println("Received: " + event.getData()));
-        })
-        .submit();
-```
-
-### 动态路径构造
-
-使用 `HttpClient(String host, int port)` 构造方式，适合需要动态指定路径的场景：
-
-```java
-HttpClient client = new HttpClient("api.example.com", 443);
-client.get("/users").submit();  // 必须指定 path
-```
-
-<Aside type="caution">
-使用 `HttpClient(host, port)` 构造后，必须调用带参的 `get(String uri)` / `post(String uri)` 方法，调用无参方法将抛出 `UnsupportedOperationException`。
-</Aside>
-
-## 完整示例
-
-```java title="HttpClientDemo.java"
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.client.HttpClient;
-import tech.smartboot.feat.core.client.HttpResponse;
-import tech.smartboot.feat.core.common.HeaderName;
-
-public class HttpClientDemo {
-    public static void main(String[] args) throws Exception {
-        // 1. 创建客户端
-        HttpClient client = Feat.httpClient("https://api.github.com", options -> {
-            options.debug(true).connectTimeout(5000);
-        });
-        
-        // 2. 发送请求
-        client.get("/users/smartboot")
-                .header(header -> header
-                        .set(HeaderName.USER_AGENT, "Feat-Client")
-                        .set(HeaderName.ACCEPT, "application/json"))
-                .onResponseHeader(response -> {
-                    System.out.println("Status: " + response.statusCode());
-                })
-                .onSuccess(response -> {
-                    System.out.println("Body: " + response.body());
-                })
-                .onFailure(Throwable::printStackTrace)
-                .submit()
-                .get();
+try (OutputStream out = Files.newOutputStream(
+        Paths.get("download.zip"), StandardOpenOption.CREATE_NEW)) {
+    int code = client.get("/large-file.zip")
+            .onResponseBody((response, bytes, end) -> {
+                if (response.statusCode() == 200) {
+                    out.write(bytes);
+                }
+            })
+            .submit().get(60, TimeUnit.SECONDS).statusCode();
+    if (code != 200) {
+        throw new IOException("HTTP " + code);
     }
 }
 ```
 
+### SSE 客户端
+
+`onSSE` 和 `onResponseHeader` 共用一个回调位置，后注册的会覆盖前者。识别为 SSE 后，事件解析器接管正文，`onResponseBody` 不再收到原始数据块。见 [SSE 客户端](/feat/client/sse_client/)。
+
+### 动态路径构造
+
+使用 `new HttpClient("localhost", 8080)` 时，构造参数中没有路径。请调用 `get("/users")`、`post("/users")` 或 `rest("DELETE", "/users/1")`。省略路径会抛出 `UnsupportedOperationException`。
