@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="#quick-start--feat-core">Try it in 30 seconds ↓</a> ·
+  <a href="#quick-start">Try it in 30 seconds ↓</a> ·
   <a href="https://github.com/smartboot/feat/tree/master/demo">Explore runnable demos</a> ·
   <a href="README_zh.md">简体中文</a> ·
   <a href="https://smartboot.tech/feat/">Documentation</a> ·
@@ -44,6 +44,8 @@ The dependency direction is **Core → AI → Cloud**. Use Core on its own, add 
 > **2.5.0 · December 19, 2026** — OpenAI Responses API support, an incubating Agent Harness, MCP 2025-11-25 support (also compatible with 2025-06-18), HTTP security hardening and streaming improvements. Feat Cloud method interceptors include breaking changes; read the [upgrade notes](https://smartboot.tech/feat/guides/version_history/) before upgrading.
 
 ---
+
+<a id="quick-start"></a>
 
 ## Quick Start — Feat Core
 
