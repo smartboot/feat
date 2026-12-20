@@ -1,359 +1,72 @@
 ---
 title: ServerOptions 配置
-description: 掌握 Feat HTTP 服务器的配置选项，按场景调整端口、线程、缓冲区、安全等参数
+description: 查询 Feat Core HTTP 服务的默认端口、I/O 线程数、缓冲区和请求限制，排查 413、414、431 与请求头缺失。
 sidebar:
     order: 1
 ---
 
-import { Aside } from '@astrojs/starlight/components';
-
-在[快速开始](/feat/server/)中，我们用默认配置启动了服务。但在实际开发中，你需要根据场景调整端口、线程数、缓冲区大小等参数。本章介绍 Feat 提供的所有配置选项。
-
 ## 两种配置方式
 
-Feat 提供两种配置 `ServerOptions` 的方式：
+在 [Core 快速开始](/feat/server/) 的项目中运行以下示例。服务只监听本机的 9090 端口，最大请求大小设为 10 MiB。
 
 ```java title="OptionsDemo.java"
 import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.server.ServerOptions;
 
 public class OptionsDemo {
     public static void main(String[] args) {
-        // 方式 1：Lambda 配置（推荐）
         Feat.httpServer(options -> {
-            options.port(9090);
-            options.threadNum(8);
-            options.debug(true);
-        }).listen();
-
-        // 方式 2：直接创建配置对象
-        ServerOptions options = new ServerOptions();
-        options.port(9090);
-        options.threadNum(8);
-        Feat.httpServer(options).listen();
-    }
-}
-```
-
-两种方式完全等价，Lambda 方式更简洁，是推荐的写法。
-
-## 基础配置
-
-### 端口与主机
-
-```java title="PortHostDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class PortHostDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 监听端口，默认 8080
-            options.port(9090);
-            // 监听地址，默认 "0.0.0.0"（所有网卡）
-            options.host("127.0.0.1");
-        }).httpHandler(req -> {
-            req.getResponse().write("Server running on 127.0.0.1:9090");
+            options.host("127.0.0.1")
+                   .port(9090)
+                   .setMaxRequestSize(10L * 1024 * 1024);
         }).listen();
     }
 }
 ```
 
-验证：
+执行 `curl -fsS http://127.0.0.1:9090/`，预期正文为 `Hello Feat`。
 
-```shell
-curl http://127.0.0.1:9090
-```
+如果需要单独构造配置，导入 `tech.smartboot.feat.core.server.ServerOptions`，用下段代码**替换**上面的 `main` 方法体。两种写法任选一种，同一地址和端口只启动一次。
 
-<Aside type="tip">
-`host("127.0.0.1")` 表示只接受本机连接，适合开发环境。生产环境通常保持默认 `"0.0.0.0"`。
-</Aside>
-
-## 性能配置
-
-### 线程数
-
-```java title="ThreadConfigDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class ThreadConfigDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 设置服务线程数为 8
-            // 默认值为 CPU 核心数（至少为 2）
-            options.threadNum(8);
-        }).httpHandler(req -> {
-            req.getResponse().write("Thread config demo");
-        }).listen();
-    }
-}
-```
-
-线程数的选择建议：
-
-| 应用类型 | 建议线程数 | 说明 |
-|---------|-----------|------|
-| IO 密集型 | CPU 核数 × 2-4 | 等待网络/数据库时线程可切换处理其他请求 |
-| CPU 密集型 | CPU 核数 × 1-2 | 避免过多线程导致上下文切换开销 |
-| 混合场景 | 从默认值开始压测调整 | 根据实际负载测试确定最佳值 |
-
-### 缓冲区大小
-
-```java title="BufferConfigDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class BufferConfigDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 读缓冲区大小，默认 8KB
-            options.readBufferSize(16 * 1024);
-            // 写缓冲区大小，默认 8KB
-            options.writeBufferSize(16 * 1024);
-        }).httpHandler(req -> {
-            req.getResponse().write("Buffer config demo");
-        }).listen();
-    }
-}
-```
-
-<Aside type="caution">
-读缓冲区大小至少要能容纳一个完整的 URL 或 Header 值，否则将触发异常。处理大请求体（如文件上传）时需要适当增大。
-</Aside>
-
-## 安全与限制配置
-
-### 请求大小限制
-
-```java title="RequestLimitDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class RequestLimitDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 最大请求报文大小，默认 Integer.MAX_VALUE
-            // 这里限制为 10MB
-            options.setMaxRequestSize(10 * 1024 * 1024);
-            
-            // HTTP 请求头数量上限，默认 100
-            // 超出上限的后续请求头字段会被忽略
-            options.headerLimiter(50);
-        }).httpHandler(req -> {
-            req.getResponse().write("Request limit demo");
-        }).listen();
-    }
-}
-```
-
-### 连接超时
-
-```java title="TimeoutDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class TimeoutDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 连接闲置超时时间（毫秒），默认 60000（1分钟）
-            options.setIdleTimeout(30000); // 30秒
-        }).httpHandler(req -> {
-            req.getResponse().write("Timeout demo");
-        }).listen();
-    }
-}
-```
-
-## 调试配置
-
-### 启用调试模式
-
-```java title="DebugDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class DebugDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 启用调试模式，控制台会打印请求和响应详情
-            options.debug(true);
-        }).httpHandler(req -> {
-            req.getResponse().write("Debug mode enabled");
-        }).listen();
-    }
-}
-```
-
-启动后，控制台会输出类似：
-
-```text
-[DEBUG] Request: GET / HTTP/1.1
-[DEBUG] Headers: {Host=localhost:8080, User-Agent=curl/7.64.1}
-[DEBUG] Response: HTTP/1.1 200 OK
-```
-
-<Aside type="caution">
-生产环境务必关闭调试模式，避免性能下降和敏感信息泄露。
-</Aside>
-
-## 高级配置
-
-### 代理协议支持
-
-当服务器部署在 Nginx、HAProxy 等代理后面时，启用此选项可以获取客户端真实 IP：
-
-```java title="ProxyProtocolDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class ProxyProtocolDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 启用代理协议支持
-            options.proxyProtocolSupport();
-        }).httpHandler(req -> {
-            // 可以通过 req.getRemoteAddr() 获取真实客户端 IP
-            req.getResponse().write("Real client IP: " + req.getRemoteAddr());
-        }).listen();
-    }
-}
-```
-
-### 低内存模式
-
-在资源受限环境（如嵌入式设备）中启用：
-
-```java title="LowMemoryDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class LowMemoryDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 启用低内存模式
-            options.setLowMemory(true);
-        }).httpHandler(req -> {
-            req.getResponse().write("Low memory mode");
-        }).listen();
-    }
-}
-```
-
-### 关闭钩子
-
-```java title="ShutdownHookDemo.java"
-import tech.smartboot.feat.Feat;
-
-public class ShutdownHookDemo {
-    public static void main(String[] args) {
-        Feat.httpServer(options -> {
-            // 设置服务器关闭钩子
-            options.shutdownHook(() -> {
-                System.out.println("Server is shutting down...");
-                // 执行资源清理、状态保存等操作
-            });
-        }).httpHandler(req -> {
-            req.getResponse().write("Shutdown hook demo");
-        }).listen();
-    }
-}
+```java
+ServerOptions options = new ServerOptions();
+options.host("127.0.0.1").port(9090).setMaxRequestSize(10L * 1024 * 1024);
+Feat.httpServer(options).listen();
 ```
 
 ## 配置参数速查表
 
-| 配置项 | 方法 | 默认值 | 说明 |
-|--------|------|--------|------|
-| 端口 | `port(int)` | 8080 | 服务监听端口 |
-| 主机 | `host(String)` | "0.0.0.0" | 服务监听地址 |
-| 线程数 | `threadNum(int)` | CPU 核心数 | IO 处理线程数 |
-| 读缓冲区 | `readBufferSize(int)` | 8192 (8KB) | 请求数据缓冲区 |
-| 写缓冲区 | `writeBufferSize(int)` | 8192 (8KB) | 响应数据缓冲区 |
-| 最大请求大小 | `setMaxRequestSize(long)` | Integer.MAX_VALUE | 最大请求报文大小配置 |
-| Header 数量限制 | `headerLimiter(int)` | 100 | 请求头数量上限 |
-| 连接超时 | `setIdleTimeout(long)` | 60000ms | 连接闲置超时 |
-| 调试模式 | `debug(boolean)` | false | 打印请求响应详情 |
-| 低内存模式 | `setLowMemory(boolean)` | false | 减少内存占用 |
-| 代理协议 | `proxyProtocolSupport()` | - | 获取真实客户端 IP |
+以下是 `new ServerOptions()` 的默认值。示例中的 9090 和 10 MiB 仅用于演示。
 
-## 场景化配置建议
+| 方法 | 默认值 | 用途 |
+| --- | --- | --- |
+| `host(String)` | `0.0.0.0` | 绑定地址，仅本机访问可设为 `127.0.0.1` |
+| `port(int)` | `8080` | 监听端口，使用 `listen()` 读取配置 |
+| `threadNum(int)` | JVM 可用处理器数与 2 中的较大值 | I/O 线程数 |
+| `group(AsynchronousChannelGroup)` | `null` | 传入应用管理的异步通道组 |
+| `readBufferSize(int)` | 8192 字节 | 网络读缓冲区，影响 URI 和单个请求头值的解析 |
+| `writeBufferSize(int)` | 8192 字节 | 网络写缓冲区 |
+| `setMaxRequestSize(long)` | `Integer.MAX_VALUE` 字节 | 请求报文大小限制 |
+| `headerLimiter(int)` | 100 | 请求头数量上限，超过后跳过后续字段 |
+| `setIdleTimeout(long)` | 60000 毫秒 | 定期检查连接空闲时间，非正值关闭该检查 |
+| `debug(boolean)` | `false` | 在控制台查看网络读写内容，注意敏感数据 |
+| `setLowMemory(boolean)` | `false` | 启用后不再要求底层连接保留读缓冲区 |
+| `proxyProtocolSupport()` | 未启用 | 仅在可信上游发送 PROXY 协议报文时启用 |
+| `shutdownHook(Runnable)` | `null` | 服务执行 `shutdown()` 时运行清理逻辑 |
 
-### 开发环境
+## 请求大小限制
 
-```java
-Feat.httpServer(options -> {
-    options.port(8080);
-    options.debug(true);  // 开启调试便于排查问题
-})
-```
-
-### 生产环境（通用）
-
-```java
-Feat.httpServer(options -> {
-    options.port(80);
-    options.threadNum(Runtime.getRuntime().availableProcessors() * 2);
-    options.setMaxRequestSize(10 * 1024 * 1024);  // 10MB 请求限制
-    options.headerLimiter(100);
-    // debug 保持默认 false
-})
-```
-
-### 高并发场景
-
-```java
-Feat.httpServer(options -> {
-    options.port(8080);
-    options.threadNum(32);  // 根据压测结果调整
-    options.readBufferSize(32 * 1024);   // 增大缓冲区
-    options.writeBufferSize(32 * 1024);
-    options.setIdleTimeout(60000);  // 保持长连接
-})
-```
-
-### 嵌入式/IoT 设备
-
-```java
-Feat.httpServer(options -> {
-    options.port(8080);
-    options.threadNum(2);  // 减少线程数
-    options.setLowMemory(true);  // 启用低内存模式
-    options.readBufferSize(2048);   // 减小缓冲区
-    options.writeBufferSize(2048);
-})
-```
+HTTP/1.x 解码时，请求行和请求头已经消耗一部分 `maxRequestSize`，请求体读取使用剩余额度。把上限设为 10 MiB，上传恰好 10 MiB 的文件仍可能失败。计算上传预算时还应计入 multipart 边界、字段等开销，并检查 multipart 自身的大小限制。
 
 ## 常见问题
 
-### 端口被占用
+| 现象 | 先检查什么 |
+| --- | --- |
+| 启动时端口被占用 | 检查是否重复调用 `listen`，或用 `port` 更换端口 |
+| 413 | 核对整个请求的大小和上传限制，单独调大读缓冲区无法提高报文上限 |
+| 414 | 检查原始 URI 路径长度，调大读缓冲区不会改变 URI 校验上限 |
+| 431 | 查找过长的单个请求头值，例如 Cookie |
+| 自定义请求头丢失 | 检查上游是否转发、字段位置是否超过 `headerLimiter`。数量超限本身不会触发 431 |
+| 请求处理变慢 | 先排查 I/O 线程上的阻塞调用，再压测调整线程数和缓冲区 |
+| 业务调用超时 | 空闲检查针对连接，业务截止时间应在调用方或处理器中单独控制 |
 
-```
-Exception in thread "main" java.net.BindException: Address already in use
-```
-
-解决方案：更换端口或查找占用进程：
-
-```shell
-# 查找占用 8080 端口的进程
-lsof -i :8080
-# 或更换端口
-Feat.httpServer(options -> options.port(9090)).listen();
-```
-
-### 请求体过大被截断
-
-增大 `setMaxRequestSize` 的值，特别是处理文件上传时：
-
-```java
-options.setMaxRequestSize(100 * 1024 * 1024);  // 100MB
-```
-
-### Header 数量超过限制
-
-当前实现达到 `headerLimiter` 上限后，会忽略后续 Header 字段，并继续解析请求，不会仅因 Header 数量超限就返回 400。若业务依赖某些自定义 Header，应确保它们位于限制范围内，或按实际需要调整上限：
-
-```java
-options.headerLimiter(200);
-```
-
-### 调试模式没有输出
-
-确保在 `httpHandler` 之前配置 `debug(true)`：
-
-```java
-Feat.httpServer(options -> options.debug(true))  // 先配置
-    .httpHandler(...)                           // 再设置处理器
-    .listen();
-```
+更多细节见 [HTTP 请求处理管线](/feat/server/request-pipeline/) 和 [异步处理](/feat/server/async/)。
