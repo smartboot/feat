@@ -19,7 +19,9 @@ sidebar:
 | PUT | `/tasks/:id` | 更新任务 |
 | DELETE | `/tasks/:id` | 删除任务 |
 
-这里使用 Feat Cloud。开始前，请先按照 [Feat Cloud 快速开始](/feat/cloud/)创建 Maven 项目，并保留其中的 `feat-cloud` 运行期依赖和 `feat-cloud-starter` 编译期依赖。两个依赖必须使用相同的 Feat 版本。
+这里使用 Feat Cloud。开始前，请确认本机已安装 JDK 8+ 和 Maven 3.6+，并按照 [Feat Cloud 快速开始](/feat/cloud/)创建 Maven 项目。项目需要同时保留 `feat-cloud` 运行期依赖和 `feat-cloud-starter` 编译期依赖，两个依赖必须使用相同的 Feat 版本。不要只添加运行期依赖：Controller 路由和 Bean 装配代码是在编译期生成的。
+
+本教程默认你已经有一个可以执行 `mvn clean compile` 的最小 Feat Cloud 工程。若还没有，请先完成快速开始中的依赖、启动类和配置步骤，再回来添加下面的业务代码。
 
 ## 先把项目结构定下来
 
@@ -282,7 +284,27 @@ curl -i -X PUT http://localhost:8080/tasks/1 \
 curl -i -X DELETE http://localhost:8080/tasks/1
 ```
 
-如果这些请求都能得到预期结果，说明一条完整的业务链路已经建立：
+建议再验证两种失败场景，确认接口不只在“正常输入”下工作：
+
+```bash
+# 查询一个不存在的任务，应得到业务失败结果
+curl -i http://localhost:8080/tasks/999
+
+# 标题为空，应得到参数校验失败结果
+curl -i -X POST http://localhost:8080/tasks \\
+  -H 'Content-Type: application/json' \\
+  -d '{"title":"   "}'
+```
+
+完成后，你应能观察到以下行为：
+
+- 创建成功后，任务拥有自动生成的 ID，初始状态为未完成。
+- 列表和详情接口能读到刚创建的任务。
+- 更新接口只修改已存在的任务；不存在的 ID 不会凭空创建新任务。
+- 删除成功后再次查询该 ID，结果应为任务不存在。
+- 空标题不会进入 Service，也不会写入 Map。
+
+如果这些请求都得到预期结果，说明一条完整的业务链路已经建立：
 
 ```mermaid
 flowchart LR
