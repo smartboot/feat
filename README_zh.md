@@ -1,4 +1,4 @@
-# <img src="pages/public/feat-mark.svg" width="52" height="52" alt="Feat 标志"/> Feat
+# <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-mark.svg" width="52" height="52" alt="Feat 标志"/> Feat
 
 **轻量 Java 应用框架，从 HTTP 服务到 AI 应用。**
 
@@ -158,7 +158,6 @@ Feat 框架各模块的主要三方包依赖如下：
 - **[Ruoyi-Feat](https://gitee.com/xcmrfc-thanos/ruoyi-feat)**：社区提供的若依（Ruoyi）框架适配，助力企业级后台管理快速上手
 - **[给 AI 编程助手用的约定](AGENTS.md)**：Claude Code / Codex / Cursor 生成 Feat 代码时的规则，以及照搬 Spring 会踩的坑
 - **[llms.txt](llms.txt)**：机器可读文档入口（[全量文本](https://smartboot.tech/feat/llms-full.txt)）
-
 
 ### 💬 获取支持
 
