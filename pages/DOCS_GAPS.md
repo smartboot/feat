@@ -55,6 +55,8 @@
 | 36 | WebSocket 首次发送 | 旧交互示例缺少客户端 WebSocketResponse 导入，且可能在握手完成前发送 | `WebSocketClient.connect` 发出握手，`onHeaderComplete` 收到 101 才调用 onOpen，其他状态进入 onClose | `client/ws_client.mdx` | 已回写 `b8a6844` |
 | 37 | Core 配置 | 同一示例两次监听 9090，线程数默认值缺少下限 | `HttpServer.listen` 绑定端口，`ServerOptions.threadNum` 初值取可用处理器数与 2 的较大值。两种启动方式改为互斥示例 | `server/serveroptions.mdx` | 已回写 `09d8b2e` |
 | 38 | HTTP/1.x 请求管线 | Router 选择时机在两页不一致，请求限制容易误解为仅计算正文 | `Router.onHeaderComplete` 选处理器，HTTP/2 走 `Router.handle`。`HttpRequestProtocol.decode` 调用 `HttpEndpoint.decodeSize` 扣减剩余额度 | `server/router.mdx`、`server/request-pipeline.mdx` | 已回写 `844b7b8`、`5a4e402` |
+| 39 | 异步响应 | 错误分支使用不存在的单整数状态码重载，工作线程内写入异常未处理 | `HttpResponse.setHttpStatus` 接收 HttpStatus 或 int 与 String，`write` 可能抛 IOException。异步异常通过 Future 传递 | `server/async.mdx`、`server/router.mdx` | 已回写 `d891ec9`、`3c60b55` |
+| 40 | HTTPS 与协议升级 | 旧示例证书文件名不一致，并误称 HTTPS 自动开启 HTTP/2 | `HttpsPemDemo` 使用输入流，`Http2Upgrade.init` 处理协议前言，`handleHttpRequest` 在 handle 返回后关闭流响应。补充 ALPN、回退验证和异步边界 | `server/https.mdx`、`server/upgrade.mdx` | 已回写 `478beca`、`3f8af3b` |
 
 ## 已确认「不补」的
 
