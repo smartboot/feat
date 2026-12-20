@@ -51,6 +51,8 @@
 | 32 | Header 缓存与 PROXY protocol 边界 | 性能页把自定义 Header 名称加到通用 ByteTree；FAQ 容易让人误以为 `proxyProtocolSupport()` 能读取 X-Forwarded-For | Header 名称解析使用 `getHeaderNameByteTree()`；`proxyProtocolSupport()` 安装 PROXY protocol 插件，不解析 HTTP 转发头 | `practices/performance.mdx`、`practices/faq.mdx` | 已回写（2026-11-28；本轮复核） |
 | 33 | HTTP 客户端等待结果 | 原示例直接 `submit().get()`，没有等待上限 | `HttpRestImpl.submit()` 的 catch 分支仅打印异常，不能假定发送异常都会立即结束 Future。示例用限时 get，等待超时不会自动取消请求 | `client/index.mdx` | 已回写 `1acfbc7` |
 | 34 | PUT 与原始请求体 | `rest()` 返回的接口没有 `postJson`，写正文后再改头也可能抛异常 | `HttpClient.rest` 返回 `HttpRest`，`HttpPost` 提供 `postJson`。`HttpRestImpl.write` 调用 `willSendRequest`，后续设置头会触发 `commitCheck` | `client/http_client.mdx` | 已回写 `da0ebef` |
+| 35 | SSE 异步消费 | 回调结束后保留事件对象可能丢失字段 | `SseEvent` 持有原始 Map，`ServerSentEventStream` 在分发后清空它。跨线程前取出字符串 | `client/sse_client.mdx` | 已回写 `0b68a34` |
+| 36 | WebSocket 首次发送 | 旧交互示例缺少客户端 WebSocketResponse 导入，且可能在握手完成前发送 | `WebSocketClient.connect` 发出握手，`onHeaderComplete` 收到 101 才调用 onOpen，其他状态进入 onClose | `client/ws_client.mdx` | 已回写 `b8a6844` |
 
 ## 已确认「不补」的
 
