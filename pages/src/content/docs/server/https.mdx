@@ -1,379 +1,122 @@
 ---
 title: HTTPS 配置
-description: 掌握 Feat HTTPS 服务器的完整配置：证书加载、SSL 插件配置和 SSLEngine 高级用法
+description: 用 PEM 证书启动 Feat HTTPS 服务，以 curl 验证证书和响应，按需读取 SSLEngine 或配置客户端认证。
 toc: true
 sidebar:
     order: 7
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+按 [Core 快速开始](/feat/server/) 引入 `feat-core`。下面的示例监听本机 8443 端口，使用 `SslPlugin` 加载 PEM 证书和私钥。已有证书时可直接进入第二步。
 
-Feat 通过 `SslPlugin` 插件为 HTTP 服务提供 HTTPS 支持。你不需要重写业务代码，只需添加 SSL 插件即可将 HTTP 服务升级为 HTTPS。
+## 证书准备
 
-## 创建与配置
+在项目目录之外建立临时目录，用支持 `-addext` 的 OpenSSL 生成有效期一天的本地测试证书。以下命令适用于 Bash。
 
-### 基础 HTTPS 服务
+```bash
+mkdir -p "$HOME/feat-tls-demo"
+cd "$HOME/feat-tls-demo"
+umask 077
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -keyout localhost-key.pem -out localhost.pem
+```
 
-使用 PEM 格式证书创建 HTTPS 服务：
+`localhost.pem` 是证书，`localhost-key.pem` 是未加密的测试私钥。重复执行会覆盖同名文件。不要把私钥提交到仓库或打包进应用。部署时由运行环境提供证书链和受限访问的私钥文件。
 
-```java
+## 基础 HTTPS 服务
+
+将下列两个路径作为 `HttpsDemo` 的程序参数，顺序为证书、私钥。IDE 中请填写实际绝对路径。
+
+```text
+/path/to/localhost.pem /path/to/localhost-key.pem
+```
+
+```java title="HttpsDemo.java"
 import io.github.smartboot.socket.extension.plugins.SslPlugin;
 import io.github.smartboot.socket.extension.ssl.factory.PemServerSSLContextFactory;
 import tech.smartboot.feat.Feat;
-
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 
 public class HttpsDemo {
     public static void main(String[] args) throws Exception {
-        // 加载证书文件
-        InputStream certPem = HttpsDemo.class.getClassLoader()
-                .getResourceAsStream("example.org.pem");
-        InputStream keyPem = HttpsDemo.class.getClassLoader()
-                .getResourceAsStream("example.org-key.pem");
-
-        // 创建 SSL 插件
-        SslPlugin sslPlugin = new SslPlugin(
-                new PemServerSSLContextFactory(certPem, keyPem)
-        );
-
-        // 启动 HTTPS 服务
-        Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-                .httpHandler(req -> req.getResponse().write("Hello HTTPS"))
-                .listen();
+        if (args.length != 2) {
+            throw new IllegalArgumentException("Expected certificate.pem private-key.pem");
+        }
+        try (InputStream cert = Files.newInputStream(Paths.get(args[0]));
+             InputStream key = Files.newInputStream(Paths.get(args[1]))) {
+            PemServerSSLContextFactory factory = new PemServerSSLContextFactory(cert, key);
+            SslPlugin plugin = new SslPlugin(factory);
+            Feat.httpServer(options -> options.host("127.0.0.1").addPlugin(plugin))
+                    .httpHandler(req -> req.getResponse().write("Hello HTTPS"))
+                    .listen(8443);
+        }
     }
 }
 ```
 
-<Aside type="caution">
-证书文件必须通过 `getResourceAsStream()` 从 classpath 加载，确保文件已打包进 resources 目录。
-</Aside>
+`PemServerSSLContextFactory` 接收输入流。使用外部文件时，替换证书无需重新打包应用。此示例在启动时加载证书，更换后需重启服务。
 
-### 证书准备
+## 验证与排错
 
-本地开发推荐使用 [mkcert](https://github.com/FiloSottile/mkcert) 生成本地可信证书：
+在生成证书的目录中执行以下命令，预期返回 200 和 `Hello HTTPS`。这里用 `--cacert` 为本次请求指定信任的测试证书。
 
-```shell
-# 安装 mkcert
-brew install mkcert  # macOS
-# 或下载对应系统的二进制文件
-
-# 生成证书
-mkcert example.com "*.example.com" localhost 127.0.0.1 ::1
+```sh
+curl -i --cacert localhost.pem https://127.0.0.1:8443/
 ```
 
-执行后会生成两个文件：
-- `example.com+4.pem` - 证书文件
-- `example.com+4-key.pem` - 私钥文件
-
-将这两个文件放入项目的 `src/main/resources` 目录。
+| 现象 | 排查顺序 |
+| --- | --- |
+| 服务启动时报文件错误 | 检查两个参数的顺序、绝对路径、读取权限和 PEM 格式 |
+| 无法连接 | 确认服务已启动，使用 `https://` 和 8443 端口，示例仅允许本机访问 |
+| 证书不受信任 | 本地确认 `--cacert` 指向当前证书。部署时检查证书链与客户端信任库 |
+| 主机名不匹配 | 检查访问域名或 IP 是否列在证书的 Subject Alternative Name 中 |
+| HTTPS 成功但仍使用 HTTP/1.1 | 检查 ALPN 与 HTTP/2 处理器，见[协议升级](/feat/server/upgrade/) |
 
 ## SSL 插件配置
 
-### 自动生成的证书
-
-测试环境可以使用 `AutoServerSSLContextFactory` 自动生成自签名证书：
-
-```java
-import io.github.smartboot.socket.extension.ssl.factory.AutoServerSSLContextFactory;
-
-SslPlugin sslPlugin = new SslPlugin(new AutoServerSSLContextFactory());
-
-Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-        .httpHandler(req -> req.getResponse().write("Auto HTTPS"))
-        .listen();
-```
-
-<Aside type="tip">
-`AutoServerSSLContextFactory` 适合快速测试，生产环境请使用正式签发的证书。
-</Aside>
-
-### 多域名证书
-
-当前文档采用的 `SslPlugin` API 接收一个 `SSLContextFactory`，并没有通过 `(socketAddress, engine) -> ...` 按域名选择 `PemServerSSLContextFactory` 的构造方式。不要把这种 Lambda 写法当成可用 API。
-
-如果一个监听端口需要根据 TLS SNI 为多个域名选择不同证书，需要在 JSSE 层实现相应的 `SSLContext` / `KeyManager` 证书选择逻辑，再交给 `SslPlugin`。这属于自定义 TLS 配置，本节不提供未经验证的简化示例。单证书 HTTPS 服务可直接使用前面的 `PemServerSSLContextFactory`。
-
-## 处理 HTTPS 请求
-
-### 基础响应
-
-HTTPS 请求的处理方式与 HTTP 完全相同：
-
-```java
-Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-        .httpHandler(req -> {
-            // 获取请求信息
-            String method = req.getMethod();
-            String uri = req.getRequestURI();
-            
-            // 设置响应
-            req.getResponse()
-                    .setContentType("application/json")
-                    .write("{\"status\":\"ok\"}");
-        })
-        .listen(8443);
-```
-
-### 获取 SSL 信息
-
-通过 `SSLEngine` 获取 TLS 连接详情：
-
-```java
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLSession;
-
-Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-        .httpHandler(req -> {
-            SSLEngine engine = req.getSslEngine();
-            
-            if (engine != null) {
-                SSLSession session = engine.getSession();
-                
-                // 获取协议版本
-                String protocol = session.getProtocol();  // TLSv1.3
-                
-                // 获取加密套件
-                String cipher = session.getCipherSuite();  // TLS_AES_256_GCM_SHA384
-                
-                req.getResponse().write("Protocol: " + protocol);
-            } else {
-                req.getResponse().write("Not HTTPS");
-            }
-        })
-        .listen();
-```
-
-<Aside type="note">
-默认情况下 `req.getSslEngine()` 可能返回 `null`。如需确保获取到 `SSLEngine`，需要在创建 `SslPlugin` 时通过回调设置 ThreadLocal。
-</Aside>
-
-## 高级用法
+仅需临时自签名证书时，可用 `new SslPlugin(new AutoServerSSLContextFactory())`。该工厂与 PEM 工厂在同一个包中。需要稳定验证证书时，使用上面的显式文件。
 
 ### 启用 SSLEngine 访问
 
-如需在业务代码中访问 `SSLEngine`，需要在插件初始化时进行设置：
+在 `HttpsDemo` 中补充以下导入，用回调构造方式替换原来的 `SslPlugin plugin = ...`。
 
 ```java
-import io.github.smartboot.socket.extension.ssl.factory.AutoServerSSLContextFactory;
 import tech.smartboot.feat.core.server.HttpRequest;
-
 import javax.net.ssl.SSLEngine;
 import java.util.function.Consumer;
+```
 
-SslPlugin sslPlugin = new SslPlugin(
-        new AutoServerSSLContextFactory(),
-        (Consumer<SSLEngine>) sslEngine -> {
-            // 将 SSLEngine 存入 ThreadLocal
-            HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(sslEngine);
-        }
-);
+```java
+SslPlugin plugin = new SslPlugin(factory, (Consumer<SSLEngine>) engine -> {
+    HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(engine);
+});
+```
 
-Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-        .httpHandler(req -> {
-            SSLEngine engine = req.getSslEngine();
-            if (engine != null) {
-                req.getResponse().write("Cipher: " + engine.getSession().getCipherSuite());
-            }
-        })
-        .listen();
+Feat 创建连接端点时取出并移除线程局部值。业务代码通过 `req.getSslEngine()` 读取关联的引擎。未设置回调时可能返回 `null`，先判空再读取 TLS 版本和密码套件。
+
+```java
+SSLEngine engine = req.getSslEngine();
+if (engine != null) {
+    System.out.println(engine.getSession().getProtocol());
+    System.out.println(engine.getSession().getCipherSuite());
+}
 ```
 
 ### 客户端认证（mTLS）
 
-启用双向 TLS 认证，要求客户端提供证书：
+在引擎回调中按需求选择一种模式。还需要为服务端的 SSL 上下文配置信任的客户端证书颁发机构，仅加载服务端证书和私钥不能完成这项配置。
 
-```java
-import io.github.smartboot.socket.extension.plugins.SslPlugin;
-import io.github.smartboot.socket.extension.ssl.factory.PemServerSSLContextFactory;
-import tech.smartboot.feat.core.server.HttpRequest;
+| 目标 | 引擎设置 |
+| --- | --- |
+| 普通单向 HTTPS | 保留默认设置 |
+| 请求客户端证书，允许不提供 | `engine.setWantClientAuth(true)` |
+| 强制客户端提供可信证书 | `engine.setNeedClientAuth(true)` |
 
-import javax.net.ssl.SSLEngine;
-import java.security.cert.Certificate;
-import java.security.cert.X509Certificate;
-import java.util.function.Consumer;
+强制认证时，分别验证无证书、不可信证书和可信证书三种情况。握手成功后，可通过 `engine.getSession().getPeerCertificates()` 读取对端证书。业务权限仍需单独校验。
 
-// 通过 Consumer 同时开启客户端证书强制校验，并将 SSLEngine 关联到请求
-SslPlugin sslPlugin = new SslPlugin(
-        new PemServerSSLContextFactory(certPem, keyPem),
-        (Consumer<SSLEngine>) sslEngine -> {
-            sslEngine.setNeedClientAuth(true);
-            HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(sslEngine);
-        }
-);
+### 多域名证书
 
-Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-        .httpHandler(req -> {
-            SSLEngine engine = req.getSslEngine();
-            if (engine != null) {
-                // 获取客户端证书信息
-                Certificate[] certificates = engine.getSession().getPeerCertificates();
-                X509Certificate clientCertificate = (X509Certificate) certificates[0];
-                req.getResponse().write(
-                        "Client: " + clientCertificate.getSubjectX500Principal().getName()
-                );
-            }
-        })
-        .listen();
-```
-
-**ClientAuth 模式：**
-
-| 模式 | 说明 |
-|------|------|
-| `NONE` | 不验证客户端证书（默认） |
-| `OPTIONAL` | 请求客户端证书，但不强制 |
-| `REQUIRE` | 强制要求客户端证书 |
-
-## 完整示例
-
-### 基础 HTTPS 服务
-
-```java title="HttpsBasicDemo.java"
-import io.github.smartboot.socket.extension.plugins.SslPlugin;
-import io.github.smartboot.socket.extension.ssl.factory.PemServerSSLContextFactory;
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.common.HeaderName;
-import tech.smartboot.feat.core.common.HttpStatus;
-
-import java.io.InputStream;
-
-public class HttpsBasicDemo {
-    public static void main(String[] args) throws Exception {
-        // 1. 加载证书
-        InputStream certPem = HttpsBasicDemo.class.getClassLoader()
-                .getResourceAsStream("server.pem");
-        InputStream keyPem = HttpsBasicDemo.class.getClassLoader()
-                .getResourceAsStream("server-key.pem");
-        
-        if (certPem == null || keyPem == null) {
-            System.err.println("证书文件未找到");
-            return;
-        }
-        
-        // 2. 创建 SSL 插件
-        SslPlugin sslPlugin = new SslPlugin(
-                new PemServerSSLContextFactory(certPem, keyPem)
-        );
-        
-        // 3. 启动 HTTPS 服务
-        Feat.httpServer(opt -> {
-                    opt.addPlugin(sslPlugin);
-                    opt.port(8443);
-                })
-                .httpHandler(req -> {
-                    // 获取协议信息
-                    String protocol = req.getProtocol().getProtocol();  // HTTP/1.1 或 HTTP/2.0
-                    
-                    req.getResponse()
-                            .setHeader(HeaderName.CONTENT_TYPE, "application/json")
-                            .write("{\"message\":\"Secure connection established\"}");
-                })
-                .listen();
-        
-        System.out.println("HTTPS server started on https://localhost:8443");
-    }
-}
-```
-
-### 带 SSL 信息输出的服务
-
-```java title="HttpsInfoDemo.java"
-import io.github.smartboot.socket.extension.plugins.SslPlugin;
-import io.github.smartboot.socket.extension.ssl.factory.AutoServerSSLContextFactory;
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.server.HttpRequest;
-
-import javax.net.ssl.SSLEngine;
-import javax.net.ssl.SSLSession;
-import java.util.function.Consumer;
-
-public class HttpsInfoDemo {
-    public static void main(String[] args) throws Exception {
-        // 创建带 SSLEngine 回调的 SSL 插件
-        SslPlugin sslPlugin = new SslPlugin(
-                new AutoServerSSLContextFactory(),
-                (Consumer<SSLEngine>) sslEngine -> {
-                    HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(sslEngine);
-                }
-        );
-        
-        Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-                .httpHandler(req -> {
-                    SSLEngine engine = req.getSslEngine();
-                    StringBuilder info = new StringBuilder();
-                    
-                    if (engine != null) {
-                        SSLSession session = engine.getSession();
-                        info.append("Protocol: ").append(session.getProtocol()).append("\n");
-                        info.append("Cipher Suite: ").append(session.getCipherSuite()).append("\n");
-                        info.append("Peer Host: ").append(session.getPeerHost()).append("\n");
-                    }
-                    
-                    req.getResponse().write(info.toString());
-                })
-                .listen();
-    }
-}
-```
-
-## 常见问题
-
-### 浏览器提示证书不受信任
-
-**原因**：使用的是自签名证书。
-
-**解决**：
-- 本地开发使用 `mkcert` 生成可信证书
-- 生产环境使用正规 CA 签发的证书
-- 测试环境可手动将证书添加到浏览器信任列表
-
-### 证书文件加载失败
-
-**排查清单**：
-
-1. 确认文件名与代码中一致
-2. 确认文件在 `src/main/resources` 目录下
-3. 确认文件已打包进 jar（检查构建输出）
-4. 使用绝对路径测试：
-   ```java
-   InputStream cert = new FileInputStream("/absolute/path/to/cert.pem");
-   ```
-
-### HTTPS 无法访问
-
-**检查项**：
-
-1. 确认访问的是 `https://` 而非 `http://`
-2. 确认端口正确（默认 8080，除非显式指定）
-3. 确认防火墙允许该端口
-4. 检查控制台是否有 SSL 相关错误日志
-
-### SSLEngine 返回 null
-
-**原因**：默认情况下 `SSLEngine` 不会自动设置到请求对象。
-
-**解决**：创建 `SslPlugin` 时添加回调：
-
-```java
-SslPlugin sslPlugin = new SslPlugin(
-        sslContextFactory,
-        (Consumer<SSLEngine>) sslEngine -> {
-            HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(sslEngine);
-        }
-);
-```
-
-### HTTP/2 支持
-
-Feat 的 HTTPS 支持 HTTP/2 协议，无需额外配置。客户端使用 ALPN 协商协议版本：
-
-```java
-// 服务端代码无需修改，自动支持 HTTP/2
-Feat.httpServer(opt -> opt.addPlugin(sslPlugin))
-        .httpHandler(req -> {
-            // req.getProtocol() 返回 HTTP/2.0 或 HTTP/1.1
-            req.getResponse().write("Protocol: " + req.getProtocol().getProtocol());
-        })
-        .listen();
-```
-
+一张证书覆盖多个域名时，检查其 SAN 列表。若同一端口需要按 SNI 选择不同证书，在 TLS 终止代理或自定义 JSSE `KeyManager` 中处理。HTTP 路由选择发生在 TLS 握手之后。
