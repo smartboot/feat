@@ -50,6 +50,7 @@
 | 31 | Core HttpHandler 示例参数类型 | 日志、部署、测试文档把 `HttpHandler` 的 `HttpRequest` 参数当作 Router 的 `Context`，调用不存在的 `write(...)` | `HttpHandler#handle` 接收 `HttpRequest`，应使用 `request.getResponse().write(...)`；RouterHandler 才接收 `Context` | `practices/logging.mdx`、`practices/deploy-core.mdx`、`practices/testing.mdx` | 已回写（2026-11-28；本轮复核） |
 | 32 | Header 缓存与 PROXY protocol 边界 | 性能页把自定义 Header 名称加到通用 ByteTree；FAQ 容易让人误以为 `proxyProtocolSupport()` 能读取 X-Forwarded-For | Header 名称解析使用 `getHeaderNameByteTree()`；`proxyProtocolSupport()` 安装 PROXY protocol 插件，不解析 HTTP 转发头 | `practices/performance.mdx`、`practices/faq.mdx` | 已回写（2026-11-28；本轮复核） |
 | 33 | HTTP 客户端等待结果 | 原示例直接 `submit().get()`，没有等待上限 | `HttpRestImpl.submit()` 的 catch 分支仅打印异常，不能假定发送异常都会立即结束 Future。示例用限时 get，等待超时不会自动取消请求 | `client/index.mdx` | 已回写 `1acfbc7` |
+| 34 | PUT 与原始请求体 | `rest()` 返回的接口没有 `postJson`，写正文后再改头也可能抛异常 | `HttpClient.rest` 返回 `HttpRest`，`HttpPost` 提供 `postJson`。`HttpRestImpl.write` 调用 `willSendRequest`，后续设置头会触发 `commitCheck` | `client/http_client.mdx` | 已回写 `da0ebef` |
 
 ## 已确认「不补」的
 
