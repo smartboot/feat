@@ -115,16 +115,13 @@ public class HelloWorld {
 
 ## Performance
 
-The [benchmark report](https://smartboot.tech/feat/appendix/benchmark/) compares lightweight HTTP endpoints using wrk: 4 threads, 100 connections, 60 seconds.
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-readme-performance-en.svg" alt="Feat HTTP benchmark: requests per second and average latency" width="100%"/>
+</p>
 
-| Hello World | Requests/s | Average latency |
-|---|---:|---:|
-| Feat | 158,588 | 0.83 ms |
-| Vert.x | 84,843 | 1.29 ms |
-| Quarkus | 80,539 | 1.55 ms |
-| Spring Boot | 39,952 | 3.87 ms |
+**Test setup:** wrk · 4 threads · 100 connections · 60 seconds · simple HTTP endpoint. All four frameworks reported 0% errors in this run.
 
-All four reported 0% errors in this test. These are simple-endpoint results, not guarantees for production workloads; see the report for interpretation and limitations.
+These figures describe this specific Hello World benchmark, not a prediction of production throughput or latency. Hardware, runtime versions, tuning and application workloads affect results. Read the [full benchmark report](https://smartboot.tech/feat/appendix/benchmark/) for methodology and limitations.
 
 ## Documentation & Community
 
