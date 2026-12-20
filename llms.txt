@@ -37,5 +37,5 @@
 
 ## 版本
 
-- 最新发布版：2.4.2（Maven Central：`tech.smartboot.feat:feat-cloud`）
+- 最新发布版：2.5.0（Maven Central：`tech.smartboot.feat:feat-core`）
 - 仓库内开发版：见 `pom.xml`

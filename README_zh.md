@@ -1,38 +1,107 @@
-[//]: # (<img src="feat_rect_logo.svg" width="20%" height="20%"/>)
+# <img src="pages/public/feat-mark.svg" width="52" height="52" alt="Feat 标志"/> Feat
 
+**轻量 Java 应用框架，从 HTTP 服务到 AI 应用。**
 
+[English](README.md) · [官方文档](https://smartboot.tech/feat/) · [2.5.0 版本说明](https://smartboot.tech/feat/guides/version_history/) · [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core)
 
-# <img src="https://smartboot.tech/feat/_astro/feat_logo_v2.oO6h6Mx4.svg" width="80" height="80"/> Feat - 高性能Java Web服务框架 [![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
+[![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
 
-Feat 是一个现代化 Java 服务开发框架。
+Feat 将基于 Java AIO 的 HTTP 底座、编译期生成的注解式开发模型，以及 AI 模型与 Agent 接入能力结合起来。你可以按应用场景选择需要的模块。
 
-它提供接近 Spring Boot 的业务开发体验，同时采用非 Servlet 架构，并将路由和常规 Bean 装配等可提前确定的工作放到编译期生成，减少对应路径上的运行时扫描与装配开销。
+| 模块 | 适用场景 | 授权 |
+|---|---|---|
+| [Feat Core](https://smartboot.tech/feat/server/) | HTTP 服务、客户端及底层网络应用 | Apache 2.0 |
+| [Feat AI](https://smartboot.tech/feat/ai/) | 模型接入、流式对话、工具调用、Agent 与 MCP 服务 | Apache 2.0 |
+| [Feat Cloud](https://smartboot.tech/feat/cloud/) | 注解式业务应用；路由与常规 Bean 装配在编译期生成 | 赞助授权 |
 
-如果你正在思考：
+**2.5.0（2026 年 12 月 19 日发布）：** HTTP 安全加固、流式响应增强、OpenAI Responses API 支持、孵化中的 Agent Harness，以及 MCP 2025-11-25 支持（兼容 2025-06-18）。Feat Cloud 方法拦截器含破坏性变更，升级前请阅读[版本历史](https://smartboot.tech/feat/guides/version_history/)。
 
-- 为什么 Java 服务必须消耗数百 MB 内存？
-- 为什么修改一行代码需要等待数秒重启？
-- 为什么 Native Image 仍然如此复杂？
-- 为什么 Go 正在抢占云原生时代的后端市场？
+如果 Feat 对你有帮助，欢迎 Star 项目或分享使用体验。
 
-Feat 希望给出另一种答案。
+## 快速开始 — Feat Core
 
-> ⭐ 如果你认可这种方向，请给项目点一个 Star。
+从采用 Apache 2.0 的 HTTP 服务端开始体验。环境要求：JDK 8+、Maven 3.6+。
 
-![](https://smartboot.tech/feat/_astro/performance.CFU-P238.svg)
+```xml
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-core</artifactId>
+    <version>2.5.0</version>
+</dependency>
+```
 
-### 🚀 Feat 的企业价值
+```java
+import tech.smartboot.feat.Feat;
 
-| 优势              | 描述                              |
-|-----------------|---------------------------------|
-| **Core / AI** | 采用 Apache 2.0，开发者和企业可按协议使用、修改和分发 |
-| **Cloud** | 采用赞助授权模式，企业使用需通过项目赞助获取 Feat Cloud License |
-| **编译期装配** | 路由与常规 Bean 装配代码由构建阶段生成 |
-| **轻量运行时** | 基于 Feat Core HTTP Server，不依赖 Servlet 容器 |
+public class HelloWorld {
+    public static void main(String[] args) {
+        Feat.httpServer()
+            .httpHandler(request -> request.getResponse().write("Hello World"))
+            .listen(8081);
+    }
+}
+```
+
+在 Java 工程中运行 main 方法，访问 `http://localhost:8081`（或执行 `curl http://localhost:8081`）。详见 [Core 快速开始](https://smartboot.tech/feat/server/)。
+
+### 注解式开发（Feat Cloud）
+
+Feat Cloud 采用编译期代码生成。企业使用需通过[项目赞助](https://smartboot.tech/feat/sponsors/)获取 Feat Cloud License。
+
+```java
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+
+@Controller
+public class HelloWorld {
+
+    @RequestMapping("/hello")
+    public String hello() {
+        return "Hello, World!";
+    }
+
+    public static void main(String[] args) {
+        FeatCloud.cloudServer().listen();
+    }
+}
+```
+
+**Maven 依赖：**
+
+```xml
+<!-- 运行期依赖 -->
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-cloud</artifactId>
+    <version>2.5.0</version>
+</dependency>
+
+<!-- 编译期转码 -->
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-cloud-starter</artifactId>
+    <version>2.5.0</version>
+    <scope>provided</scope>
+</dependency>
+```
 
 ---
 
-### 📦 三方包依赖
+## 性能测试
+
+[性能报告](https://smartboot.tech/feat/appendix/benchmark/) 使用 wrk 对简单 HTTP 接口进行测试：4 线程、100 连接、持续 60 秒。
+
+| Hello World | 每秒请求数 | 平均延迟 |
+|---|---:|---:|
+| Feat | 158,588 | 0.83 ms |
+| Vert.x | 84,843 | 1.29 ms |
+| Quarkus | 80,539 | 1.55 ms |
+| Spring Boot | 39,952 | 3.87 ms |
+
+本组测试报告中四个框架的错误率均为 0%。结果仅代表简单请求路径，不等于真实业务性能或成本保证，详见完整报告的解读与限制。
+
+## 📦 三方包依赖
 
 Feat 框架各模块的主要三方包依赖如下：
 
@@ -77,73 +146,14 @@ Feat 框架各模块的主要三方包依赖如下：
 </tbody>
 </table>
 
-所有依赖均采用最新稳定版本，确保安全性和性能的最优表现。
-
 ---
-
-## 快速开始
-
-### Hello World (Feat Cloud)
-
-使用 Feat Cloud 创建一个简单的注解式 Web 应用：
-
-```java
-import tech.smartboot.feat.cloud.FeatCloud;
-import tech.smartboot.feat.cloud.annotation.Controller;
-import tech.smartboot.feat.cloud.annotation.RequestMapping;
-
-@Controller
-public class HelloWorld {
-
-    @RequestMapping("/hello")
-    public String hello() {
-        return "Hello, World!";
-    }
-
-    public static void main(String[] args) {
-        FeatCloud.cloudServer().listen();
-    }
-}
-```
-
-**Maven 依赖：**
-
-```xml
-<!-- 运行期依赖 -->
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud</artifactId>
-    <version>2.5.0</version>
-</dependency>
-
-<!-- 编译期转码 -->
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud-starter</artifactId>
-    <version>2.5.0</version>
-    <scope>provided</scope>
-</dependency>
-```
-
----
-
-## 性能对比
-
-与其他主流Java框架相比，Feat在以下方面表现卓越：
-
-| 指标    | Feat   | Spring Boot | Vert.x |
-|-------|--------|-------------|--------|
-| 启动时间  | <100ms | ~700ms      | ~500ms |
-| 内存占用  | 低      | 高           | 中      |
-| 每秒请求数 | 高      | 中           | 高      |
-| 响应延迟  | 极低     | 中           | 低      |
 
 ## 文档与社区
 
 ### 📚 学习资源
 
 - **[官方文档](https://smartboot.tech/feat)**：详细的使用指南和API参考
-- **[示例项目](https://gitee.com/smartboot/feat/tree/master/feat-test)**：各种场景的实际应用示例
+- **[示例项目](https://github.com/smartboot/feat/tree/master/demo)**：各种场景的实际应用示例
 - **[性能测试报告](https://smartboot.tech/feat/appendix/benchmark/)**：了解Feat的性能优势
 - **[Ruoyi-Feat](https://gitee.com/xcmrfc-thanos/ruoyi-feat)**：社区提供的若依（Ruoyi）框架适配，助力企业级后台管理快速上手
 - **[给 AI 编程助手用的约定](AGENTS.md)**：Claude Code / Codex / Cursor 生成 Feat 代码时的规则，以及照搬 Spring 会踩的坑
@@ -173,5 +183,5 @@ Feat Core 与 Feat AI 使用 [Apache License 2.0](LICENSE)。Feat Cloud 采用�
 
 ---
 
-<p align="center">Feat - 为云原生时代打造的超音速Java框架</p>
+<p align="center">Feat — 面向 Web 与 AI 应用的轻量 Java 基础设施</p>
 <p align="center">高性能 • 低资源消耗 • 开发者友好</p>
