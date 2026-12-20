@@ -25,13 +25,13 @@
 
 Feat 想解决的是一个简单的问题：**让运行时保持轻量，把更多工作前移到编译期，并让 AI 成为应用架构的一部分。**
 
-| 层次 | 负责什么 | 从这里开始 |
-|---|---|---|
-| **Core** | Java AIO 网络底座、HTTP 服务端与客户端 | [HTTP 与网络服务](https://smartboot.tech/feat/server/) |
-| **AI** | 模型 API、流式响应、工具调用、Agent 与 MCP | [AI 能力接入](https://smartboot.tech/feat/ai/) |
-| **Cloud** | 基于注解的业务应用，编译期生成代码 | [Cloud 应用开发](https://smartboot.tech/feat/cloud/) |
+<p align="center">
+  <img src="https://raw.githubusercontent.com/smartboot/feat/master/pages/public/feat-readme-architecture-zh.svg" alt="Feat 架构：Core、AI 与 Cloud" width="100%"/>
+</p>
 
-模块依赖关系为 **Core → AI → Cloud**。可以单独使用 Core，也可以按需加入 AI 能力，或基于 Cloud 构建业务应用。
+按需了解各层能力：[Core — HTTP 与网络服务](https://smartboot.tech/feat/server/) · [AI — 模型、Agent 与 MCP](https://smartboot.tech/feat/ai/) · [Cloud — 应用开发](https://smartboot.tech/feat/cloud/)
+
+模块依赖方向为 **Core → AI → Cloud**。可以单独使用 Core，也可以按需加入 AI 能力，或基于 Cloud 构建业务应用。
 
 ### Feat 有什么不同
 
