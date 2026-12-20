@@ -77,63 +77,66 @@
       <div class="editors">
         <article id="sample-0" class="panel editor">
           <div class="file"><span>Bootstrap.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
-          <details><summary>包名与导入</summary><pre><code is:raw><strong>package</strong> demo;
+          <pre tabindex="0" aria-label="Bootstrap.java"><code is:raw><strong>package</strong> demo;
 
 <strong>import</strong> tech.smartboot.feat.cloud.FeatCloud;
 <strong>import</strong> tech.smartboot.feat.cloud.annotation.Controller;
-<strong>import</strong> tech.smartboot.feat.cloud.annotation.RequestMapping;</code></pre></details>
-          <pre class="body-code"><code is:raw><b>@Controller</b>
-<strong>public</strong> <strong>class</strong> Bootstrap {
-  <b>@RequestMapping</b>(<i>"/hello"</i>)
-  <strong>public</strong> String hello() {
-    <strong>return</strong> <i>"Hello Feat"</i>;
-  }
+<strong>import</strong> tech.smartboot.feat.cloud.annotation.RequestMapping;
 
-  <strong>public</strong> <strong>static</strong> <strong>void</strong> main(
-      String[] args) {
-    FeatCloud.cloudServer().listen();
-  }
+<b>@Controller</b>
+<strong>public</strong> <strong>class</strong> Bootstrap {
+<span data-excerpt>    <b>@RequestMapping</b>(<i>"/hello"</i>)
+    <strong>public</strong> String hello() {
+        <strong>return</strong> <i>"Hello Feat"</i>;
+    }</span>
+
+    <strong>public</strong> <strong>static</strong> <strong>void</strong> main(String[] args) {
+        FeatCloud.cloudServer().listen();
+    }
 }</code></pre>
+          <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
           <div class="result">GET /hello<span>200 OK · Hello Feat</span></div>
         </article>
         <article id="sample-1" class="panel editor" hidden>
           <div class="file"><span>HelloServer.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
-          <details><summary>包名与导入</summary><pre><code is:raw><strong>package</strong> demo;
+          <pre tabindex="0" aria-label="HelloServer.java"><code is:raw><strong>package</strong> demo;
 
-<strong>import</strong> tech.smartboot.feat.Feat;</code></pre></details>
-          <pre class="body-code"><code is:raw><strong>public</strong> <strong>class</strong> HelloServer {
-  <strong>public</strong> <strong>static</strong> <strong>void</strong> main(
-      String[] args) {
-    Feat.httpServer()
-      .httpHandler(req -> req
-        .getResponse()
-        .write(<i>"Hello Feat"</i>))
-      .listen(8081);
-  }
+<strong>import</strong> tech.smartboot.feat.Feat;
+
+<strong>public</strong> <strong>class</strong> HelloServer {
+    <strong>public</strong> <strong>static</strong> <strong>void</strong> main(String[] args) {
+<span data-excerpt>        Feat.httpServer()
+            .httpHandler(req -> {
+                req.getResponse()
+                    .write(<i>"Hello Feat"</i>);
+            })
+            .listen(8081);</span>
+    }
 }</code></pre>
+          <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
           <div class="result">GET localhost:8081/<span>200 OK · Hello Feat</span></div>
         </article>
         <article id="sample-2" class="panel editor" hidden>
           <div class="file"><span>HelloAI.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
-          <details><summary>包名与导入</summary><pre><code is:raw><strong>package</strong> demo;
+          <pre tabindex="0" aria-label="HelloAI.java"><code is:raw><strong>package</strong> demo;
 
 <strong>import</strong> tech.smartboot.feat.ai.FeatAI;
-<strong>import</strong> tech.smartboot.feat.ai.chat.ChatModel;</code></pre></details>
-          <pre class="body-code"><code is:raw><strong>public</strong> <strong>class</strong> HelloAI {
-  <strong>public</strong> <strong>static</strong> <strong>void</strong> main(
-      String[] args)
-      <strong>throws</strong> Exception {
-    ChatModel model =
-      FeatAI.chatModel(opts -> opts
-        .baseUrl(
-          <i>"http://localhost:11434/v1"</i>)
-        .model(<i>"qwen2.5:7b"</i>));
-    String answer = model
-      .chat(<i>"你好"</i>)
-      .get().getContent();
-    System.out.println(answer);
-  }
+<strong>import</strong> tech.smartboot.feat.ai.chat.ChatModel;
+
+<strong>public</strong> <strong>class</strong> HelloAI {
+    <strong>public</strong> <strong>static</strong> <strong>void</strong> main(String[] args) <strong>throws</strong> Exception {
+<span data-excerpt>        String url = <i>"http://localhost:11434/v1"</i>;
+        ChatModel model = FeatAI.chatModel(
+            opts -> opts
+                .baseUrl(url)
+                .model(<i>"qwen2.5:7b"</i>));
+
+        String answer = model.chat(<i>"你好"</i>)
+            .get().getContent();
+        System.out.println(answer);</span>
+    }
 }</code></pre>
+          <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
           <div class="result">Ollama · 11434<span>控制台输出模型回复</span></div>
         </article>
       </div>
@@ -213,9 +216,41 @@
   });
   panels.forEach(panel => {
     const copy = panel.querySelector('[data-copy]');
+    const full = panel.querySelector('pre');
+    const expand = panel.querySelector('.expand');
+    const excerpt = full.querySelector('[data-excerpt]');
+    const preview = full.cloneNode(false);
+    const code = document.createElement('code');
+    // Preserve highlighting and remove only the surrounding method's indentation.
+    const indent = excerpt.textContent.match(/^ */)[0].length;
+    const fragment = excerpt.cloneNode(true);
+    const walker = document.createTreeWalker(fragment, NodeFilter.SHOW_TEXT);
+    const margin = new RegExp('\\n {' + indent + '}', 'g');
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      node.data = node.data.replace(margin, '\n');
+    }
+    fragment.firstChild.deleteData(0, indent);
+    code.append(...fragment.childNodes);
+    preview.append(code);
+    preview.className = 'excerpt';
+    preview.setAttribute('aria-label', '核心代码片段');
+    full.before(preview);
+    full.hidden = true;
+    expand.hidden = false;
+    full.id = panel.id + '-source';
+    expand.setAttribute('aria-controls', full.id);
+    expand.addEventListener('click', () => {
+      const open = full.hidden;
+      full.hidden = !open;
+      preview.hidden = open;
+      expand.setAttribute('aria-expanded', String(open));
+      expand.textContent = open ? '收起完整源码' : '查看完整源码';
+      if (!open && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({block:'nearest'});
+    });
     let reset;
     copy.addEventListener('click', async () => {
-      const source = Array.from(panel.querySelectorAll('code'), el => el.textContent).join('\n\n');
+      const source = full.textContent;
       try {
         await navigator.clipboard.writeText(source);
         copy.textContent = '已复制';
@@ -602,11 +637,24 @@
   .file {color:#e5e5e8;font-size:14px;padding:12px 22px}
   .file span:before {content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:12px;background:var(--accent)}
   .file button {padding:5px 10px;border:1px solid #ffffff24;border-radius:7px;font-size:14px;line-height:1.6;color:#ddd}
-  .editor summary {font-size:13px;color:var(--muted);cursor:pointer;padding:12px 24px 0}
-  .editor summary:hover {color:white}
-  .editor pre {padding:14px 24px 22px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;tab-size:2}
-  .editor details pre {color:#bcbcc4;font-size:13px;padding-bottom:0}
-  .editor .body-code {min-height:344px;white-space:pre;overflow:auto}
+  .editor pre {
+    padding:22px 24px; line-height:1.65; white-space:pre; overflow:auto;
+    font-family:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+    font-size:14px; tab-size:4; scrollbar-width:thin; scrollbar-color:#535359 transparent;
+  }
+  .editor pre code {font:inherit}
+  .editor pre:focus-visible {outline-offset:-3px}
+  .editor pre.excerpt {min-height:170px}
+  .editor .expand {
+    display:flex; align-items:center; gap:9px; padding:10px 24px 14px;
+    color:var(--muted); font-size:14px; min-height:44px;
+  }
+  .editor .expand::after {
+    content:""; width:6px; height:6px; border:solid currentColor;
+    border-width:0 1.5px 1.5px 0; transform:translateY(-2px) rotate(45deg);
+  }
+  .editor .expand[aria-expanded=true]::after {transform:translateY(2px) rotate(225deg)}
+  .editor .expand:hover {color:var(--accent)}
   pre :global(strong) {color:#c2adfd;font-weight:400}
   .editor textarea {width:100%;height:180px;background:#111;color:#fff}
   .result {display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px;background:#ffffff03}
@@ -631,8 +679,6 @@
     .benchmark-row {grid-template-columns:78px 1fr 65px 68px;gap:6px;font-size:13px}
     .performance-unit {display:none}
     .editor pre {font-size:13px;padding-inline:16px}
-    .editor .body-code {min-height:296px}
-    .editor summary {padding-left:16px}
     .choices button {min-width:72px}
     .performance-lead strong {font-size:28px}
     .performance-latency {font-size:13px}
@@ -644,7 +690,9 @@
     .choices {margin:0 0 17px}
     .note {min-height:0}
     .split a {margin-top:12px}
-    .editor pre {font-size:clamp(12px,3.2vw,14px);padding:12px 14px 18px}
+    .editor pre {font-size:clamp(12px,3.18vw,14px);padding:12px 14px 18px}
+    .editor .expand {padding:8px 14px 12px}
+    .editor pre.excerpt {min-height:0}
     .file,.result {padding:11px 14px;font-size:13px}
     .file button {font-size:13px}
     .benchmark {padding:16px}
@@ -654,7 +702,6 @@
     .benchmark-row {grid-template-columns:75px 1fr 57px 63px}
   }
   @media(max-width:420px){
-    .editor .body-code {min-height:0}
     .benchmark-row {grid-template-columns:1fr 66px 70px;gap:5px}
     .benchmark-track {grid-column:1/-1;grid-row:2}
     .benchmark-track i {height:5px}
