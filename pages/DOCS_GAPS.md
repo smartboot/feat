@@ -57,6 +57,8 @@
 | 38 | HTTP/1.x 请求管线 | Router 选择时机在两页不一致，请求限制容易误解为仅计算正文 | `Router.onHeaderComplete` 选处理器，HTTP/2 走 `Router.handle`。`HttpRequestProtocol.decode` 调用 `HttpEndpoint.decodeSize` 扣减剩余额度 | `server/router.mdx`、`server/request-pipeline.mdx` | 已回写 `844b7b8`、`5a4e402` |
 | 39 | 异步响应 | 错误分支使用不存在的单整数状态码重载，工作线程内写入异常未处理 | `HttpResponse.setHttpStatus` 接收 HttpStatus 或 int 与 String，`write` 可能抛 IOException。异步异常通过 Future 传递 | `server/async.mdx`、`server/router.mdx` | 已回写 `d891ec9`、`3c60b55` |
 | 40 | HTTPS 与协议升级 | 旧示例证书文件名不一致，并误称 HTTPS 自动开启 HTTP/2 | `HttpsPemDemo` 使用输入流，`Http2Upgrade.init` 处理协议前言，`handleHttpRequest` 在 handle 返回后关闭流响应。补充 ALPN、回退验证和异步边界 | `server/https.mdx`、`server/upgrade.mdx` | 已回写 `478beca`、`3f8af3b` |
+| 41 | Core 文件上传 | 原 FAQ 没有服务端接收与保存示例，容易误用媒体类型获取 boundary 或混淆文件和请求上限 | `Endpoint.getContentType` 去除参数，`MultipartFormDecoder` 从原始头取 boundary 并累计文件大小，`HttpEndpoint.getParts` 检查正文长度，`PartImpl.write` 移动文件 | `server/file-upload.mdx` | 已回写 `6036b17` |
+| 42 | 静态资源和部署 | 旧静态资源示例缺少 main 方法，打包示例未指定下游命令需要的 app.jar 名称 | `HttpStaticResourceHandler` 根据 baseDir 选择资源来源，`HttpServer.shutdown` 先运行回调。补充启动类、Maven finalName 与验证命令 | `practices/static-files.mdx`、`practices/deploy-core.mdx` | 已回写 `9cbec35`、`1792292` |
 
 ## 已确认「不补」的
 
