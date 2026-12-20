@@ -10,6 +10,8 @@
 </p>
 
 <p align="center">
+  <a href="#quick-start--feat-core">30 秒开始体验 ↓</a> ·
+  <a href="https://github.com/smartboot/feat/tree/master/demo">浏览完整示例</a> ·
   <a href="README.md">English</a> ·
   <a href="https://smartboot.tech/feat/">官方文档</a> ·
   <a href="https://smartboot.tech/feat/guides/version_history/">2.5.0 版本说明</a> ·
@@ -45,7 +47,9 @@ Feat 想解决的是一个简单的问题：**让运行时保持轻量，把更�
 
 ## 快速开始 — Feat Core
 
-从采用 Apache 2.0 的 HTTP 服务端开始体验。环境要求：JDK 8+、Maven 3.6+。
+**先别急着读完文档，跑起第一个 HTTP 服务。** 如果本机已经安装 JDK 8+ 和 Maven 3.6+，只需把下面的依赖加入 Maven 工程，创建一个 Java 类并运行 main 方法。
+
+这段代码直接使用 Feat Core，不需要 Servlet 容器，也不需要额外的框架配置：
 
 ```xml
 <dependency>
@@ -67,7 +71,14 @@ public class HelloWorld {
 }
 ```
 
-在 Java 工程中运行 main 方法，访问 `http://localhost:8081`（或执行 `curl http://localhost:8081`）。详见 [Core 快速开始](https://smartboot.tech/feat/server/)。
+运行 main 方法后，在终端执行：
+
+```bash
+curl http://localhost:8081
+# Hello World
+```
+
+**到这里，HTTP 服务已经跑起来了。** 想看更多路由、请求处理和协议能力，继续阅读 [Core 快速开始](https://smartboot.tech/feat/server/)；想看完整工程，直接进入 [Demo 示例目录](https://github.com/smartboot/feat/tree/master/demo)。
 
 ### 注解式开发（Feat Cloud）
 
