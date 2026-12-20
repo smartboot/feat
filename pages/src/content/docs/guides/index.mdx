@@ -1,78 +1,51 @@
 ---
 title: 认识 Feat
-description: 从设计目标和模块关系出发，理解 Feat 解决什么问题，以及如何选择适合自己的开发入口
+description: 快速理解 Feat Core、AI、Cloud 的职责、依赖关系与选型入口
 sidebar:
   order: 0
 ---
 
-Feat 是一套从 HTTP 网络运行时向上构建的 Java 技术体系。如果你的目标是开发业务 Web 应用，建议先从 **Feat Cloud** 开始：它提供 Controller、Bean、依赖注入和配置等业务开发模型；Feat AI 与 Feat Core 则构成它下面的能力基础。
+Feat 是一套面向 Java 应用的技术体系。先按开发目标选择入口，不必先读完所有模块介绍。
 
-如果你正在评估 Java 服务的另一种实现方式，Feat 关注的不只是启动速度或单项性能指标，还包括运行时依赖、应用装配方式，以及模型、工具和流式交互如何进入业务系统。能够在构建阶段确定的路由与常规装配信息，会由 Feat Cloud AOT 提前生成代码，运行时加载生成结果。
+## 选择入口
 
-## 先看整体关系
+| 你的目标 | 从这里开始 |
+|---|---|
+| 开发包含 Controller、Service、数据库的业务应用 | [Feat Cloud 快速开始](/feat/cloud/) |
+| 直接控制 HTTP 请求、Router 和响应处理 | [Feat Core 服务端](/feat/server/) |
+| 在 Java 中集成模型、Embedding、Agent 或工具 | [Feat AI 快速开始](/feat/ai/) |
+| 从 Spring Boot 项目迁移 | [迁移指南](/feat/practices/from-spring/) |
 
-理解 Feat，先不要把它看成几个互不相关的 Maven 模块。它们之间有明确的依赖关系：
+## 模块关系
 
 ```mermaid
 flowchart BT
-    Cloud["Feat Cloud<br/>注解式业务应用模型"]
-    AI["Feat AI<br/>模型、Agent 与 AI 应用能力"]
-    Core["Feat Core<br/>HTTP Server + HTTP Client"]
-    Socket["smart-socket<br/>AIO 网络通信基础"]
-    AOT["Feat Cloud AOT<br/>构建期解析与代码生成"]
+    Cloud["Feat Cloud：业务应用模型"]
+    AI["Feat AI：模型、Agent 与工具"]
+    Core["Feat Core：HTTP Server / Client"]
+    Socket["smart-socket：AIO 网络基础"]
+    AOT["Cloud AOT：编译期代码生成"]
     Cloud --> AI
     AI --> Core
     Core --> Socket
-    AOT -. "为 Cloud 应用生成服务代码" .-> Cloud
+    AOT -. "构建期生成服务代码" .-> Cloud
 ```
 
-箭头表示模块依赖方向。AOT 则属于 Feat Cloud 的构建期工具链，不是一个需要在请求运行时额外经过的网络层。
+- **Core** 提供 HTTP Server、HTTP Client、Router 和请求处理能力。直接使用 Core 时，由应用组织请求处理流程。
+- **AI** 提供模型交互、流式输出、Embedding、Agent 和工具协作能力，建立在 Core 之上。
+- **Cloud** 在 AI 和 Core 之上提供 Controller、Bean、依赖注入和配置等业务应用模型。
+- **Cloud AOT** 是构建期工具链：解析注解与配置并生成服务代码，不是请求运行时的一层。
 
-**Feat Core** 提供 HTTP Server、HTTP Client、路由分发和请求处理等基础能力，底层网络通信建立在 smart-socket 之上。直接使用 Core 时，你可以更贴近 HTTP 请求和响应本身，决定服务如何组织、如何处理请求。
+## 使用 Cloud 前需要知道
 
-**Feat AI** 建立在 Core 之上。它把模型对话、流式输出、Embedding、Agent 和工具协作等能力带进 Java 应用。这里所说的面向 AI 时代，不是指框架代码由 AI 编写，而是让模型交互、工具调用和 Agent 协作成为 Java 应用可以直接组合的能力。它不是 Cloud 容器中的一个生命周期阶段。
+Feat Cloud 不是 Spring Boot 的 API 兼容层。它采用编译期生成路由和常规装配代码的方式；修改相关注解或编译期配置后，需要重新构建。选型前请核对项目对 Spring 生态和扩展点的依赖。
 
-**Feat Cloud** 依赖 Feat AI，并在其上提供更适合组织业务应用的开发模型，例如 Controller、Bean、依赖注入和配置。它让你可以用注解组织业务代码，同时保留 Feat 在编译期生成应用结构的设计路线。
+## 授权
 
-Cloud AOT 负责把能够提前确定的应用信息放到构建阶段处理。它解析注解和配置，生成运行时需要的服务代码。运行时加载生成结果，而不是重新扫描注解来拼装整个应用。
+**Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 请在技术评估阶段确认授权安排，流程见[赞助支持](/feat/sponsors/)。
 
-## 建议从 Feat Cloud 开始
+## 下一步
 
-如果你要开发一套包含 HTTP 接口、业务对象、数据库访问和部署流程的 Java 应用，先从 [Feat Cloud 快速开始](/feat/cloud/)开始。随后跟随[构建第一个业务应用](/feat/building/first-business-application/)，再按需接入 [MyBatis](/feat/cloud/mybatis/)、[Session](/feat/cloud/session/)、[缓存](/feat/cloud/cache/)和[部署能力](/feat/cloud/deployment/)。
-
-Feat Cloud 不是 Spring Boot 的 API 兼容层。它保留熟悉的 Controller、Bean 和字段注入开发形状，但把路由与常规装配代码放到编译期生成；配置变更也需要重新构建。选型前请先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)，确认团队依赖和运行模型适合这套方式。
-
-### 我需要直接控制 HTTP 请求处理
-
-从 [Feat Core 服务端](/feat/server/)开始。你会接触 HTTP Server、请求处理器和 Router，适合开发轻量 HTTP 服务、网关类服务，或需要直接控制请求生命周期的场景。
-
-### 我需要在 Java 服务中使用 AI 能力
-
-从 [Feat AI 快速开始](/feat/ai/)开始。Feat AI 提供模型对话、流式输出、Embedding、Agent 和工具协作能力；如果你正在开发业务应用，通常可以在了解 Feat Cloud 主线后再按需接入。若要把已有业务能力开放给 AI 工具调用，可以继续阅读 [Feat Cloud MCP 服务](/feat/cloud/mcp/)。
-
-### 我想从现有 Spring 项目迁移
-
-先阅读[从 Spring Boot 迁移](/feat/practices/from-spring/)，理解两套框架在运行模型、注解和配置上的边界，再根据实际项目选择 Core 或 Cloud。不要把 Spring 的行为默认当成 Feat 的行为。
-
-## 一条建议的完整阅读路线
-
-如果你希望系统学习，而不是只查某个 API，可以按下面的顺序前进：
-
-1. 认识 Feat，理解 Core、AI、Cloud 的依赖关系。
-2. 以 Feat Cloud 为主线，完成第一个可运行的业务 HTTP 应用；只有需要更底层控制时再转向 Core。
-3. 如果选择 Cloud，跟随[构建第一个业务应用](/feat/building/first-business-application/)把 Controller、Bean 和 Service 组合起来。
-4. 需要持久化时，继续阅读 [MyBatis 集成](/feat/cloud/mybatis/)；需要会话、缓存或外部服务时，再进入对应章节。
-5. 应用跑通后，回到[请求处理管线](/feat/server/request-pipeline/)和[编译期工作模型](/feat/cloud/runtime/)，理解框架如何执行。
-6. 最后根据交付目标学习测试、安全、性能和部署。
-
-文档不要求你从头读到尾。每篇文章会围绕一个问题展开；遇到需要深入的机制，再沿着文中的链接进入对应章节。
-
-## 开始之前
-
-授权方式需要在选型前了解清楚：**Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 具体流程见[赞助支持](/feat/sponsors/)。
-
-建议按目标进入文档：
-
-- **开发业务 Web 应用：**[Feat Cloud 快速开始](/feat/cloud/)
-- **直接开发 HTTP 服务：**[Feat Core 服务端](/feat/server/)
-- **在 Java 中集成模型与 Agent：**[Feat AI 快速开始](/feat/ai/)
+- 业务应用：[快速开始](/feat/cloud/) → [构建第一个业务应用](/feat/building/first-business-application/)
+- HTTP 服务：[Feat Core 服务端](/feat/server/)
+- AI 应用：[Feat AI 快速开始](/feat/ai/)
