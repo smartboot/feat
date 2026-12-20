@@ -1,24 +1,107 @@
-# <img src="logo.svg" width="80" height="80"/> Feat Framework [![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
+# <img src="pages/public/feat-mark.svg" width="52" height="52" alt="Feat logo"/> Feat
 
-Somewhat like Vert.x, and somewhat like Spring Boot, Feat is a Java web service development framework.
+**A lightweight Java framework for HTTP services and AI applications.**
 
-> ⭐ Star Feat on GitHub and be instantly notified of new releases.
+[中文](README_zh.md) · [Documentation](https://smartboot.tech/feat/) · [What's new in 2.5.0](https://smartboot.tech/feat/guides/version_history/) · [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-core)
 
+[![Core and AI License](https://img.shields.io/badge/Core%20%26%20AI-Apache%202.0-blue.svg)](https://www.apache.org/licenses/LICENSE-2.0) [![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/smartboot/feat)
 
-![](./pages/src/assets/performance.svg)
+Feat combines a Java AIO-based HTTP stack, an annotation-based development model with compile-time generation, and model and agent integration. Choose the modules that fit your application.
 
-### 🚀 Enterprise Value of Feat
+| Module | What you can build | License |
+|---|---|---|
+| [Feat Core](https://smartboot.tech/feat/server/) | HTTP servers, clients and low-level networking services | Apache 2.0 |
+| [Feat AI](https://smartboot.tech/feat/ai/) | Model integrations, streaming, tools, agents and MCP services | Apache 2.0 |
+| [Feat Cloud](https://smartboot.tech/feat/cloud/) | Annotation-based business applications; routes and regular bean wiring generated at compile time | Sponsorship-based license |
 
-| Advantage | Description |
-|-----------|-------------|
-| ⚡ High Performance | Several times faster than traditional frameworks, significantly reducing server costs |
-| ⏱️ Low Latency | Millisecond-level response, enhancing user experience |
-| 📦 Easy to Use | Simple API design lowers the learning curve |
-| 🔐 High Reliability | Stable operation reduces operational pressure |
+**New in 2.5.0 (December 19, 2026):** HTTP security hardening, improved streaming responses, OpenAI Responses API support, an incubating Agent Harness, and MCP 2025-11-25 support (also compatible with 2025-06-18). Feat Cloud method interceptors include breaking changes; read the [upgrade notes](https://smartboot.tech/feat/guides/version_history/) first.
+
+If Feat is useful to you, consider starring the project or sharing your experience.
+
+## Quick Start — Feat Core
+
+Start with the Apache 2.0-licensed HTTP server. Requires JDK 8+ and Maven 3.6+.
+
+```xml
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-core</artifactId>
+    <version>2.5.0</version>
+</dependency>
+```
+
+```java
+import tech.smartboot.feat.Feat;
+
+public class HelloWorld {
+    public static void main(String[] args) {
+        Feat.httpServer()
+            .httpHandler(request -> request.getResponse().write("Hello World"))
+            .listen(8081);
+    }
+}
+```
+
+Run the main method in your Java project and visit `http://localhost:8081` (or run `curl http://localhost:8081`). See the [full Core quick start](https://smartboot.tech/feat/server/).
+
+### Annotation-based development (Feat Cloud)
+
+Feat Cloud uses compile-time code generation. Enterprise use requires a Feat Cloud License through [project sponsorship](https://smartboot.tech/feat/sponsors/).
+
+```java
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+
+@Controller
+public class HelloWorld {
+
+    @RequestMapping("/hello")
+    public String hello() {
+        return "Hello, World!";
+    }
+
+    public static void main(String[] args) {
+        FeatCloud.cloudServer().listen();
+    }
+}
+```
+
+**Maven Dependencies:**
+
+```xml
+<!-- Runtime -->
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-cloud</artifactId>
+    <version>2.5.0</version>
+</dependency>
+
+<!-- Compile-time code generation -->
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-cloud-starter</artifactId>
+    <version>2.5.0</version>
+    <scope>provided</scope>
+</dependency>
+```
 
 ---
 
-### 📦 Third-party Package Dependencies
+## Performance
+
+The [benchmark report](https://smartboot.tech/feat/appendix/benchmark/) compares lightweight HTTP endpoints using wrk: 4 threads, 100 connections, 60 seconds.
+
+| Hello World | Requests/s | Average latency |
+|---|---:|---:|
+| Feat | 158,588 | 0.83 ms |
+| Vert.x | 84,843 | 1.29 ms |
+| Quarkus | 80,539 | 1.55 ms |
+| Spring Boot | 39,952 | 3.87 ms |
+
+All four reported 0% errors in this test. These are simple-endpoint results, not guarantees for production workloads; see the report for interpretation and limitations.
+
+## 📦 Third-party Package Dependencies
 
 The main third-party package dependencies for each module in the Feat framework are as follows:
 
@@ -63,68 +146,6 @@ The main third-party package dependencies for each module in the Feat framework 
 </tbody>
 </table>
 
-All dependencies use the latest stable versions to ensure optimal security and performance.
-
----
-
-## Quick Start
-
-### Hello World (Feat Cloud)
-
-Create a simple annotation-based Web application with Feat Cloud:
-
-```java
-import tech.smartboot.feat.cloud.FeatCloud;
-import tech.smartboot.feat.cloud.annotation.Controller;
-import tech.smartboot.feat.cloud.annotation.RequestMapping;
-
-@Controller
-public class HelloWorld {
-
-    @RequestMapping("/hello")
-    public String hello() {
-        return "Hello, World!";
-    }
-
-    public static void main(String[] args) {
-        FeatCloud.cloudServer().listen();
-    }
-}
-```
-
-**Maven Dependencies:**
-
-```xml
-<!-- Runtime -->
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud</artifactId>
-    <version>2.5.0</version>
-</dependency>
-
-<!-- Compile-time code generation -->
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud-starter</artifactId>
-    <version>2.5.0</version>
-    <scope>provided</scope>
-</dependency>
-```
-
----
-
-## Performance Comparison
-
-Compared to other mainstream Java frameworks, Feat excels in the following areas:
-
-| Metric | Feat | Spring Boot | Vert.x |
-|--------|------|-------------|--------|
-| Startup Time | <100ms | ~700ms      | ~500ms |
-| Memory Usage | Low | High        | Medium |
-| Requests per Second | High | Medium      | High |
-| Response Latency | Extremely Low | Medium      | Low |
-
-
 ---
 
 ## Documentation & Community
@@ -132,7 +153,7 @@ Compared to other mainstream Java frameworks, Feat excels in the following areas
 ### 📚 Learning Resources
 
 - **[Official Documentation](https://smartboot.tech/feat)**: Detailed usage guides and API references
-- **[Sample Projects](https://gitee.com/smartboot/feat/tree/master/feat-test)**: Practical examples across various scenarios
+- **[Sample Projects](https://github.com/smartboot/feat/tree/master/demo)**: Practical examples across various scenarios
 - **[Performance Test Reports](https://smartboot.tech/feat/appendix/benchmark/)**: Understand Feat's performance advantages
 - **[For AI coding agents](AGENTS.md)**: Rules for Claude Code / Codex / Cursor, including the Spring habits that break Feat code
 - **[llms.txt](llms.txt)**: Machine-readable documentation entry point ([full text](https://smartboot.tech/feat/llms-full.txt))
@@ -162,5 +183,5 @@ Feat Core and Feat AI are licensed under the [Apache License 2.0](LICENSE). Feat
 
 ---
 
-<p align="center">Feat - A Supersonic Java Framework for the Cloud Native Era</p>
+<p align="center">Feat — Lightweight Java infrastructure for web and AI applications</p>
 <p align="center">High Performance • Low Resource Consumption • Developer Friendly</p>
