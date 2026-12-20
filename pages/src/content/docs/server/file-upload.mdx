@@ -1,0 +1,93 @@
+---
+title: 文件上传
+description: 用 Feat Core 接收 HTTP/1.1 multipart/form-data，检查文件字段、限制大小并保存到非公开目录。
+sidebar:
+  order: 9
+---
+
+## 接收一个文件
+
+按 [Core 快速开始](/feat/server/) 引入 `feat-core`。下面的本地示例接收 `POST /upload`，要求表单只包含一个名为 `file` 的非空文件。文件保存到工作目录下的 `uploads/`，响应返回服务端生成的文件名。
+
+```java title="UploadDemo.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.common.HttpStatus;
+import tech.smartboot.feat.core.common.multipart.MultipartConfig;
+import tech.smartboot.feat.core.common.multipart.Part;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Collection;
+import java.util.UUID;
+
+public class UploadDemo {
+    public static void main(String[] args) throws Exception {
+        Path dir = Files.createDirectories(Paths.get("uploads").toAbsolutePath());
+        long mib = 1024L * 1024;
+        MultipartConfig config = new MultipartConfig("", 2 * mib, 3 * mib);
+
+        Feat.httpServer(opt -> opt.host("127.0.0.1").setMaxRequestSize(4 * mib))
+                .httpHandler(req -> {
+                    if (!"/upload".equals(req.getRequestURI())) {
+                        req.getResponse().setHttpStatus(HttpStatus.NOT_FOUND);
+                        return;
+                    }
+                    String type = req.getHeader("Content-Type");
+                    if (!"POST".equals(req.getMethod()) || type == null
+                            || !"multipart/form-data".equals(req.getContentType())
+                            || !type.contains("boundary=") || req.getContentLength() <= 0) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    Collection<Part> parts = req.getParts(config);
+                    if (parts.size() != 1) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    Part file = parts.iterator().next();
+                    if (!"file".equals(file.getName()) || file.getSubmittedFileName() == null
+                            || file.getSize() == 0) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    String name = UUID.randomUUID() + ".bin";
+                    file.write(dir.resolve(name).toString());
+                    req.getResponse().setHttpStatus(201, "Created");
+                    req.getResponse().write(name);
+                }).listen(8080);
+    }
+}
+```
+
+## 验证上传
+
+在服务的工作目录执行以下命令。`curl -F` 自动生成包含 boundary 的请求头。`getContentType()` 只返回媒体类型，读取 boundary 要用 `getHeader("Content-Type")`。成功时 `cmp` 无输出，退出码为 0。
+
+```sh
+printf 'Hello Feat' > sample.txt
+name=$(curl --http1.1 -fsS -F 'file=@sample.txt' http://127.0.0.1:8080/upload)
+cmp sample.txt "uploads/$name"
+```
+
+把字段名改成 `other` 应返回 400。换成超过 2 MiB 的文件应返回 413。这个示例要求请求带有明确的 `Content-Length`。当前 `Http2Endpoint.getParts` 尚未实现，请使用 HTTP/1.1 验证。
+
+## 大小限制
+
+`MultipartConfig(location, maxFileSize, maxRequestSize)` 的大小单位为字节。三项限制的范围不同：
+
+| 配置 | 示例值 | 检查范围 |
+| --- | --- | --- |
+| `maxFileSize` | 2 MiB | 当前解码器在同一请求中累计文件数据。扩展为多文件时，不要假定每个文件都能单独用满额度 |
+| `maxRequestSize` | 3 MiB | Multipart 正文的 Content-Length，包括文件、字段和分隔符 |
+| `ServerOptions.setMaxRequestSize` | 4 MiB | HTTP 请求解码额度。请求行和头部也会消耗额度，上传仍需单独配置 Multipart 限制 |
+
+首次解析就调用 `getParts(config)`。先调用无参 `getParts()` 或 `getPart(name)` 会使用默认配置，后续调用可能直接返回已解析的结果。
+
+## 文件保存与清理
+
+- `location` 留空时使用系统临时文件。指定目录时使用已存在、可写的绝对路径。
+- `getName()` 返回字段名，`getSubmittedFileName()` 来自客户端。保存路径由服务端生成，避免使用客户端文件名。`Part.write` 移动文件并可覆盖同名目标。
+- 请求重置时会清理临时文件。需要保留的内容在请求结束前保存，后台任务只接收已保存的路径。
+- `getParts` 可能继续读取连接并写磁盘。示例用于本机验证，生产环境还需鉴权、限制并发和磁盘用量，并评估[阻塞任务隔离](/feat/server/async/)。上传目录应与[公开静态目录](/feat/practices/static-files/)分开。
+
+Java 调用端见 [HTTP 客户端](/feat/client/http_client/)。对接本例时只发送一个 `Multipart.newFileMultipart("file", file)`，不要附加普通字段。
