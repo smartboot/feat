@@ -65,6 +65,9 @@
 | 49 | Agent 与 MCP | 模型调用、工具执行和分页发现难以单独验证 | `ReActAgent` 使用 chatStream，`McpTool.register` 只取首页，`McpClient.asyncListTools` 缓存首页。新增独立工具测试和按名分页注册 | `ai/agent.mdx`、`ai/mcp-tools.mdx` | 已回写（同次提交） |
 | 50 | Cloud 入门与 MCP 验收 | 快速开始缺少版本属性和包名，MCP 服务缺少独立验证入口 | 统一 Maven 属性和示例包，使用 McpClient 分端点检查工具 | `guides/system-requirements.mdx`、`cloud/index.mdx`、`cloud/mcp.mdx` | 已回写（同次提交） |
 | 51 | 向量记忆与检索 | 旧示例使用不存在的 Chroma 构造方法，无法验证召回与删除 | ChromaVectorStore 的 SearchRequest 查询返回空列表，按表达式删除未实现。补充独立存取、维度和跨实例验证 | `ai/embedding.mdx`、`ai/memory.mdx` | 文档已回写，适配器限制仍在 |
+| 52 | Nacos 与 XXL-Job | 服务注册与可调用性混淆，示例配置文件名与仓库不一致 | Nacos 3.2.3 显式注销同组实例。对照 demo/xxljob 的 feat.yaml、Compose 回调地址和两个处理器 | `cloud/nacos.mdx`、`cloud/xxljob.mdx` | 已回写 |
+| 53 | 测试与日志 | 后台测试线程没有显式停服，日志采集遗漏标准错误流 | FeatCloud.cloudServer 返回 HttpServer，RunLogger 使用 ConsoleHandler，通过当前级别判断后才检查覆盖值 | `practices/testing.mdx`、`practices/logging.mdx` | 已回写 |
+| 54 | Spring 迁移与 AI 编程 | 返回包装改变响应结构，状态码和 Header 重载说明不完整 | 对照 RequestMapping、Autowired、HttpResponse、HttpRequest 和 Context，区分签名约束与编码建议 | `practices/from-spring.mdx`、`building/ai-coding-guide.mdx` | 已回写 |
 
 ## 已确认「不补」的
 

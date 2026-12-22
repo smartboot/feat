@@ -52,37 +52,55 @@ llms 文件由文档站点构建时自动生成。维护文档时应修改对应
 
 Feat Cloud 的注解设计有意保持直观，但不能据此推断 Spring API 也存在。下面这些差异应该作为 AI 的硬约束：
 
-| 需求 | Feat Cloud 的写法 | 不要生成 |
+| 需求 | Feat Cloud 的写法 | 易错写法或不推荐的写法 |
 |---|---|---|
 | 声明 HTTP Controller | `@Controller` | `@RestController` |
-| 映射 HTTP 方法 | `@RequestMapping(value = "/x", method = RequestMethod.GET)` | `@GetMapping`、`@PostMapping` |
+| 映射 HTTP 方法 | `@RequestMapping(value = "/x", method = RequestMethod.GET)` | `@GetMapping`、`@PostMapping`，或在类上标 `@RequestMapping` |
 | 读取路径参数 | `@PathParam("id")`，路径写 `/:id` 或 `/{id}` | `@PathVariable` |
 | 读取查询 / 表单 / JSON 字段 | `@Param("name")` | `@RequestParam` |
 | 声明受管理对象 | 类或工厂方法使用 `@Bean` | `@Service`、`@Component`、`@Repository` |
 | 注入 Bean | 字段上使用 `@Autowired` | 构造器注入或把注解放在 setter 上 |
-| 注入配置 | `@Value("${app.name}")` | `@Value("app.name")` |
+| 注入配置 | `@Value("${app.name}")` | `@Value("app.name")` 会注入字面量 |
 | 配置文件 | `feat.yml`、`feat-dev.yml` 等 | `application.yml` |
 | 请求上下文 | `tech.smartboot.feat.router.Context` | `HttpServletRequest`、`HttpServletResponse` |
 | 启动入口 | `FeatCloud.cloudServer().listen()` | Spring Application 启动方式 |
 | 设置 HTTP 状态码 | `setHttpStatus(HttpStatus.CREATED)` | `setHttpStatus(201)`（无此重载，编译失败） |
-| 读写标准 Header 名 | `getHeader(HeaderName.AUTHORIZATION)` | `"Authorization"` 裸字符串 |
-| 常见 Header 值 | `HeaderValue.ContentType.APPLICATION_JSON` | `"application/json"` 裸字符串 |
+| 读写标准 Header 名 | `getHeader(HeaderName.AUTHORIZATION)` | 裸字符串可用，标准头优先使用常量 |
+| 常见 Header 值 | `HeaderValue.ContentType.APPLICATION_JSON` | 自定义值可以传字符串 |
 
 三个 HTTP 常量类的完整清单与用法见 [HTTP 常量](/feat/server/http-constants/)，它们在 `tech.smartboot.feat.core.common` 包下，Feat Core 服务端与客户端共用。注意它们与 Spring 的同名类型语义不同：Feat 的 `HttpStatus`、`HeaderName` 是对象，`HeaderValue` 是分组字符串常量。
 
-这些是高频边界，不是完整 API 列表。遇到事务、Session、缓存、异步响应、拦截器等具体需求时，仍应读取对应专题，不能只根据这张表补全实现。
+生成代码前还要核对以下行为。
+
+- `@RequestMapping` 只能标在方法上，`method` 默认是空数组，不限制 HTTP 方法。类级前缀写在 `@Controller("users")`。
+- `@PathParam` 只绑定 `String`、`int/Integer`、`long/Long`。数值转换失败可能得到 0。`@Param` 的数据来源取决于 Content-Type，见[请求绑定](/feat/cloud/http/)。
+- `Context` 中使用 `ctx.Request` 和 `ctx.Response`。Core 的 `HttpHandler` 参数是 `HttpRequest`，通过 `request.getResponse()` 获取响应。
+- 自定义状态用 `setHttpStatus(int, String)`。`RestResult.fail(...)` 表示业务失败，测试时分别断言 HTTP 状态和业务结果。
+
+遇到事务、Session、缓存、异步响应、拦截器等具体需求时，仍应读取对应专题，不能只根据这张表补全实现。
 
 ### Bean 注入要同时考虑字段和 setter
 
 Feat Cloud 的 `@Autowired` 标在字段上，Bean 默认名称由类名首字母小写得到，注入按字段名查找。推荐为字段提供同名、同类型的 setter，让编译期生成代码直接调用 setter：
 
-```java
+```java title="TaskService.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.cloud.annotation.Bean;
+
 @Bean
 public class TaskService {
     public void createTask() {
         // 业务逻辑
     }
 }
+```
+
+```java title="TaskController.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Controller;
 
 @Controller
 public class TaskController {
@@ -134,7 +152,7 @@ mvn clean compile
 
 ### 5. 用真实请求验证业务行为
 
-对新增接口至少准备一组成功请求和一组失败请求。涉及数据库时，验证写入、读取、更新、删除和事务失败场景；涉及权限时，验证无身份、无权限和越权访问；涉及多实例时，明确验证状态是否真的共享。
+参考[测试实践](/feat/practices/testing/)设置请求等待上限，在 `finally` 中关闭测试服务。对新增接口至少准备一组成功请求和一组失败请求。涉及数据库时，验证写入、读取、更新、删除和事务失败场景；涉及权限时，验证无身份、无权限和越权访问；涉及多实例时，明确验证状态是否真的共享。
 
 如果只执行了 `mvn compile`，就只能报告“编译通过”，不能报告接口或生产行为已经验证。
 
@@ -157,7 +175,7 @@ mvn clean compile
 - Controller 负责 HTTP 输入输出，业务规则放在 Service。
 - Bean 使用 @Bean；依赖注入使用字段 @Autowired，并提供匹配的 setter。
 - 配置使用 feat.yml 和 Feat 支持的 @Value 占位符。
-- HTTP 状态码用 HttpStatus.XXX（setHttpStatus 没有单参数 int 重载，不要写裸数字）；Header 名用 HeaderName.XXX；常见 Header 值用 HeaderValue 的分组常量；常量表没有的自定义值再用 int / 字符串重载。
+- HTTP 状态码用 HttpStatus.XXX（setHttpStatus 没有单参数 int 重载，不要写裸数字）；Header 名用 HeaderName.XXX；常见 Header 值用 HeaderValue 的分组常量；自定义状态用 setHttpStatus(int, String)，自定义 Header 可用字符串。
 - 不引入 Servlet API，不虚构全局异常处理、自动配置或其他框架能力。
 - 不硬编码密码、Token、数据库凭据或生产密钥。
 - 不修改或绕过 Feat Cloud License 校验。
@@ -186,7 +204,7 @@ AI 能否稳定生成 Feat 代码，最终应该看结果，而不是看它是�
 1. AI 根据官方文档生成一个具体功能。
 2. Maven 编译、测试和 HTTP 验证暴露真实问题。
 3. 区分是 AI 使用错误、示例不完整、文档缺口还是框架实现问题。
-4. 将可复现的文档问题登记到仓库的 `DOCS_GAPS.md`，确认后回写权威页面。
+4. 将可复现的文档问题登记到仓库的 `pages/DOCS_GAPS.md`，确认后回写权威页面。
 5. 后续再用同一任务验证 AI 是否能正确生成。
 
 这样，开发者和 AI 使用的是同一套持续改进的知识，而不是一份容易过时的提示词集合。

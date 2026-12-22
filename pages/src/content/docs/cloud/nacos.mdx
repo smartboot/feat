@@ -12,14 +12,19 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-单体应用里，配置跟着代码一起发布，调用方直接写死对端地址。进入多环境、多实例部署后，数据库地址、功能开关、限流阈值必须独立管理，实例上下线也得自动感知——配置中心和服务注册发现就是干这两件事的。
+在 [Cloud 快速开始](/feat/cloud/)工程中加入 Nacos 客户端，或使用[仓库示例](https://github.com/smartboot/feat/tree/master/demo/nacos)。先启动本地 Nacos，以下示例默认连接 `127.0.0.1:8848`。配置中心和服务发现可分开验证。
 
-Nacos 把配置管理（Config）和服务管理（Naming）做在了同一个客户端里。本文用一个类对应一个能力：`ConfigBootstrap` 管配置，`RegisterBootstrap` 管注册，`DiscoverBootstrap` 管发现。三个类结构同构，套路一致。
+| 要验证的能力 | 单独运行的 main 类 | 本地检查地址 |
+|---|---|---|
+| 配置读取与更新 | `ConfigBootstrap` | `http://127.0.0.1:8081/nacos` |
+| 服务注册 | `RegisterBootstrap` | `http://127.0.0.1:8082/nacos/register` |
+| 实例变化 | `DiscoverBootstrap` | `http://127.0.0.1:8083/nacos/instances` |
 
-![](./img/nacos.png)
+三个类放在 `src/main/java/tech/smartboot/feat/nacos/`。执行 `mvn clean compile` 后，在 IDE 中分别启动所需进程。每个入口通过 `setPackages` 按生成服务类名前缀筛选当前入口要加载的服务。
+
+![Nacos 集成](./img/nacos.png)
+
 ## 准备依赖与基础配置
-
-**Feat Cloud 没有内置 Nacos starter。** 本文直接使用官方 `nacos-client`，不额外封装。多写几十行胶水代码，换来的是完全透明的链路——连接在哪建立、配置在哪回调、坏配置为什么被拦截，全部一目了然。
 
 ### 引入 Nacos 客户端
 
@@ -37,7 +42,7 @@ Nacos 把配置管理（Config）和服务管理（Naming）做在了同一个�
 
 ### 在 feat.yml 里声明连接信息
 
-Nacos 服务地址、各能力的 dataId / serviceName / group 这类"环境之间会变、但启动后不变"的参数，放进 `feat.yml` 最合适。下面这份配置同时承载了配置中心、服务注册、服务发现三组参数：
+合并到 `src/main/resources/feat.yml`。修改此文件后重新构建。Nacos 控制台发布的远程配置由监听器更新，不能动态改写已生成的 Bean 装配。
 
 ```yaml title="feat.yml"
 nacos:
@@ -56,7 +61,7 @@ nacos:
     group: DEFAULT_GROUP
 ```
 
-这些值会在编译期通过 `@Value` 解析并注入到字段里。`@Value` 支持 `String`、`int`、`String[]`、`List<String>` 等少量类型，把 Nacos 连接参数统一用字符串或整数声明最省事。
+编译期按 `@Value` 的路径生成注入代码，应用启动时执行。
 
 <Aside type="tip">
 `@Value` 注入依赖字段对应的 setter 方法。字段叫 `serverAddr`，就得有 `setServerAddr(...)`；编译时找不到 setter 会直接报错。嵌套配置用 `nacos.config.dataId` 这种点号路径，自动映射到 `nacos` 下的 `config` 节点。具体规则可以回看 [Bean 与依赖注入](/feat/cloud/bean/) 里的「从配置注入值」。
@@ -87,26 +92,11 @@ nacos:
 java -Dfeat.profiles.active=prod -jar yourapp.jar
 ```
 
-<Aside type="caution">
-生产环境的 Nacos 用户名和口令不要硬编码进 `feat-prod.yml` 提交到代码仓库。可以用 `${}` 占位符引用，效果类似 Spring：
-
-```yaml title="feat-prod.yml"
-nacos:
-  username: ${nacos.username}
-  password: ${nacos.password}
-```
-
-`${nacos.username}` 会同时兼容 JVM 参数 `-Dnacos.username` 和环境变量 `NACOS_USERNAME` 两种来源，解析优先级是系统属性 > 环境变量。占位符的完整规则见[启动配置与环境配置](/feat/cloud/options/)。运行时注入方式：
-
-```bash
-# 任选其一
-java -Dnacos.username=admin -Dnacos.password=xxx -Dfeat.profiles.active=prod -jar yourapp.jar
-# 或者用环境变量
-NACOS_USERNAME=admin NACOS_PASSWORD=xxx java -Dfeat.profiles.active=prod -jar yourapp.jar
-```
-</Aside>
+已有环境配置时将下文的鉴权字段合并到同一个 `nacos` 节点。详见[启动配置与环境配置](/feat/cloud/options/)。
 
 ## 配置中心接入
+
+先在目标命名空间发布纯文本配置，Data ID 为 `config1`，Group 为 `feat`，内容为 `demo-v1`。示例接口直接返回原文，只用于本地非敏感数据。
 
 配置中心最核心的需求不是"能读到配置"，而是"配置变更时应用能安全地用上新值"。`ConfigBootstrap` 一个类完成连接、拉取、监听和对外暴露，保持最小结构。
 
@@ -177,9 +167,13 @@ public class ConfigBootstrap {
         if (configService == null) {
             return;
         }
-        configService.removeListener(configDataId, configGroup, configListener);
-        configService.shutDown();
+        ConfigService client = configService;
         configService = null;
+        try {
+            client.removeListener(configDataId, configGroup, configListener);
+        } finally {
+            client.shutDown();
+        }
     }
 
     @RequestMapping("/nacos")
@@ -199,31 +193,18 @@ public class ConfigBootstrap {
 }
 ```
 
-这段代码做了四件事：
-
-1. **建立连接**：用 `nacos.serverAddr` 创建 `ConfigService`
-2. **拉取 + 监听**：通过 `getConfigAndSignListener` 一次调用拿到初始值并注册监听器，省去先 `getConfig` 再 `addListener` 的两步操作，也避免两者之间的空窗期
-3. **异常自愈**：初始化失败时先 `destroy()` 释放已建好的连接，再抛出异常让启动失败暴露问题
-4. **优雅关闭**：停机时先 `removeListener` 再 `shutDown`，断开长连接并清理回调
-
-几个值得注意的细节：
-
-- **`volatile`**：监听器回调由 Nacos 客户端的长轮询线程触发，`config` 字段被主请求线程读取，加 `volatile` 保证可见性。
-- **`AbstractListener` 而非裸 `Listener`**：`Listener` 接口要求实现 `getExecutor()`，多数场景用不上自定义线程池；`AbstractListener` 给了默认实现，省一个空方法。
-- **dataId / group / timeout 全部走配置**：不写死成常量，换环境只改 `feat.yml`，不用动代码。
-
-启动后：
+`getConfigAndSignListener` 拉取初值并注册监听器。回调更新 `volatile` 字段，后续 HTTP 请求读取最新值。启动 `ConfigBootstrap` 后，下面的请求应返回 `demo-v1`。
 
 ```shell title="验证配置读取"
 curl http://localhost:8081/nacos
 ```
 
-然后去 Nacos 控制台修改 `config1` / `feat` 这个配置的内容，稍等片刻再请求一次，应该能看到新值。
+然后去 Nacos 控制台把同一配置发布为 `demo-v2`，重复请求直到看到新值。若结果为空，优先核对命名空间、Data ID 和 Group。
 
 <Aside type="tip">
 生产环境启用 Nacos 鉴权时，除了服务端开启鉴权，还要让客户端携带对应的 namespace、用户名和口令。不要只把键写进 YAML：这些值也必须注入到创建 `ConfigService` 的代码中。
 
-先在 `feat.yml` 中声明配置入口：
+合并到 `feat-prod.yml`：
 
 ```yaml title="feat-prod.yml"
 nacos:
@@ -265,16 +246,7 @@ if (username != null && !username.isEmpty()) {
 }
 ```
 
-启动时通过 JVM 系统属性或环境变量提供敏感值，例如：
-
-```bash
-java -Dnacos.namespace=your-namespace \
-     -Dnacos.username=your-user \
-     -Dnacos.password=your-password \
-     -Dfeat.profiles.active=prod -jar yourapp.jar
-```
-
-也可以使用 `NACOS_NAMESPACE`、`NACOS_USERNAME`、`NACOS_PASSWORD` 环境变量。不要把真实口令提交到仓库。这里的 namespace 应填写 Nacos 实际使用的 namespace ID；默认 public namespace 通常不需要显式设置。
+在启动环境中设置 `NACOS_NAMESPACE`、`NACOS_USERNAME`、`NACOS_PASSWORD` 环境变量。不要把真实口令提交到仓库。这里的 namespace 应填写 Nacos 实际使用的 namespace ID；默认 public namespace 通常不需要显式设置。
 </Aside>
 
 ## 服务注册
@@ -331,8 +303,13 @@ public class RegisterBootstrap {
     @PreDestroy
     public void destroy() throws Exception {
         if (namingService != null) {
-            namingService.shutDown();
+            NamingService client = namingService;
             namingService = null;
+            try {
+                client.deregisterInstance(serviceName, namingGroup, namingIp, namingPort);
+            } finally {
+                client.shutDown();
+            }
         }
     }
 
@@ -354,7 +331,7 @@ public class RegisterBootstrap {
 }
 ```
 
-`registerInstance` 把 `ip:port` 绑定到 `serviceName` / `group` 上。停机时 `shutDown` 会自动反注册，Nacos 通过心跳超时也会摘除实例，两条保险一起兜底。
+`registerInstance` 发布配置中的地址。`nacos.register.port` 只用于注册，修改时同步修改 `listen(8082)`。停机时先显式注销同一实例，再关闭客户端。
 
 <Aside type="caution">
 `namingIp` 在容器化部署里不能写死成 `127.0.0.1`。容器外调用方访问不到回环地址，需要注入容器/宿主机的真实可达 IP，否则注册上去的实例谁也连不上。
@@ -430,9 +407,13 @@ public class DiscoverBootstrap {
     @PreDestroy
     public void destroy() throws Exception {
         if (namingService != null) {
-            namingService.unsubscribe(serviceName, namingGroup, namingListener);
-            namingService.shutDown();
+            NamingService client = namingService;
             namingService = null;
+            try {
+                client.unsubscribe(serviceName, namingGroup, namingListener);
+            } finally {
+                client.shutDown();
+            }
         }
     }
 
@@ -452,59 +433,20 @@ public class DiscoverBootstrap {
 }
 ```
 
-把 `RegisterBootstrap`（8082）和 `DiscoverBootstrap`（8083）都跑起来，先请求发现接口确认能看到注册的实例，然后停掉注册端，过几秒再请求发现接口，实例会自动消失——这就是动态感知。
+## 验证注册与发现
 
-```shell title="验证服务发现"
-curl http://localhost:8083/nacos/instances
-# 停掉 RegisterBootstrap 后等待 10-30 秒，实例列表自动清空
-curl http://localhost:8083/nacos/instances
+先启动 `DiscoverBootstrap`，再启动 `RegisterBootstrap`。使用独立的测试服务名，避免其他实例干扰判断。
+
+```bash
+curl -fsS http://127.0.0.1:8082/nacos/register
+curl -fsS http://127.0.0.1:8083/nacos/instances
 ```
 
-注意 `updateInstances` 里做了一次拷贝并包成不可变列表。Nacos 的回调直接传的是内部列表引用，不拷贝的话请求线程遍历时正好被回调线程改写，会抛 `ConcurrentModificationException`。
+第一条请求应返回 `registered: feat-nacos-demo -> 127.0.0.1:8082`，它只能说明注册端 HTTP 服务可达。第二条应在订阅更新后包含该实例。停止注册端，再请求发现端，确认该地址消失。实例变更异步传播，不要依赖固定的等待秒数。
 
-## 生产环境注意事项
-
-上线前记住几件事就够了：
-
-- **开鉴权**：Nacos 服务端开启鉴权，`namespace` / 用户名 / 口令通过环境变量注入，不要写死在仓库里
-- **先校验再刷新**：监听到新配置后先检查格式和必填字段，坏配置不要覆盖内存值。本文的 `ConfigBootstrap` 为了展示监听链路，只把原始文本保存到 `config`；真实业务应在回调中解析并校验配置成功后，再一次性替换当前配置快照。
-- **拷贝回调数据**：`receiveConfigInfo` / `NamingEvent.getInstances()` 返回的是 Nacos 内部引用，回调线程和请求线程并发访问时务必拷贝快照
-- **容器里别用回环 IP**：注册的 `ip` 必须是调用方可达地址，容器化部署要注入真实 IP
-- **优雅关闭**：`@PreDestroy` 里先 `removeListener` / `unsubscribe` 再 `shutDown`，避免停机时还在回调已释放的资源
-
-这几条基本就覆盖了大多数生产问题。
-
-## 一条可验证的完整链路
-
-把三个类拼起来，你应该能验证下面三条链路：
-
-```text
-配置:   Nacos 配置中心 -> ConfigBootstrap -> /nacos
-注册:   本实例 -> RegisterBootstrap -> Nacos 实例列表
-发现:   Nacos 实例变更 -> DiscoverBootstrap -> /nacos/instances
-```
-
-可以用这些命令验证：
-
-```shell title="配置中心验证"
-curl http://localhost:8081/nacos
-# 修改 Nacos 里的 config1 / feat，等待 1-3 秒后再请求
-curl http://localhost:8081/nacos
-```
-
-```shell title="服务注册与发现验证"
-# 注册端运行时，发现端能看到实例
-curl http://localhost:8083/nacos/instances
-# 停掉注册端，等待 10-30 秒，实例自动消失
-curl http://localhost:8083/nacos/instances
-```
-
-如果两次请求分别返回修改前后的配置内容、实例列表随上下线动态变化，说明 Nacos 已经完整接入了。
-
-## 边界与套路
-
-Feat 不包一层 starter，也不重写配置中心和服务发现。Nacos 的 `ConfigService`、`NamingService`、`Listener`、长轮询全是官方原生的东西；Feat 只负责把它接进生命周期：编译期注入、启动时初始化、停机时释放。
-
-三个 Bootstrap 放在一起看，套路完全一致：**依赖 + `@Value` + `@PostConstruct` + `@PreDestroy`，中间按官方文档来。** 多写几十行胶水代码，换来的是每一行都看得见——连接在哪建立、配置在哪回调、坏配置为什么被拦截、实例为什么被摘除。排查线上问题时，你能立刻定位是 Feat 的生命周期、Nacos 客户端，还是配置内容本身出了问题。
-
-接 Sentinel、Redis、RocketMQ 时，套路一样。
+| 现象 | 检查项 |
+|---|---|
+| 注册端可访问，发现端列表为空 | 两个进程的命名空间、服务名和组名是否一致。这里的服务组为 `DEFAULT_GROUP`，与配置组 `feat` 不同 |
+| 能发现但连接失败 | 从调用方网络检查注册地址、端口和容器映射。注册早于 HTTP 监听完成时，先确认服务就绪 |
+| 回调更新后读到不完整数据 | `updateInstances` 复制列表并以只读方式发布，元素本身仍可能可变。业务配置先解析校验，成功后再替换快照 |
+| 停机后实例仍可见 | 查看注销日志和服务端实例状态。异常终止时清理回调可能没有执行 |

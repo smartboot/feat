@@ -5,7 +5,7 @@ sidebar:
   order: 6
 ---
 
-Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发模型刻意保持了熟悉的形状：Controller、Bean、依赖注入、配置文件都在。这一页给你一张逐项对照的地图，并标出**不能照搬**的差异点——这些才是迁移时的真实成本所在。
+迁移前先记录一条真实接口的请求方法、路径、状态码、响应头和 JSON 样例。优先迁移无外部依赖的查询接口，用同一组请求对照新旧服务。
 
 ## 注解对照表
 
@@ -14,15 +14,17 @@ Feat 的目标用户很多来自 Spring Boot。好消息是 Feat Cloud 的开发
 | `@RestController` | `@Controller` | Feat 不区分两类，返回值按类型自动处理（POJO 转 JSON） |
 | `@RequestMapping("/path")` | `@RequestMapping("/path")` | 方法级路径写法一致；类级基准路径直接写在 `@Controller("users")` 的值里 |
 | `@GetMapping` / `@PostMapping` 等 | `@RequestMapping(value = "/path", method = RequestMethod.GET)` | 没有 HTTP 方法专用的简化注解，方法限定写在 `method` 属性里 |
-| `@PathVariable` | `@PathParam` | 名字变了，用法一致；Feat Cloud 支持 `:param` 与 `{param}` 两种写法，Feat Core Router 只支持 `:param` |
+| `@PathVariable` | `@PathParam` | 仅支持 `String`、`int/Integer`、`long/Long`，数值转换失败时检查默认值 0。Feat Cloud 支持 `:param` 与 `{param}` 两种写法，Feat Core Router 只支持 `:param` |
 | `@RequestParam` | `@Param` | 根据请求 Content-Type，从查询参数、表单参数或 JSON 对象中取值 |
 | `@Autowired` | `@Autowired` | 字段注入；按字段名匹配 Bean 名称，建议提供同名、同类型 setter，避免回退到字段反射写入 |
 | `@Component` / `@Service` | `@Bean` | 一个注解覆盖组件分层；见 [Bean 与依赖注入](/feat/cloud/bean/) |
-| `@Value("${key}")` | `@Value("${key}")` | 写法一致，支持 `${key:默认值}`；**不带 `${}` 是字面量** |
+| `@Value("${key}")` | `@Value("${key}")` | 读取合并后的 YAML 路径，字段需有匹配的 setter。不带 `${}` 会注入字面量 |
 | `@PostConstruct` / `@PreDestroy` | `@PostConstruct` / `@PreDestroy` | 用法一致 |
 | `@CrossOrigin` 等 CORS | 无内置 | 见[安全实践](/feat/practices/security/)的自定义方案 |
 
-一个最小对照示例：
+## 保持 GET /users/42 的响应结构
+
+以下为两个框架的对照片段，假设已有 `User` 和 `UserService`。在 Feat 中将 `UserService` 注册为 `@Bean`。
 
 ### Spring Boot 写法
 
@@ -50,14 +52,20 @@ public class UserController {
     @Autowired
     private UserService userService;
 
+    public void setUserService(UserService userService) {
+        this.userService = userService;
+    }
+
     @RequestMapping(value = "/:id", method = RequestMethod.GET)
-    public RestResult<User> get(@PathParam("id") Long id) {
-        return RestResult.ok(userService.find(id));
+    public User get(@PathParam("id") Long id) {
+        return userService.find(id);
     }
 }
 ```
 
-两段代码表达的是同一件事：读取用户 ID，调用同一个业务服务，再返回用户数据。差异不只在注解名称：Feat Cloud 的类级路径前缀写在 `@Controller("users")`，HTTP 方法通过 `RequestMapping.method` 指定，统一响应体使用 `RestResult`。此外，Feat Cloud 的路由和常规装配代码在编译期生成。
+两边都直接返回用户对象。若改用 `RestResult.ok(user)`，客户端要从 `data` 读取用户字段，属于接口契约变更。`RestResult.fail(...)` 也不会自动将 HTTP 状态改为 4xx。
+
+用同一份测试数据分别请求新旧服务，核对 `GET /users/42` 的状态码、字段层级和空值。再测不存在的 ID、`/users/abc` 和 `POST /users/42`，避免把非法 ID 当作 0 查询，或因省略 `method` 意外接受其他方法。详见[参数绑定和响应](/feat/cloud/http/)。
 
 ## HTTP 常量对照
 
@@ -65,7 +73,7 @@ Spring 里常用 `HttpStatus`、`HttpHeaders`、`MediaType` 表达状态码和 H
 
 | 用途 | Spring Boot | Feat | 关键差异 |
 |---|---|---|---|
-| 状态码 | `HttpStatus.OK`（枚举） | `HttpStatus.OK`（对象） | `setHttpStatus` 只收 `HttpStatus` 对象，没有 `setHttpStatus(int)` 重载 |
+| 状态码 | `HttpStatus.OK`（枚举） | `HttpStatus.OK`（对象） | 支持 `setHttpStatus(HttpStatus)` 和 `setHttpStatus(int, String)`，没有单整数重载 |
 | Header 名 | `HttpHeaders.CONTENT_TYPE`（String 常量） | `HeaderName.CONTENT_TYPE`（对象） | 需要字符串时用 `.getName()` |
 | Header 值 | `MediaType.APPLICATION_JSON` | `HeaderValue.ContentType.APPLICATION_JSON` | Feat 是 String 常量，按内部接口分组 |
 
@@ -88,7 +96,7 @@ response.setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_
 | `application.yml` | `feat.yml` |
 | `application-prod.yml` + `spring.profiles.active` | `feat-prod.yml` + `feat.profiles.active` |
 | `@ConfigurationProperties` | 配置对象 Bean + `@Value("${...}")` 逐字段绑定（参考 [XXL-Job 集成](/feat/cloud/xxljob/)的 `XxlJobConfig` 写法） |
-| 环境变量 `MY_KEY` | `${my.key}` 自动兼容环境变量 `MY_KEY`，规则一致 |
+| 环境变量 `MY_KEY` | 在 YAML 中写 `key: ${my.key}`，用 `@Value("${key}")` 读取。运行时优先取 JVM 属性 `my.key`，其次取 `MY_KEY` |
 
 核心差异：**`feat.yml` 是编译期输入**。修改配置文件后必须重新构建（`mvn clean package`），而不是像 Spring 那样重启即可。这是 Feat 把路由与常规装配提前到编译期的代价，换来的是这些路径不再依赖运行时注解扫描和反射装配。不要把它扩大理解为框架所有代码路径都绝对不使用反射。机制见[编译期工作模型](/feat/cloud/runtime/)。
 
@@ -96,11 +104,11 @@ response.setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_
 
 | Spring Boot | Feat Cloud | 备注 |
 |---|---|---|
-| AOP / `@Aspect` | 实现 `MethodInterceptor` 接口 + `@Bean` | 方法级拦截，调用 `proceed()` 继续、不调用即短路；无切点表达式，按 `@Interceptors` 注解标注目标；注意自调用同样会被拦截 |
+| AOP / `@Aspect` | 实现 `MethodInterceptor` 接口 + `@Bean` | 方法级拦截，调用 `proceed()` 继续、不调用即短路；无切点表达式，按 `@Interceptors` 注解标注目标；按[拦截器教程](/feat/cloud/interceptor/)验证实际调用路径 |
 | `@ControllerAdvice` 统一异常 | 抛 `HttpException` 或返回 `RestResult.fail(...)` | 框架级错误统一渲染；业务级错误建议在方法内捕获后转 `RestResult` |
-| Spring Session / Redis | 内置 Redis Session（`store-type: redis`） | 见 [Session 与请求状态](/feat/cloud/session/) |
-| `DispatcherServlet` | 无 Servlet | 请求直接进入 AIO 管道，没有过滤器链概念 |
-| BeanFactory 后置处理 | 无 | 装配在编译期生成，运行期无容器扩展点 |
+| Spring Session / Redis | 同时配置 `server.session.store-type: redis` 和 `feat.redis` | 见 [Session 与请求状态](/feat/cloud/session/) |
+| `DispatcherServlet` | 无 Servlet | 分别核对 Router 拦截器和 Cloud 方法拦截器的作用范围 |
+| BeanFactory 后置处理 | 无 | 常规装配由编译期生成，初始化与清理可用生命周期方法 |
 
 ## 生态缺位的部分
 

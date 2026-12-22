@@ -12,11 +12,15 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-单体应用里，一个 `@Scheduled` 就能跑定时任务。到了分布式环境，同一任务可能在多个实例上同时触发，失败重试、分片执行、动态启停都得靠调度中心统一编排。XXL-Job 把这件事拆成了两个角色：Admin 负责任务编排和触发，Executor 负责真正执行业务逻辑。
+目标是在 Admin 中手动执行一次任务，在执行器控制台看到 `execute first job`。已有 [Cloud 工程](/feat/cloud/)可从依赖开始，使用[仓库示例](https://github.com/smartboot/feat/tree/master/demo/xxljob)可直接跳到本页的“跑起来验证”。
 
-Feat Cloud 没有内置 XXL-Job starter，本文直接用官方 `xxl-job-core`，在编译期把配置注入 Bean、在启动期把执行器跑起来、在停机期把它干净地关掉。多写几十行胶水代码，换来的是每一行都看得见——执行器在哪启动、任务怎么注册、停机时怎么反注册。
+| 地址 | 谁连接谁 | 用途 |
+|---|---|---|
+| `http://127.0.0.1:8080` | 宿主机执行器访问 Admin | 注册、心跳和结果回报 |
+| `http://host.docker.internal:9999` | Admin 容器访问宿主机执行器 | 触发任务 |
+| `http://127.0.0.1:8888` | 应用调用方访问 Feat Cloud | 业务 HTTP 监听，不能代替任务端口 |
 
-![](./img/xxljob_1.png)
+![XXL-Job 调度架构](./img/xxljob_1.png)
 
 ## 添加依赖
 
@@ -34,9 +38,9 @@ Feat Cloud 没有内置 XXL-Job starter，本文直接用官方 `xxl-job-core`�
 
 ## 配置执行器参数
 
-在 `feat.yml` 里声明调度中心地址和执行器参数：
+仓库示例使用 `src/main/resources/feat.yaml`。已有 `feat.yml` 的项目直接合并到原文件。两者并存时优先读取 `feat.yml`，另一份配置不会被合并。
 
-```yaml title="feat.yml"
+```yaml title="feat.yaml"
 xxl:
   job:
     admin:
@@ -53,10 +57,10 @@ xxl:
       logretentiondays: 30
 ```
 
-这些值会在编译期通过 `@Value` 注入到字段里。`@Value` 依赖字段对应的 setter 方法，字段叫 `adminAddresses`，就得有 `setAdminAddresses(...)`。嵌套配置用 `xxl.job.admin.addresses` 这种点号路径，自动映射到 `xxl` 下的 `job` 节点。具体规则可以回看 [Bean 与依赖注入](/feat/cloud/bean/)。
+`@Value` 按 YAML 路径生成注入代码，启动时通过匹配的 setter 赋值。改动 YAML 后执行 `mvn clean compile`。仅改变已有占位符的外部值时，重启即可。详见[配置规则](/feat/cloud/options/)。
 ![](./img/xxljob_2.png)
 <Aside type="caution">
-    生产环境的 `accessToken` 不要硬编码进配置文件提交到仓库。示例配置使用 `${xxljob.accessToken:default_token}`，运行时通过 JVM 参数 `-Dxxljob.accessToken=xxx` 或环境变量 `XXLJOB_ACCESSTOKEN=xxx` 覆盖；执行器启用开关也可通过 `-Dxxljob.enabled=false` 或 `XXLJOB_ENABLED=false` 控制。注意这里的占位符键是 `xxljob.*`，不是 YAML 中完整的 `xxl.job.executor.*` 路径。
+示例的默认 Token 仅供本地联调。部署时通过 `XXLJOB_ACCESSTOKEN` 注入与 Admin 一致的值，使用 `XXLJOB_ENABLED` 控制启用状态。环境变量名来自占位符 `xxljob.*`，与字段路径 `xxl.job.executor.*` 不同。
 </Aside>
 
 ## 写代码
@@ -65,7 +69,7 @@ xxl:
 
 ### 配置对象
 
-`XxlJobConfig` 把 `feat.yml` 里的值收拢到一个 Bean 里，启动类只需要注入这一个对象，不用面对十几个散落的 `@Value` 字段。
+`XxlJobConfig` 把 YAML 里的值收拢到一个 Bean 里，启动类只需要注入这一个对象，不用面对十几个散落的 `@Value` 字段。
 
 ```java title="XxlJobConfig.java"
 package tech.smartboot.feat.xxljob;
@@ -172,7 +176,7 @@ public class SecondJobHandler extends IJobHandler {
 
 ### 启动类
 ![](./img/xxljob_3.png)
-`Bootstrap` 负责执行器的完整生命周期：启动时创建 `XxlJobSimpleExecutor`、设置参数、启动服务、注册任务处理器；停机时销毁执行器，断开与 Admin 的心跳。
+`Bootstrap` 负责执行器的完整生命周期：启动时创建 `XxlJobSimpleExecutor`、设置参数、注册任务处理器、启动服务；停机时销毁执行器，断开与 Admin 的心跳。
 
 ```java title="Bootstrap.java"
 package tech.smartboot.feat.xxljob;
@@ -180,8 +184,6 @@ package tech.smartboot.feat.xxljob;
 import com.xxl.job.core.executor.XxlJobExecutor;
 import com.xxl.job.core.executor.impl.XxlJobSimpleExecutor;
 import com.xxl.job.core.handler.IJobHandler;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import tech.smartboot.feat.cloud.FeatCloud;
 import tech.smartboot.feat.cloud.annotation.Autowired;
 import tech.smartboot.feat.cloud.annotation.Bean;
@@ -190,7 +192,6 @@ import tech.smartboot.feat.cloud.annotation.PreDestroy;
 
 @Bean
 public class Bootstrap {
-    private static final Logger logger = LoggerFactory.getLogger(Bootstrap.class);
 
     @Autowired
     private XxlJobConfig xxlJobConfig;
@@ -201,32 +202,31 @@ public class Bootstrap {
     @Autowired
     private IJobHandler secondJobHandler;
 
-    private XxlJobSimpleExecutor xxlJobSpringExecutor;
+    private XxlJobSimpleExecutor executor;
 
     @PostConstruct
     public void init() {
-        logger.info(">>>>>>>>>>> xxl-job config init.");
-        xxlJobSpringExecutor = new XxlJobSimpleExecutor();
-        xxlJobSpringExecutor.setAdminAddresses(xxlJobConfig.getAdminAddresses());
-        xxlJobSpringExecutor.setTimeout(xxlJobConfig.getTimeout());
-        xxlJobSpringExecutor.setEnabled(xxlJobConfig.isEnabled());
-        xxlJobSpringExecutor.setAppname(xxlJobConfig.getAppname());
-        xxlJobSpringExecutor.setAccessToken(xxlJobConfig.getAccessToken());
-        xxlJobSpringExecutor.setIp(xxlJobConfig.getIp());
-        xxlJobSpringExecutor.setPort(xxlJobConfig.getPort());
-        xxlJobSpringExecutor.setAddress(xxlJobConfig.getAddress());
-        xxlJobSpringExecutor.setLogPath(xxlJobConfig.getLogPath());
-        xxlJobSpringExecutor.setLogRetentionDays(xxlJobConfig.getLogRetentionDays());
-        xxlJobSpringExecutor.start();
+        executor = new XxlJobSimpleExecutor();
+        executor.setAdminAddresses(xxlJobConfig.getAdminAddresses());
+        executor.setTimeout(xxlJobConfig.getTimeout());
+        executor.setEnabled(xxlJobConfig.isEnabled());
+        executor.setAppname(xxlJobConfig.getAppname());
+        executor.setAccessToken(xxlJobConfig.getAccessToken());
+        executor.setIp(xxlJobConfig.getIp());
+        executor.setPort(xxlJobConfig.getPort());
+        executor.setAddress(xxlJobConfig.getAddress());
+        executor.setLogPath(xxlJobConfig.getLogPath());
+        executor.setLogRetentionDays(xxlJobConfig.getLogRetentionDays());
 
         XxlJobExecutor.registryJobHandler("feat-first-handler", firstJobHandler);
         XxlJobExecutor.registryJobHandler("feat-second-handler", secondJobHandler);
+        executor.start();
     }
 
     @PreDestroy
     public void destroy() {
-        if (xxlJobSpringExecutor != null) {
-            xxlJobSpringExecutor.destroy();
+        if (executor != null) {
+            executor.destroy();
         }
     }
 
@@ -246,38 +246,34 @@ public class Bootstrap {
 
 ## 跑起来验证
 ![](./img/xxljob_4.png)
-执行器跑起来之前，需要先有一个 Admin。demo 目录下提供了完整的 Docker Compose 配置，可以直接启动：
+以下命令从 Feat 仓库根目录开始。示例使用 MySQL 8.4、Admin 3.4.2 和执行器依赖 3.4.0。确认本机 3306、8080、8888、9999 可用。
 
-```bash title="启动调度中心"
+```bash
 cd demo/xxljob
 docker compose up -d
+docker compose ps
 ```
 
-Admin 启动后访问 `http://localhost:8080`，默认账号密码是 `admin / 123456`。然后启动 Feat Cloud 执行器：
+1. 等待数据库和 Admin 就绪，打开 [Admin](http://localhost:8080) 并登录。若修改了 `.env` 的 `XXL_JOB_ADMIN_PORT`，同步更新 `xxl.job.admin.addresses`。
+2. 在“执行器管理”新增或检查执行器，AppName 填 `feat-executor`，注册方式选自动注册。显示名称可以自定。
+3. 在同一个 `demo/xxljob` 目录运行 `mvn clean compile`，用 IDE 启动 `tech.smartboot.feat.xxljob.Bootstrap.main()`。确认 Admin 能看到在线地址。
+4. 在“任务管理”选择该执行器，使用 BEAN 模式，JobHandler 填 `feat-first-handler`，先不启用周期调度。保存后点“执行一次”，同时检查调度日志和控制台的 `execute first job`。换成 `feat-second-handler` 再执行，应看到 `execute second job`。
 
-```bash title="启动执行器"
-mvn clean compile exec:java -Dexec.mainClass="tech.smartboot.feat.xxljob.Bootstrap"
-```
+### 按现象排查
 
-进入 Admin 的「任务管理」，新增一条任务：
-- 执行器选 `feat-executor`
-- JobHandler 填 `feat-first-handler`
-- 调度类型选 CRON，表达式填 `0/5 * * * * ?`（每 5 秒一次，仅用于验证）
+| 现象 | 检查项 |
+|---|---|
+| Admin 无法打开 | 在示例目录执行 `docker compose logs --tail=80`，检查数据库初始化和端口映射 |
+| 执行器不在线 | 从执行器所在网络检查 Admin 地址、AppName、启用开关和 Token |
+| 在线但触发超时 | 从 Admin 所在网络检查回调地址。示例 Compose 配置了 `host.docker.internal` 映射，若两个进程都在宿主机，可改为 `http://127.0.0.1:9999` |
+| 找不到处理器 | 比对 JobHandler 和 `registryJobHandler` 的第一个参数，区分大小写，不要填写 Bean 名 |
 
-保存后点击「执行一次」，观察执行器控制台，如果出现 `execute first job`，说明 Admin -> 执行器 -> JobHandler 的整条链路已经打通。
+结束本地验证后先停止 Java 进程，再在示例目录执行 `docker compose stop`。
 
-如果执行器没有自动注册到 Admin，检查这几点：
-- `xxl.job.admin.addresses` 是否能从执行器网络访问到 Admin
-- `appname` 是否与 Admin 里配置的执行器名称一致
-- `accessToken` 是否匹配
-- 执行器端口（默认 9999）是否被占用或拦截
-
-## 几个要注意的点
+## 生产检查
 
 - **任务幂等**：分布式调度下，网络超时或 Admin 重试可能导致同一任务被执行多次。`execute()` 里的业务逻辑必须是幂等的，或者通过数据库唯一索引、分布式锁等手段去重。
 - **端口规划**：执行器的 `port` 是 Admin 回调触发任务的入口，容器化部署时要暴露这个端口，并确保与宿主机端口映射正确。
 - **日志清理**：`logretentiondays` 建议设置为 7~30 天，避免任务日志无限增长撑爆磁盘。
 - **优雅关闭**：`@PreDestroy` 里调用 `destroy()`，确保停机时先从 Admin 反注册，避免 Admin 继续向已下线的实例发调度请求。
 - **鉴权**：生产环境的 Admin 必须修改默认密码，并设置独立的 `accessToken`，通过环境变量注入执行器，不要写死在配置文件里。
-
-Feat 不包一层 starter，也不重写任务调度。XXL-Job 的 `XxlJobSimpleExecutor`、`IJobHandler`、`registryJobHandler`、心跳注册全是官方原生的东西；Feat 只负责把它接进生命周期：编译期注入配置、启动时初始化执行器、停机时释放资源。接其他调度框架时，套路也一样。
