@@ -1,6 +1,11 @@
 ---
 title: HTTP 接口与响应
-description: 从路由声明、请求参数绑定到响应序列化，完整理解 ## 从一个接口开始
+description: 用 Controller 声明路由，按请求来源选择参数绑定方式，验证文本和 JSON 响应。
+sidebar:
+  order: 2
+---
+
+## 从一个接口开始
 
 在[快速开始](/feat/cloud/)项目中添加以下类。`@Controller("users")` 提供路径前缀，`@RequestMapping` 指定方法路径和 HTTP 方法。
 
