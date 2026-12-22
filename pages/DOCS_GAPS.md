@@ -60,6 +60,8 @@
 | 41 | HTTPS 与协议升级 | 旧示例证书文件名不一致，并误称 HTTPS 自动开启 HTTP/2 | `HttpsPemDemo` 使用输入流，`Http2Upgrade.init` 处理协议前言，`handleHttpRequest` 在 handle 返回后关闭流响应。补充 ALPN、回退验证和异步边界 | `server/https.mdx`、`server/upgrade.mdx` | 已回写 `478beca`、`3f8af3b` |
 | 42 | Core 文件上传 | 原 FAQ 没有服务端接收与保存示例，容易误用媒体类型获取 boundary 或混淆文件和请求上限 | `Endpoint.getContentType` 去除参数，`MultipartFormDecoder` 从原始头取 boundary 并累计文件大小，`HttpEndpoint.getParts` 检查正文长度，`PartImpl.write` 移动文件 | `server/file-upload.mdx` | 已回写 `6036b17` |
 | 43 | 静态资源和部署 | 旧静态资源示例缺少 main 方法，打包示例未指定下游命令需要的 app.jar 名称 | `HttpStaticResourceHandler` 根据 baseDir 选择资源来源，`HttpServer.shutdown` 先运行回调。补充启动类、Maven finalName 与验证命令 | `practices/static-files.mdx`、`practices/deploy-core.mdx` | 已回写 `9cbec35`、`1792292` |
+| 44 | Cloud 配置与 MyBatis | 同一项目同时创建 feat.yml 和 feat.yaml 后，新增的 MyBatis 配置可能未加载 | `FeatAnnotationProcessor.loadYamlConfig` 按顺序找到第一份文件后停止。把配置合并到现有文件，优先 feat.yml | `cloud/options.mdx`、`cloud/mybatis.mdx` | 已回写（同次提交） |
+| 45 | 方法拦截器 | 注解绑定示例引用未定义的 TimingInterceptor，且重复绑定的顺序不直观 | `AbstractSerializer.resolveInterceptors` 在每个层级先收集绑定再追加显式列表。示例改用同页 LoggingInterceptor | `cloud/interceptor.mdx` | 已回写（同次提交） |
 
 ## 已确认「不补」的
 

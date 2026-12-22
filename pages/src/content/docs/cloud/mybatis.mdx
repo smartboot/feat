@@ -9,33 +9,20 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
 
-在[构建第一个业务应用](/feat/building/first-business-application/)中，我们已经完成了任务管理 API。Controller 接收请求，Service 组织业务动作，任务暂时保存在 `ConcurrentHashMap` 中。
+沿用[第一个业务应用](/feat/building/first-business-application/)的 `Task`、`TaskController` 和启动类。新增 `TaskMapper`，替换 `TaskService` 的内存存储。验收目标是重启后仍能按 ID 读到刚创建的任务。
 
-这个实现适合认识应用结构，却不适合真正保存业务数据：应用重启后数据会丢失，多实例之间也没有共享状态。
-
-这一篇不再从头创建另一套 CRUD 应用。我们沿用前一篇的 `Task`、`TaskController` 和 `TaskService`，只替换数据存储部分：
-
-```text
-HTTP 请求
-   ↓
-TaskController       保持不变
-   ↓
-TaskService          从 Map 改为调用 Mapper
-   ↓
-TaskMapper           新增
-   ↓
-MyBatis
-   ↓
-数据库
-```
-
-完成后，原来的 HTTP 接口和 curl 命令仍然可以使用。变化集中在 Service 以下，这正是前一篇把业务逻辑与存储实现分开的意义。
+| 文件 | 用途 | 何时读取 |
+| --- | --- | --- |
+| `src/main/resources/feat.yml` | 指定 MyBatis 配置和初始化脚本 | 编译时 |
+| `mybatis/mybatis-config.xml` | 数据源和 Mapper 包 | 编译时解析 |
+| `mybatis/ddl/schema.sql` | 初始化表结构 | 每次启动时从 classpath 读取 |
+| `./feat-demo.mv.db` | H2 数据文件 | 运行时使用，路径相对于进程工作目录 |
 
 ## 添加依赖
 
 请先完成前一篇的 Feat Cloud 项目。保留原有的 `feat-cloud` 运行期依赖和 `feat-cloud-starter` 编译期依赖，再增加 MyBatis 与数据库驱动。
 
-下面沿用仓库 MyBatis 示例中的版本：
+本例选用 JDK 17 和 H2 2.2.224，数据库保存在本地文件中，无需单独启动数据库服务。
 
 ```xml title="pom.xml"
 <dependency>
@@ -51,13 +38,11 @@ MyBatis
 </dependency>
 ```
 
-这里使用 H2 文件数据库，是为了让示例不依赖外部数据库服务，同时能够验证进程重启后的数据保留。首次运行会在应用工作目录创建 `feat-demo.mv.db` 文件。它适合本地学习和验证，不代表生产环境必须使用 H2，也不包含生产环境所需的高可用、备份和容量规划。
-
 ## 配置 MyBatis
 
-在项目的 `src/main/resources/feat.yaml` 中增加 MyBatis 配置：
+将下列配置合并到现有的 `src/main/resources/feat.yml`。若项目只有 `feat.yaml`，直接修改该文件。两者同时存在时优先读取 `feat.yml`。以下 XML 和 SQL 路径均相对于 `src/main/resources/`。
 
-```yaml title="feat.yaml"
+```yaml title="feat.yml"
 feat:
   mybatis:
     path: mybatis/mybatis-config.xml
@@ -196,11 +181,6 @@ public class TaskService {
     }
 
     public Task update(String id, String title, boolean completed) {
-        Task current = taskMapper.selectById(id);
-        if (current == null) {
-            return null;
-        }
-
         Task updated = new Task(id, title, completed);
         return taskMapper.update(updated) > 0 ? updated : null;
     }
@@ -211,63 +191,58 @@ public class TaskService {
 }
 ```
 
-这里继续使用前一篇的 `Task` 模型，因此不需要修改 `TaskController`。Controller 仍然调用 `findAll`、`findById`、`create`、`update` 和 `delete`，不需要知道底层已经从 Map 换成了数据库。
-
-如果你希望把 UUID 换成数据库自增主键，需要同步调整实体类型、表结构和插入语句；这属于数据库设计选择，不是 Feat Cloud 接入 MyBatis 的要求。
+更新时用 SQL 影响行数判断记录是否存在，避免先查再改。新建任务使用 UUID，原有接口仍使用字符串 ID。
 
 ## 重新编译并验证
 
-Feat Cloud 会在编译期解析 MyBatis 配置、识别 Mapper，并生成相应的装配代码。首次接入或修改 Mapper、配置文件后，执行：
+1. 执行 `mvn clean compile`，重新运行 `Bootstrap.main()`。如果上一步使用了自定义端口，调整下面的地址。
+2. 创建任务，从返回的 `data.id` 复制 ID。
 
 ```bash
-mvn clean compile
+curl -sS http://localhost:8080/tasks \
+  -H 'Content-Type: application/json' -d '{"title":"验证持久化"}'
 ```
 
-然后重新运行原来的 `Bootstrap.main()`。访问接口的方式与前一篇相同：
-
-创建任务：
+3. 停止应用，从**相同工作目录**重启，再按 ID 查询。预期标题仍是“验证持久化”。
 
 ```bash
-curl -i -X POST http://localhost:8080/tasks \
-  -H 'Content-Type: application/json' \
-  -d '{"title":"把内存存储替换成 MyBatis"}'
+TASK_ID="替换为刚才的任务 ID"
+curl -i "http://localhost:8080/tasks/$TASK_ID"
 ```
 
-查询任务：
+4. 在同一终端更新并查询，确认 `completed` 为 `true`，最后删除测试记录。
 
 ```bash
-curl http://localhost:8080/tasks
-```
-
-更新和删除仍然使用原来的接口：
-
-```bash
-TASK_ID="replace-with-id-returned-by-POST"
-
 curl -i -X PUT "http://localhost:8080/tasks/$TASK_ID" \
   -H 'Content-Type: application/json' \
   -d '{"title":"已经接入 MyBatis","completed":true}'
-
+curl -i "http://localhost:8080/tasks/$TASK_ID"
 curl -i -X DELETE "http://localhost:8080/tasks/$TASK_ID"
 ```
 
-将 `TASK_ID` 替换成创建接口返回的实际 ID。当前示例使用 H2 文件数据库，数据保存在应用工作目录下的 `feat-demo.mv.db`，应用重启后仍会保留。删除该文件可以重置本地示例数据。
-
-H2 文件模式只是为了让教程能够独立运行并演示重启后的数据保留。生产环境应使用团队实际维护的数据库服务，并根据部署环境配置连接地址、账号、连接池、备份和数据库迁移流程；不要把本地 H2 文件当作多实例共享存储。
+| 现象 | 检查位置 |
+| --- | --- |
+| 配置改了没生效 | 核对[配置文件和 Profile](/feat/cloud/options/)，重新编译并启动新产物 |
+| 找不到 Mapper | 核对 `@Mapper`、XML 的包名、生成的服务类与注入字段名 `taskMapper` |
+| 找不到表 | 确认 `target/classes/mybatis/ddl/schema.sql` 存在，查看启动日志 |
+| 重启后数据消失 | 检查工作目录下的 H2 文件是否改变，容器是否挂载持久卷 |
 
 ## Mapper 的会话与事务边界
 
-通过 `@Autowired` 注入的 Mapper 看起来像普通对象，但它是 Feat Cloud 编译期生成的包装类。当前实现中，每次 Mapper 方法调用都会独立执行一次 `openSession(true)`：打开会话、执行 SQL、自动提交并关闭。
+| 调用方式 | 会话范围 | 何时提交 |
+| --- | --- | --- |
+| 注入的 `taskMapper` | 每次调用独立执行 `openSession(true)` | 自动提交 |
+| `session.getMapper(TaskMapper.class)` | 使用当前 `SqlSession` | 在 `openSession(false)` 下显式提交 |
 
-这对单条 SQL 很方便，但它不等于一个业务方法自动拥有事务。
-
-例如，一次业务操作需要先写任务表，再写操作记录表。如果两个 Mapper 方法分别使用各自的自动提交会话，第一条 SQL 可能已经提交，第二条失败时无法回滚第一条。
+两条 SQL 必须一起成功时，使用同一个会话。即使两次调用位于同一个 Service 方法，或外面包了[方法拦截器](/feat/cloud/interceptor/)，注入的 Mapper 仍会单独开启会话。
 
 ### 使用同一个 SqlSession
 
-需要跨多条 SQL 保证原子性时，注入命名 Bean `sessionFactory`，在同一个手动提交的会话中获取 Mapper：
+注入字段名保持为 `sessionFactory`。调用示例方法前，确保任务已有唯一 ID 和非空标题。
 
-```java
+```java title="TaskTransactionService.java"
+package com.example.tasks.service;
+
 import com.example.tasks.mapper.TaskMapper;
 import com.example.tasks.model.Task;
 import org.apache.ibatis.session.SqlSession;
@@ -290,7 +265,9 @@ public class TaskTransactionService {
             TaskMapper mapper = session.getMapper(TaskMapper.class);
             mapper.insert(task);
             task.setCompleted(true);
-            mapper.update(task);
+            if (mapper.update(task) != 1) {
+                throw new IllegalStateException("Expected one updated task");
+            }
             session.commit();
         }
     }
@@ -299,13 +276,15 @@ public class TaskTransactionService {
 
 `false` 表示关闭自动提交。只有显式调用 `commit()` 才会提交这组操作；如果执行过程中抛出异常，关闭未提交的会话会结束这次事务。
 
-注意：事务体内的所有数据库操作都必须使用 `session.getMapper(...) `得到的 Mapper。不要一部分使用这个 Mapper，另一部分又调用注入的自动提交 Mapper，否则它们不在同一个事务里。
+注意：事务体内的所有数据库操作都必须使用 `session.getMapper(...)` 得到的 Mapper。不要一部分使用这个 Mapper，另一部分又调用注入的自动提交 Mapper，否则它们不在同一个事务里。
 
 ### 把事务边界收敛成模板
 
 如果多个业务方法都需要手动事务，可以把会话创建、提交和关闭集中起来：
 
-```java
+```java title="TxTemplate.java"
+package com.example.tasks.service;
+
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import tech.smartboot.feat.cloud.annotation.Autowired;
@@ -337,16 +316,8 @@ public class TxTemplate {
 
 也不要在事务回调内部捕获异常、打印后返回一个普通失败值。异常被吞掉后，模板无法知道业务操作失败，代码仍可能走到 `commit()`。需要转换业务错误时，应让异常穿出事务边界，再在更外层处理。
 
-## 这一层的职责边界
+## 验证回滚
 
-接入 MyBatis 后，应用的职责划分仍然是：
-
-- Controller 处理 HTTP 输入与输出。
-- Service 组织业务动作，并决定事务边界。
-- Mapper 描述 SQL。
-- MyBatis 管理 SQL 执行和会话。
-- Feat Cloud 在编译期生成 Mapper 接入与 Bean 装配代码。
-
-Feat Cloud 不会替代 MyBatis 的数据访问职责，也不会自动为多个 Mapper 调用建立业务事务。把这条边界理解清楚，后续无论换数据库、引入迁移工具，还是增加缓存，都可以沿着已有的业务结构继续演进。
+在本地测试中，用新 ID 调用 `createAndUpdate`，在 `insert` 后、`commit` 前模拟异常。让异常离开事务方法，再通过独立会话按 ID 查询，预期查不到该记录。撤销模拟异常后重试，预期读到已完成的任务。回滚数据库不会自动恢复 Java 对象字段，重试时重新创建任务对象。
 
 接下来可以阅读[业务缓存](/feat/cloud/cache/)、[Session 与请求状态](/feat/cloud/session/)和[部署与交付](/feat/cloud/deployment/)。

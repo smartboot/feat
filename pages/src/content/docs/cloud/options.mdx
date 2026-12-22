@@ -9,17 +9,107 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
 
-Feat Cloud 的配置分为三个部分：
+| 需要改什么 | 在哪里改 | 何时生效 |
+| --- | --- | --- |
+| 加载范围、外部 Bean、静态目录 | 启动入口的 `CloudOptions` | 启动时执行 Java 代码 |
+| 默认值和环境差异 | `src/main/resources/feat.yml` 与 `feat-{env}.yml` | 编译时生成各环境代码 |
+| 选择已构建的环境 | `feat.profiles.active` 或 `FEAT_PROFILES_ACTIVE` | 启动时选择 |
+| 部署时提供连接地址等外部值 | 支持占位符的配置项 | 运行时解析 |
 
-| 配置 | 负责什么 | 何时生效 |
-|---|---|---|
-| `CloudOptions` | 本次应用如何启动 | 启动时 |
-| `feat.yml` / `feat-{env}.yml` | 为不同环境生成什么代码 | 编译期 |
-| `${...}` | 从 JVM 参数或环境变量注入外部值 | 运行时 |
+## 编译与激活 Profile
 
-先记住这条边界：**启动行为用 `CloudOptions`，影响 AOT 生成结果的配置用 `feat.yml`，密码等部署值用 `${...}`。**
+在[快速开始](/feat/cloud/)项目的 `src/main/resources/` 下准备两个文件。已有配置时合并到原来的 `server` 节点。
+
+```yaml title="feat.yml"
+server:
+  host: 127.0.0.1
+  port: 8080
+```
+
+```yaml title="feat-prod.yml"
+server:
+  port: 8081
+```
+
+1. 执行 `mvn clean compile`。在 `target/generated-sources/annotations` 下检查 `FeatApplication` 和 `FeatApplicationProd`。
+2. 不设置 Profile，运行 `Bootstrap.main()`，用 `curl http://127.0.0.1:8080/hello` 验证。
+3. 停止服务，给同一启动配置添加 JVM 参数 `-Dfeat.profiles.active=prod`，再启动。执行 `curl http://127.0.0.1:8081/hello`，预期仍返回 `hello Feat Cloud`。
+
+如果已经[打包](/feat/cloud/deployment/)，下面两种启动命令任选一种，替换实际 Jar 文件名。
+
+```bash
+java -Dfeat.profiles.active=prod -jar app.jar
+FEAT_PROFILES_ACTIVE=prod java -jar app.jar
+```
+
+系统属性优先于环境变量。未指定时使用默认环境。指定了构建时不存在的环境不会自动回退，可能导致服务未加载。
+
+## feat.yml：为环境生成代码
+
+### 文件约定
+
+- 默认文件只保留一份。处理器先查找 `feat.yml`，找不到才读取 `feat.yaml`。两份同时存在时，不会合并二者。
+- 环境名使用字母和数字，例如 `feat-dev.yml`。对象按层级合并，普通值和数组整体替换。上例中 prod 继承 host，只覆盖端口。
+- 修改文件后重新构建。仅切换已有 Profile 时，重启应用即可。
+
+### server 配置范围
+
+完整的 Java 配置见 [ServerOptions](/feat/server/serveroptions/)。当前 AOT 通用绑定只处理 `int` 和 `String` 字段；下表前三行支持通用绑定，后三行由独立逻辑读取：
+
+| 配置项 | 说明 |
+|---|---|
+| `port`、`host`、`threadNum` | 监听端口、绑定地址和线程数 |
+| `headerLimiter` | 请求头数量上限 |
+| `readBufferSize`、`writeBufferSize` | 读写缓冲区大小 |
+| `autoSSL` | 自动 HTTPS 开关 |
+| `session.store-type`、`session.timeout` | Session 存储方式和超时时间 |
+| `gzip`、`gzipThreshold` | `gzip: true` 时读取全局压缩阈值 |
+
+`autoSSL`、Session 和压缩配置直接读取字面值，不支持 `${...}` 占位符。调试模式也不是 `server:` 配置项，应在启动入口调用 `options.debug(true)`。
+
+## `${...}`：注入部署环境中的值
+
+占位符用于把密钥等部署值留在运行环境，而不是提交到配置文件：
+
+```yaml
+feat:
+  datasource:
+    username: ${db.username}
+    password: ${db.password}
+```
+
+运行时按以下顺序查找：
+
+1. JVM 系统属性，例如 `-Ddb.username=app`
+2. 环境变量，名称将点号替换为下划线并转为大写，例如 `DB_USERNAME`
+3. 占位符中的默认值
+
+例如，部署时设置 `DB_USERNAME=app`，由部署环境单独注入 `DB_PASSWORD`。
+
+支持两种写法：
+
+- `${name}`：没有外部值时，字符串结果为 `null`，整数结果为 `0`
+- `${name:default}`：没有外部值时使用默认文本
+
+占位符必须占据整个配置值。下面这种嵌入式写法不会解析：
+
+```yaml
+# 不会替换
+url: jdbc:mysql://${db.host}/app
+
+# 将完整值作为占位符
+url: ${db.url}
+```
+
+整数类型不要使用带非零默认值的占位符；需要默认整数时，直接在 YAML 中写数字。
+
+`${...}` 不是 YAML 配置项之间的引用。它只读取 JVM 系统属性或环境变量。若要把合并后的 YAML 值注入 Bean 字段，应使用 `@Value`，参见 [Bean 注入](/feat/cloud/bean/)。
+
+占位符只对 Feat Cloud 已接管的配置生效，例如支持的 `server` 字段、数据源和 Redis 配置，以及 `@Value` 使用的配置值。自己通过代码读取的任意 YAML 值不会自动解析。
 
 ## CloudOptions：控制本次启动
+
+以下各段是独立的启动写法。需要组合时，把配置放进同一个回调，只调用一次 `listen()`。
 
 `CloudOptions` 继承自 `ServerOptions`。端口、线程数、HTTPS 等基础服务选项仍由 `ServerOptions` 提供；CloudOptions 主要负责服务加载、外部 Bean 和静态资源。
 
@@ -64,128 +154,3 @@ FeatCloud.cloudServer(options -> {
 
 也支持文件系统路径，例如 `./public` 或 `/var/www/static`。该方法会创建用于静态资源处理的 Router；如果应用还要自定义 Router，需要留意最终使用的是哪个实例。
 
-## feat.yml：为环境生成代码
-
-Feat Cloud 在编译期读取配置，并为每个 Profile 生成独立的服务类。因此，修改这些配置后需要重新构建，单纯重启已有 JAR 不会更新生成结果。
-
-### 文件约定
-
-默认配置文件：
-
-- `feat.yml` 或 `feat.yaml`
-
-环境配置文件：
-
-- `feat-dev.yml`
-- `feat-test.yml`
-- `feat-prod.yml`
-
-环境名只允许字母和数字。比如 `dev`、`test`、`prod`；不要使用带横线或下划线的环境名。
-
-`feat.yml` 保存公共配置，环境文件只写差异：
-
-```yaml title="feat.yml"
-server:
-  port: 8080
-
-feat:
-  datasource:
-    url: jdbc:mysql://localhost:3306/app
-    username: app
-    password: ${db.password}
-```
-
-```yaml title="feat-prod.yml"
-server:
-  port: 8081
-
-feat:
-  datasource:
-    url: jdbc:mysql://prod-db:3306/app
-    username: app
-```
-
-环境配置会覆盖默认配置：对象按层级合并，普通值和数组整体替换。上例中，生产环境的端口和数据库地址会覆盖默认值，未声明的配置继续沿用默认值。
-
-### server 配置范围
-
-`server:` 并不是对所有 `ServerOptions` 字段开放的通用映射。当前 AOT 通用绑定只处理 `int` 和 `String` 字段；以下特殊项由独立逻辑读取：
-
-| 配置项 | 说明 |
-|---|---|
-| `port`、`host`、`threadNum` | 监听端口、绑定地址和线程数 |
-| `headerLimiter` | 请求头数量上限 |
-| `readBufferSize`、`writeBufferSize` | 读写缓冲区大小 |
-| `autoSSL` | 自动 HTTPS 开关 |
-| `session.store-type`、`session.timeout` | Session 存储方式和超时时间 |
-| `gzip`、`gzipThreshold` | 响应压缩开关和阈值 |
-
-特殊项直接读取配置字面值，不支持 `${...}` 占位符。调试模式也不是 `server:` 配置项，应在启动入口调用 `options.debug(true)`。
-
-## `${...}`：注入部署环境中的值
-
-占位符用于把密钥等部署值留在运行环境，而不是提交到配置文件：
-
-```yaml
-feat:
-  datasource:
-    username: ${db.username}
-    password: ${db.password}
-```
-
-运行时按以下顺序查找：
-
-1. JVM 系统属性，例如 `-Ddb.password=secret`
-2. 环境变量，名称将点号替换为下划线并转为大写，例如 `DB_PASSWORD`
-3. 占位符中的默认值
-
-```bash
-java -Ddb.username=app -Ddb.password=secret -jar app.jar
-
-# 或使用环境变量
-DB_USERNAME=app DB_PASSWORD=secret java -jar app.jar
-```
-
-支持两种写法：
-
-- `${name}`：没有外部值时，字符串结果为 `null`，整数结果为 `0`
-- `${name:default}`：没有外部值时使用默认文本
-
-占位符必须占据整个配置值。下面这种嵌入式写法不会解析：
-
-```yaml
-# 不会替换
-url: jdbc:mysql://${db.host}/app
-
-# 将完整值作为占位符
-url: ${db.url}
-```
-
-整数类型不要使用带非零默认值的占位符；需要默认整数时，直接在 YAML 中写数字。
-
-`${...}` 不是 YAML 配置项之间的引用。它只读取 JVM 系统属性或环境变量。若要把合并后的 YAML 值注入 Bean 字段，应使用 `@Value`，参见 [Bean 注入](/feat/cloud/bean/)。
-
-占位符只对 Feat Cloud 已接管的配置生效，例如支持的 `server` 字段、数据源和 Redis 配置，以及 `@Value` 使用的配置值。自己通过代码读取的任意 YAML 值不会自动解析。
-
-## 编译与激活 Profile
-
-如果项目包含多个环境配置，AOT 会为每个环境生成一套独立代码，例如：
-
-| 配置文件 | 生成类名 |
-|---|---|
-| `feat.yml` | `FeatApplication` |
-| `feat-dev.yml` | `FeatApplicationDev` |
-| `feat-prod.yml` | `FeatApplicationProd` |
-
-运行时通过 `feat.profiles.active` 选择已生成的环境：
-
-```bash
-java -Dfeat.profiles.active=prod -jar app.jar
-
-# 或
-FEAT_PROFILES_ACTIVE=prod java -jar app.jar
-```
-
-JVM 系统属性优先于环境变量。没有指定时使用默认环境；指定的环境名必须与构建时的配置文件一致。若选择了不存在的环境，Feat Cloud 不会自动回退到默认环境，生成的服务可能无法加载。
-
-**Profile 适合表达构建时确定的环境差异**，例如数据库地址、端口和 Session 存储方式。需要运行时动态调整的业务开关，应交给配置中心或业务配置系统，而不是 Profile。
