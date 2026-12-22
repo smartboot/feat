@@ -2,7 +2,7 @@
 
 用 Feat 写业务时撞到的文档问题，逐条登记、回写后销账。
 
-与 [`DOCS_REVIEW.md`](./DOCS_REVIEW.md) 的分工：那份记录**通读评审进度**（当前文档目录为 50 篇 MDX 页面，逐步找出过期、矛盾、断链）；这份是**开发过程中实际撞到的缺口**——按代码写不动、写错了才记下来，因为"实际卡住过"比"看起来可以更好"更能说明文档该补什么。
+与 [`DOCS_REVIEW.md`](./DOCS_REVIEW.md) 的分工：那份记录**通读评审进度**（逐步找出过期、矛盾、断链）；这份是**开发过程中实际撞到的缺口**——按代码写不动、写错了才记下来，因为"实际卡住过"比"看起来可以更好"更能说明文档该补什么。
 
 ## 使用方式
 
@@ -22,7 +22,7 @@
 | 6 | 改 `feat.yml` 后 `mvn compile` 不重新生成 | 只改 yaml 后跑 `mvn compile`，装配代码仍是旧的 `setProvider("memory")`，`clean` 后才变成新值 | Maven 增量构建未触发注解处理器 | `AGENTS.md` 第 12 条、`cloud/cache.mdx` | 已回写 |
 | 7 | MyBatis 会话与事务 | `mybatis.mdx` 全文无 `sessionFactory` / `SqlSession` / 事务；末尾只写"后面继续扩展权限、事务、校验时结构不会乱" | `MybatisSerializer` 在 `loadBean` 末尾 `addBean("sessionFactory", ...)`，`@Autowired` 在之后的 `autowired` 阶段，所以可直接注入 | `cloud/mybatis.mdx` 增「会话与事务」一节 | 已回写 |
 | 8 | MyBatis 示例教反了 | `demo/mybatis` 的 Service 用 `catch (Exception e) { e.printStackTrace(); return false; }`，正是会让事务失效的写法 | `demo/mybatis/src/main/java/.../service/` | 改示例 + 在 `mybatis.mdx` 点明为什么不 catch | 已回写（示例已去掉 try/catch） |
-| 9 | `@Value` 写法 | `bean.mdx` 写 `@Value("app.name")`，`nacos.mdx` / `xxljob.mdx` 写 `@Value("${...}")`，`options.mdx` 说必须带 `${}` | 以 AOT 生成代码为准：不带 `${}` 注入的是字面量 | `cloud/bean.mdx` | 待复核（`bean.mdx` L122 已明确说明，H2 可能已修） |
+| 9 | `@Value` 写法 | `bean.mdx` 写 `@Value("app.name")`，`nacos.mdx` / `xxljob.mdx` 写 `@Value("${...}")`，`options.mdx` 说必须带 `${}` | 以 AOT 生成代码为准：不带 `${}` 注入的是字面量 | `cloud/bean.mdx` | 已复核（`cloud/bean.mdx` 已区分字面量与 YAML 路径） |
 | 10 | `cloud/runtime.mdx` | 旧记录称整页约一半在讲已删除的 `feat-cloud-aot-vm` 模块；复核当前页面后未发现该旧模块叙述 | 当前 `cloud/runtime.mdx` 已围绕 `feat-cloud-aot`、`feat-cloud-starter`、`CloudService` 与 `ServiceLoader` 展开 | `cloud/runtime.mdx` | 已回写（2026-11-28 复核；见 DOCS_REVIEW H2） |
 | 11 | 嵌套层数决定序列化路径 | `response.mdx` 的表格只写「数组、`Object`、嵌套过深对象 → 回退到 FastJSON2」，没说「深一层」的判据，更没说回退后**字段集合会变**。实测 `RestResult → LoginResponse → CurrentUserResponse → List<MenuItem>` 里的元素省略了值为 `null` 的字段，而同样这些元素在 `RestResult → CurrentUserResponse → List<MenuItem>` 里是逐字段写出、包含 `"permission": null` | 生成的 `AuthControllerCloudService`：`/api/auth/login` 用 `os.write(JSON.toJSONBytes(p3))`，`/api/auth/me` 展开成 `p2.getXxx()` | `cloud/http.mdx` 加 caution | 已回写 |
 | 12 | Router 异步处理器 Lambda | 旧示例使用 `(context, future) ->` 注册 Router 处理器，但 `RouterHandler` 只有一个抽象方法，双参数重载是默认方法，示例无法编译 | `RouterHandler#handle(Context)` 是唯一抽象方法；异步实现需匿名类重写 `handle(Context, CompletableFuture)` | `server/router.mdx`、`server/async.mdx` | 已回写（`d5dd22e` / `f07bcd8`） |
@@ -37,15 +37,12 @@
 | 21 | MyBatis 数据源与配置重建 | 文档未说明 AOT 只支持 POOLED DataSource，且 XML 中自定义配置不一定完整保留 | `MybatisSerializer` 仅对 `PooledDataSource` 生成重建代码，并显式复制有限的 Configuration 属性 | `cloud/mybatis.mdx` | 已回写（2026-11-28；见 DOCS_REVIEW H1） |
 | 22 | 响应序列化路径 | 文档把 Map 和所有包装类型都描述为编译期直接写出，遗漏了 Map / 数组 / 原始 List 的 FastJSON2 回退路径 | `MapSerializer` 使用 `JSONObject`；`ListSerializer` 仅对声明泛型的 List 生成遍历；`JsonSerializer` 对数组、Object、深层类型回退 | `cloud/http.mdx` | 已回写（2026-11-28；见 DOCS_REVIEW H1） |
 | 23 | RestResult JSON 示例 | 示例省略了生成序列化代码会输出的 null 字段 | `RestResult` 的四个字段均参与 POJO 序列化；生成代码对 null 写出 `null` | `cloud/http.mdx` | 已回写（2026-11-28；见 DOCS_REVIEW H1） |
-
 | 24 | Router 匹配的协议时机 | 原文只描述 URI 到达 Router 后的统一匹配，未区分 HTTP/1.x 与 HTTP/2 的调用入口；上传的旧源码摘录还包含当前 master 已不存在的 `uriByteTree.addNode` | 当前 master 的 `Router.onHeaderComplete` 在 HTTP/1.x 请求头接收完成时匹配并设置 Handler；HTTP/2 在 `Router.handle` 中按 URI 匹配；当前 master 不含该 `uriByteTree` 注册语句 | `server/router.mdx` | 已回写（2026-11-28；本轮复核） |
 | 25 | HTTPS API 类型与 TLS 示例 | HTTPS 文档把 `HttpProtocol` 当成 String，ClientAuth 列举了不存在的 `REQUEST`，多证书 Lambda 构造与当前 `SslPlugin` API 不匹配；mTLS 示例缺少请求级 SSLEngine 关联；SSE 定时任务在连接关闭后仍继续调度 | Feat `HttpRequest#getProtocol()` 返回 `HttpProtocol`；smart-socket 2.2.0 的 `ClientAuth` 只有 `NONE/OPTIONAL/REQUIRE`，`SslPlugin` 构造器接收 `SSLContextFactory` 与可选 Consumer；`SseEmitter.complete()` 只关闭连接，不负责取消应用创建的定时任务 | `server/https.mdx`、`server/upgrade.mdx` | 已回写（2026-11-28；本轮复核） |
 | 26 | Core 客户端 API 与回调边界 | 客户端文档将可复用的 HTTP 连接描述为短连接；`onClose` 被描述成成功/失败都会触发；SSE 示例把 `SseEvent` 写成接口、自动续传描述不清且存在调度器泄漏；WebSocket 文档调用不存在的配置方法、头设置方法、连接状态方法和 close 重载，并使用错误的 `onError` 签名 | `HttpClient` 使用 `MultiplexClient`；`HttpRestImpl#onClose` 使用 `thenRun`；`SseEvent` 是类；`WebSocketOptions` / `WebSocketClient` / `WebSocketListener` 当前公开 API 与文档调用不一致 | `client/index.mdx`、`client/http_client.mdx`、`client/sse_client.mdx`、`client/ws_client.mdx` | 已回写（2026-11-28；本轮复核） |
-
 | 27 | Agent Memory 会话隔离与清理 | 文档原先宣称默认会话隔离已生效，并将 `Memory.clear()` 描述为清理当前会话；当前实现中 InMemoryMemory 的检索跨所有 session 桶，VectorMemory 默认 sessionId 为空且 clear() 不删除持久化向量数据 | `InMemoryMemory#search/getRecent` 遍历全部 sessionMemories；`VectorMemory#search` 按 options.sessionId 过滤而写入缺失 ID 时填充 default；`VectorMemory#clear` 只清缓存，`clear(sessionId)` 才删除指定会话 | `ai/memory.mdx` | 文档已澄清；运行时代码问题待修复 |
 | 28 | Embedding 向量维度 | 文档没有提示 embed 是同步阻塞调用，也没有提醒向量集合维度需匹配模型实际输出 | `EmbeddingModel.embed` 内部等待 HTTP Future；请求体当前硬编码 `dimensions=1`，而 `VectorMemoryOptions` 默认维度为 1024，需验证 Provider 实际行为 | `ai/embedding.mdx`、`ai/memory.mdx` | 文档已补充限制；运行时代码问题待修复 |
 | 29 | Agent 状态终态 | Agent 示例打印 `getState()`，容易让开发者把状态值当作任务完成标志 | 当前 `ReActAgent` 只写入 RUNNING / TOOL_EXECUTION，没有写入 FINISHED / ERROR | `ai/agent.mdx` | 已从最小示例移除；运行时代码问题待修复 |
-
 | 30 | 安全与静态资源示例 | WAF 的 HttpHandler 示例错误地使用 Context 字段；BasicAuth Router 示例调用不存在的 Context.write；文档未说明 WAF 根路径放行及静态资源 Handler 的异步入口限制 | HttpHandler 接收 HttpRequest；RouterHandler 接收 Context；WAF.checkUri 对 `/` 直接放行；HttpStaticResourceHandler 同步 handle 直接抛 UnsupportedOperationException，异步入口先 URL 解码再检查穿越片段 | `practices/security.mdx`、`practices/static-files.mdx` | 已回写（2026-11-28；本轮复核） |
 | 31 | Core HttpHandler 示例参数类型 | 日志、部署、测试文档把 `HttpHandler` 的 `HttpRequest` 参数当作 Router 的 `Context`，调用不存在的 `write(...)` | `HttpHandler#handle` 接收 `HttpRequest`，应使用 `request.getResponse().write(...)`；RouterHandler 才接收 `Context` | `practices/logging.mdx`、`practices/deploy-core.mdx`、`practices/testing.mdx` | 已回写（2026-11-28；本轮复核） |
 | 32 | Header 缓存与 PROXY protocol 边界 | 性能页把自定义 Header 名称加到通用 ByteTree；FAQ 容易让人误以为 `proxyProtocolSupport()` 能读取 X-Forwarded-For | Header 名称解析使用 `getHeaderNameByteTree()`；`proxyProtocolSupport()` 安装 PROXY protocol 插件，不解析 HTTP 转发头 | `practices/performance.mdx`、`practices/faq.mdx` | 已回写（2026-11-28；本轮复核） |
@@ -66,6 +63,8 @@
 | 47 | Cloud 交付 | 启动类所在包与示例产物名称不明确，容器前台运行会阻塞后续验证命令 | 对齐 Bootstrap 包名、Maven finalName 和镜像 COPY，使用后台容器分端口验证。生产探针参照 Feat Plus 的 HealthController | `cloud/deployment.mdx`、`cloud/production-architecture.mdx` | 已回写（同次提交） |
 | 48 | 对话与流式终态 | 多轮示例使用了缺失的单参数列表重载，已收片段可能在无结束标记时返回 | `ChatModel.chat(List<Message>, List<Tool>)` 无工具时传 null。流式正常收尾路径可返回 partialResponse，需校验结果 | `ai/chat.mdx` | 已回写（同次提交） |
 | 49 | Agent 与 MCP | 模型调用、工具执行和分页发现难以单独验证 | `ReActAgent` 使用 chatStream，`McpTool.register` 只取首页，`McpClient.asyncListTools` 缓存首页。新增独立工具测试和按名分页注册 | `ai/agent.mdx`、`ai/mcp-tools.mdx` | 已回写（同次提交） |
+| 50 | Cloud 入门与 MCP 验收 | 快速开始缺少版本属性和包名，MCP 服务缺少独立验证入口 | 统一 Maven 属性和示例包，使用 McpClient 分端点检查工具 | `guides/system-requirements.mdx`、`cloud/index.mdx`、`cloud/mcp.mdx` | 已回写（同次提交） |
+| 51 | 向量记忆与检索 | 旧示例使用不存在的 Chroma 构造方法，无法验证召回与删除 | ChromaVectorStore 的 SearchRequest 查询返回空列表，按表达式删除未实现。补充独立存取、维度和跨实例验证 | `ai/embedding.mdx`、`ai/memory.mdx` | 文档已回写，适配器限制仍在 |
 
 ## 已确认「不补」的
 

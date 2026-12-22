@@ -15,30 +15,46 @@ Feat Cloud 用 Controller 和 Bean 组织 Java 业务应用。它基于 Feat Cor
 
 ## 1. 添加依赖
 
-在 `pom.xml` 中加入运行期和编译期依赖。两个依赖必须使用相同的已发布版本：
+新项目可直接使用下面的 `pom.xml`。已有项目只需合并属性和依赖，保持两个 Feat 模块版本一致。
 
 ```xml title="pom.xml"
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud</artifactId>
-    <version>${feat.version}</version>
-</dependency>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example</groupId>
+  <artifactId>hello-cloud</artifactId>
+  <version>1.0.0</version>
+  <properties>
+    <feat.version>2.5.0</feat.version>
+    <maven.compiler.source>8</maven.compiler.source>
+    <maven.compiler.target>8</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+        <groupId>tech.smartboot.feat</groupId>
+        <artifactId>feat-cloud</artifactId>
+        <version>${feat.version}</version>
+    </dependency>
 
-<dependency>
-    <groupId>tech.smartboot.feat</groupId>
-    <artifactId>feat-cloud-starter</artifactId>
-    <version>${feat.version}</version>
-    <scope>provided</scope>
-</dependency>
+    <dependency>
+        <groupId>tech.smartboot.feat</groupId>
+        <artifactId>feat-cloud-starter</artifactId>
+        <version>${feat.version}</version>
+        <scope>provided</scope>
+    </dependency>
+  </dependencies>
+</project>
 ```
 
 `feat-cloud` 提供运行期能力；`feat-cloud-starter` 在编译期生成路由和装配代码。版本号见 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。
 
 ## 2. 创建第一个接口
 
-创建 `Bootstrap.java`：
+创建 `src/main/java/com/example/tasks/Bootstrap.java`：
 
 ```java title="Bootstrap.java"
+package com.example.tasks;
+
 import tech.smartboot.feat.cloud.FeatCloud;
 import tech.smartboot.feat.cloud.annotation.Controller;
 import tech.smartboot.feat.cloud.annotation.RequestMapping;
@@ -67,7 +83,7 @@ public class Bootstrap {
 mvn clean compile
 ```
 
-运行 `Bootstrap.main()`。默认 HTTP 端口为 8080。编译期处理器生成代码后，启动日志中应能看到路由注册信息：
+先检查 `target/generated-sources/annotations/` 是否包含生成的服务类。目录为空时，检查 `feat-cloud-starter` 是否参与编译、注解处理是否开启。然后在 IDE 中运行 `com.example.tasks.Bootstrap.main()`。默认 HTTP 端口为 8080。编译期处理器生成代码后，启动日志中应能看到类似的路由注册信息：
 
 ```text
 Feat Router:

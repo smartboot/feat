@@ -1,114 +1,60 @@
 ---
 title: Embedding
-description: 用 Feat AI 的 Embedding 能力为检索、RAG 和语义搜索准备向量数据
+description: 用 Ollama 或兼容服务验证单条和批量向量，核对结果顺序、实际维度和向量库配置。
 sidebar:
     order: 2
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+[ChatModel](/feat/ai/chat/) 生成文本，Embedding 把文本转换为向量。做 RAG 时，用同一向量模型编码文档块和问题，检索相关片段后再交给 ChatModel 回答。
 
-Embedding 不是"另一种聊天模型"，它解决的是另一类问题：如何把文本变成可计算相似度的向量表示。
+## 准备模型
 
-如果你没有要做检索、RAG、去重、聚类或语义搜索，就不用急着看这页。
+添加 [feat-ai 依赖](/feat/ai/)。本地示例需要已启动的 Ollama。在运行 Java 的同一环境中执行以下 Bash 命令，避免将云端密钥发送到本地。
 
-Embedding 把文本转成向量，用来解决语义相似度问题。如果你在做 RAG、语义搜索、文本去重或聚类，需要先把文本变成可计算的向量表示。如果你现在只是想调模型输出文本，可以先看 [对话模型](/feat/ai/chat/)。
+```bash
+unset FEAT_AI_API_KEY
+ollama pull nomic-embed-text
+ollama list
+```
 
-## 最小用法：单条文本向量化
+云端可将下例中的模型常量替换为 `EmbeddingModelVendor.GiteeAI.bce_embedding_base_v1`，并设置对应的 `FEAT_AI_API_KEY`。使用自定义兼容服务时，改用 `o.model("实际模型 ID")`，通过 `FEAT_AI_BASE_URL` 设置地址。传入厂商常量时会同时设置模型名和地址。
+
+## 验证单条和批量结果
 
 ```java title="EmbeddingDemo.java"
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.embedding.EmbeddingModel;
 import tech.smartboot.feat.ai.embedding.EmbeddingModelVendor;
-
 import java.util.Arrays;
+import java.util.List;
 
 public class EmbeddingDemo {
     public static void main(String[] args) {
-        EmbeddingModel model = FeatAI.embedding(opt ->
-                opt.model(EmbeddingModelVendor.GiteeAI.bce_embedding_base_v1)
-        );
-
-        float[] vector = model.embed("你好！");
-        System.out.println(Arrays.toString(vector));
+        EmbeddingModel model = FeatAI.embedding(o ->
+                o.model(EmbeddingModelVendor.Ollama.nomic_embed_text));
+        int dimension = model.embed("任务查询").length;
+        List<String> texts = Arrays.asList("查询任务", "创建订单");
+        List<float[]> vectors = model.embed(texts);
+        if (dimension == 0 || vectors.size() != texts.size()) {
+            throw new IllegalStateException("Invalid embedding response");
+        }
+        for (float[] vector : vectors) {
+            if (vector == null || vector.length != dimension) {
+                throw new IllegalStateException("Inconsistent embedding dimension");
+            }
+        }
+        System.out.println("count=" + vectors.size() + ", dimension=" + dimension);
     }
 }
 ```
 
-注意：当前 `EmbeddingModel.embed(...)` 是同步 API，内部会等待 HTTP 请求完成，因此会阻塞调用线程。不要在 Feat 的请求处理线程中直接执行耗时的向量化；可以交给业务线程池或后台任务处理。
+预期打印 `count=2` 和实测维度。批量接口按响应中的 `index` 将向量放回输入位置，`vectors.get(0)` 对应“查询任务”。数量和长度正确只说明格式通过检查，还需用已知问题验证召回效果。
 
-> **实现限制：** 当前源码构造 Embedding 请求时固定传入 `dimensions=1`。不同 Provider 对该字段的支持和处理方式可能不同，实际返回向量长度应以运行结果为准。接入 VectorStore 前，请先实测 `vector.length`，并确保它与集合维度一致；不要直接假定模型默认维度或 VectorMemory 的默认配置就是实际输出维度。
+## 接入向量库前检查
 
-这里最重要的不是打印出来的向量长什么样，而是你开始接受这件事：
-
-- 一段文本会被映射成一组数值
-- 后续检索和相似度计算都基于这组数值
-
-## 批量向量化
-
-实际项目里更常见的是一次处理一批文本：
-
-```java title="BatchEmbedding.java"
-import java.util.Arrays;
-import java.util.List;
-
-List<String> texts = Arrays.asList("Hello World", "你好");
-List<float[]> vectors = model.embed(texts);
-```
-
-这通常比一条一条请求更实用，也更接近真实索引构建场景。
-
-## 模型来源怎么选
-
-和对话模型一样，这里通常也有两类来源：
-
-- 云端模型
-- 本地模型（例如 Ollama）
-
-示例里可以直接用：
-
-```java
-EmbeddingModelVendor.GiteeAI.bce_embedding_base_v1
-EmbeddingModelVendor.Ollama.nomic_embed_text
-```
-
-如果你只是先验证能力有没有打通，选任何一个你当前最容易连上的来源即可。
-
-## 你应该怎样理解这些向量
-
-这页不要求你马上写出完整向量检索系统。你只需要先接受两件事：
-
-1. 不同文本会变成不同向量
-2. 相近语义通常会对应更接近的向量空间位置
-
-这也是为什么 Embedding 能用来做：
-
-- 语义搜索
-- 相似问题召回
-- 文档块检索
-
-## Embedding 和 RAG 的关系
-
-很多人第一次看 Embedding，就是因为想做 RAG。可以把它们的关系理解成：
-
-- Embedding 负责把问题和文档都变成向量
-- 向量检索负责找出最相关的文档块
-- ChatModel 再基于这些文档块生成最终答案
-
-所以 Embedding 不是 RAG 的全部，但它通常是入口之一。
-
-## 常见问题
-
-### 我已经有 ChatModel，为什么还要 Embedding
-
-因为这两者解决的问题不同。
-
-- ChatModel：生成文本
-- Embedding：表示文本
-
-### 向量维度和数值范围为什么不一样
-
-因为不同模型的向量空间不同。所以不同 Embedding 模型生成的向量一般不要混用；向量库集合的维度也必须与模型实际返回的向量长度一致。
-
-### 我是不是应该一开始就接向量库
-
-不一定。如果你只是验证 Embedding 能力，先完成单条和批量向量化就够了。等你真正开始做检索链路时，再引入向量库。
+| 现象 | 检查项 |
+|---|---|
+| 请求被拒绝或只返回一维 | 当前 `EmbeddingModel` 向 `/v1/embeddings` 发送固定的 `dimensions=1`。确认服务是否接受或忽略该参数，维度异常时先暂停建库 |
+| 写入集合时报维度错误 | 核对实际数组长度、集合维度与 [VectorMemory](/feat/ai/memory/) 的 `vectorDimension`，后者默认 1024 |
+| 更换模型后检索质量下降 | 即使维度相同，不同模型的向量空间也可能不同。用新模型重建索引并重新验证 |
+| HTTP 请求处理变慢 | `embed` 同步等待 HTTP 结果，批量调用同样阻塞。将耗时操作移到业务线程池或后台任务 |

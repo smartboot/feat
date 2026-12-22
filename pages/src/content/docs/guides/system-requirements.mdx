@@ -1,106 +1,35 @@
-
 ---
 title: 系统要求
-description: 确认 JDK、Maven、运行环境是否满足 Feat 的最低要求
+description: 检查 Maven 实际使用的 JDK，再按 Core、Cloud、AI 选择运行条件和首个验证目标。
 sidebar:
     order: 2
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+![Feat 开发环境](./img/system_requirement.png)
 
-![](./img/system_requirement.png)
-> 在继续教程之前，先确认你的环境满足本章列出的最低要求。
+## 检查构建环境
 
-Feat 的设计目标之一是保持轻量，系统要求并不高。生产环境部署时，再根据实际情况调整。
+本教程以 JDK 8+、Maven 3.6+ 为基础。项目额外引入的库或构建插件可能要求更高版本，例如 [MyBatis 示例](/feat/cloud/mybatis/) 使用 JDK 17。
 
-## 最低要求
-
-| 项目 | 要求 |
-|------|------|
-| JDK | 8 或更高 |
-| Maven | 3.6 或更高 |
-| 操作系统 | 任何支持标准 Java 运行时的环境 |
-
-验证命令：
-
-```bash title="检查 JDK 和 Maven"
+```bash
 java -version
+javac -version
 mvn -v
 ```
 
-Feat 的主线模块以 Java 8 为编译目标，因此你可以在 JDK 8、11、17、21 等更高版本上运行。如果你要扩展 Feat 或查看源码，需要理解它的 Java 8 兼容边界。
+`java` 能启动并不代表编译器可用。找不到 `javac` 时检查 JDK 和 `PATH`。若命令行和 IDE 构建结果不同，对照 `mvn -v` 的 Java 版本和安装目录，检查 `JAVA_HOME` 与 IDE 的 Maven 运行 JDK。
 
-## 运行环境
+## 选择第一个验证目标
 
-Feat **不依赖传统 Servlet 容器**。不需要准备 Tomcat、Jetty 或 Undertow，只要有 Java 运行时即可。
+| 教程 | 额外条件 | 验证成功的标志 |
+|---|---|---|
+| [Core 服务端](/feat/server/) | 本机 8080 端口可用 | 访问 `/` 得到 `Hello Feat` |
+| [Cloud 应用](/feat/cloud/) | 同版本的运行期和编译期依赖，启用注解处理 | `mvn clean compile` 生成服务类，启动后访问 `/hello` 得到 `hello Feat Cloud` |
+| [AI 对话](/feat/ai/) | 本地 Ollama 已安装模型，或有兼容服务的地址、密钥和模型 ID | 收到非空文本响应 |
+| [AI 记忆](/feat/ai/memory/) | 内存存取示例只需 Java 依赖 | 写入和清理后依次打印 1、0 |
 
-更具体地说，运行环境需要满足：
+Core 和 Cloud 示例都可直接运行 `main()`，无需外置 Servlet 容器。默认端口相同，切换示例前先停掉前一个服务或[修改端口](/feat/server/serveroptions/)。
 
-- 能运行普通 Java 应用
-- 能打开本机监听端口（默认 8080）
-- 能加载项目依赖和资源文件
+## 部署环境
 
-大多数示例可以直接用 `main()` 启动：
-
-```java title="Bootstrap.java"
-import tech.smartboot.feat.Feat;
-
-public class Bootstrap {
-    public static void main(String[] args) {
-        Feat.httpServer()
-            .httpHandler(req -> req.getResponse().write("Hello Feat"))
-            .listen();
-    }
-}
-```
-
-## 各模块的额外要求
-
-不同模块对额外环境的需求不同：
-
-### Feat Core
-
-只需要 JDK + Maven + 浏览器或 `curl`。
-
-```bash title="验证 Core 示例"
-curl http://localhost:8080/
-```
-
-### Feat Cloud
-
-需要支持 Maven 和注解处理的 IDE（推荐 IntelliJ IDEA）。Feat Cloud 使用编译期注解处理（APT）生成代码，因此 IDE 需要正确配置注解处理器。
-
-### Feat AI
-
-需要额外准备模型服务端：
-
-- **本地模型**：Ollama 或其他本地推理服务
-- **云端 API**：OpenAI、Anthropic、Gitee AI 等平台的 API Key
-
-```bash title="检查 Ollama 是否运行"
-ollama list
-```
-
-## Native Image（可选）
-
-如果你只是想使用 Feat，可以跳过这一部分。只有在你明确准备构建原生镜像时，才需要关注。
-
-建议的使用路径：
-
-```text
-1. 先用 JRE 部署跑通 → 2. 确认需要 Native Image → 3. 投入 Native Image 优化
-```
-
-对大多数项目来说，先用 JRE 交付是更稳的路径。Native Image 更适合在你已经确认收益（启动速度、内存占用）之后再投入。
-
-## 快速自检清单
-
-在继续之前，确认你能完成以下操作：
-
-- [ ] 运行 `java -version`，显示 Java 8 或更高版本
-- [ ] 运行 `mvn -v`，显示 Maven 3.6+
-- [ ] 运行 `mvn clean package`，成功构建一个 Java 项目
-- [ ] 能在本机打开一个 HTTP 端口（如 8080）
-- [ ] 有浏览器、`curl` 或其他 HTTP 调试工具
-
-确认以上条件后，根据你的目标选择对应教程。
+先用与应用字节码和依赖兼容的 Java 运行时验证 [Core 打包](/feat/practices/deploy-core/) 或 [Cloud 部署](/feat/cloud/deployment/)。只有计划构建 Native Image 时才需要额外准备原生构建工具。

@@ -15,9 +15,11 @@ MCP 为 AI 客户端提供了一种调用应用能力的标准方式。客户端
 
 ## 先从 Tool 开始
 
-Tool 是最常见的 MCP 能力：把一个业务方法交给模型调用。
+先完成 [Cloud 快速开始](/feat/cloud/)。在启动类同一包下新增 `GreetingController.java`，保留原来的启动入口。
 
 ```java title="GreetingController.java"
+package com.example.tasks;
+
 import tech.smartboot.feat.cloud.annotation.Controller;
 import tech.smartboot.feat.cloud.annotation.mcp.Param;
 import tech.smartboot.feat.cloud.annotation.mcp.Tool;
@@ -33,7 +35,13 @@ public class GreetingController {
 }
 ```
 
-这里有两个关键点：
+### 不接模型，先验证工具发现
+
+1. 在服务端执行 `mvn clean compile` 并重新启动应用。
+2. 在客户端设置 `DEMO_MCP_URL=http://127.0.0.1:8080/mcp`，按 [MCP 工具接入](/feat/ai/mcp-tools/) 无参数运行 `McpAgentDemo`。预期输出包含协议版本和 `greeting`。
+3. 若协议协商成功但找不到工具，检查是否连接了正确端点、是否启用了默认服务，以及编译后是否重新启动。发现工具只验证了注册。实际调用时传入 `{"name":"小明"}`，预期工具返回 `你好，小明！`。
+
+### 工具签名
 
 - `@Tool` 声明一个可调用工具，`name` 是客户端调用时使用的名称。
 - `@Param` 描述参数名称、是否必填和用途。这些信息会成为工具的输入 Schema，帮助模型判断何时以及如何调用。
@@ -48,7 +56,7 @@ Feat Cloud 提供两种组织方式。
 
 如果 Controller 没有标注 `@McpEndpoint`，但其中声明了 MCP 注解方法，且默认服务未被关闭，Feat Cloud 会生成默认 MCP Server。默认 HTTP 端点是 `/mcp`。当前默认服务只启用 Tool；需要暴露 Prompt 或 Resource 时，请使用显式 `@McpEndpoint`。
 
-默认服务默认启用。可以通过 `feat.yml` 关闭：
+可以通过 `feat.yml` 关闭：
 
 ```yaml title="feat.yml"
 server:
@@ -64,6 +72,8 @@ server:
 在 Controller 上添加 `@McpEndpoint`，即可定义独立的 MCP 服务名称、版本和访问路径：
 
 ```java title="UserMcpController.java"
+package com.example.tasks;
+
 import tech.smartboot.feat.ai.mcp.enums.PromptType;
 import tech.smartboot.feat.cloud.annotation.Controller;
 import tech.smartboot.feat.cloud.annotation.mcp.McpEndpoint;
@@ -106,7 +116,7 @@ public class UserMcpController {
 }
 ```
 
-这个 Controller 暴露一个独立服务，客户端通过 `/mcp/user` 访问。不同的 MCP 能力域可以放在不同 Controller 中，各自使用不同的 `@McpEndpoint`。
+验证这个 Controller 时，把客户端的 `DEMO_MCP_URL` 改为 `http://127.0.0.1:8080/mcp/user`，重新连接后在工具列表中查找 `findUser`。`userSummary` 和用户字段说明分别属于 Prompt 和 Resource，不会出现在工具列表里。不同的 MCP 能力域可以放在不同 Controller 中，各自使用不同的 `@McpEndpoint`。
 
 `@McpEndpoint` 的能力开关默认开启：Tool、Prompt、Resource 和 Logging。端点路径由必填的 `streamableEndpoint` 指定。
 
@@ -140,7 +150,9 @@ Prompt 的参数类型比 Tool 更受限；Resource 方法当前只支持无参�
 
 注解适合编译期就能确定的能力。如果工具列表需要在运行时动态变化，例如来自数据库或插件系统，可以在显式 MCP Controller 中注入 `McpServer`，再使用它的注册 API。
 
-```java
+```java title="DynamicMcpController.java"
+package com.example.tasks;
+
 import tech.smartboot.feat.ai.mcp.server.McpServer;
 import tech.smartboot.feat.cloud.annotation.Autowired;
 import tech.smartboot.feat.cloud.annotation.Controller;
