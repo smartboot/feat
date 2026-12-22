@@ -1,6 +1,6 @@
 ---
 title: Session 与请求状态
-description: 在 Feat Cloud 里使用 Session 保存少量请求状态，并判断什么时候应该换成其他状态模型
+description: 用 curl 验证 Cookie、Session 失效与跨实例共享，区分本地会话、Redis 会话和业务缓存。
 sidebar:
   order: 7
 ---
@@ -9,29 +9,24 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
 
-
-import { Aside } from '@astrojs/starlight/components';
-
-HTTP 请求天然是无状态的，但很多业务并不是：登录后的用户标识、一次向导流程里的临时选择、后台系统里的少量上下文，都需要在多次请求之间保留。
-
-Feat Cloud 的 Session 解决的就是这种“小而短”的请求状态。它不是默认认证架构，也不应该替代数据库、缓存或权限系统；它更像一层贴近 HTTP 的会话能力，让 Controller 可以在需要时读写当前访问者的状态。
+Session 适合保存用户标识、向导进度等少量可重建的字符串状态。订单和审计记录应持久化。共享 Session 不会自动共享应用自定义的 Token 或[业务缓存](/feat/cloud/cache/)。
 
 ## 基本用法
 
-先看 Session 如何进入 Controller，以及什么内容适合放进会话里。
-
 ### 在 Controller 中读写会话
 
-Controller 方法声明 `Session` 参数后，Feat Cloud 会把当前请求对应的会话对象传入方法。下面的接口用它记录访问次数：
+在[快速开始](/feat/cloud/)项目中添加以下类。声明 `Session` 参数后，Cloud 会传入当前请求的会话。
 
-```java title="UserController.java"
+```java title="VisitController.java"
+package com.example.visit;
+
 import tech.smartboot.feat.cloud.annotation.Controller;
 import tech.smartboot.feat.cloud.annotation.RequestMapping;
 import tech.smartboot.feat.cloud.annotation.RequestMethod;
 import tech.smartboot.feat.core.server.Session;
 
 @Controller
-public class UserController {
+public class VisitController {
 
     @RequestMapping(value = "/visit", method = RequestMethod.GET)
     public String visitCount(Session session) {
@@ -40,109 +35,77 @@ public class UserController {
         session.put("visitCount", String.valueOf(visits));
         return "Visit count: " + visits;
     }
+
+    @RequestMapping(value = "/visit/reset", method = RequestMethod.POST)
+    public String reset(Session session) {
+        session.invalidate();
+        return "reset";
+    }
 }
 ```
 
-第一次访问时，Feat 会创建会话并通过 Cookie 把会话 ID 返回给客户端。之后客户端带着同一个 Cookie 再请求，`session.get("visitCount")` 就能读到前一次写入的值。
+执行 `mvn clean compile` 并启动应用。在同一个 Bash 终端依次执行：
 
-### 只放少量状态
+```bash
+base=http://127.0.0.1:8080
+jar=$(mktemp)
+curl -i -c "$jar" "$base/visit"
+curl -i -b "$jar" -c "$jar" "$base/visit"
+curl -i -b "$jar" -X POST "$base/visit/reset"
+curl -i -b "$jar" -c "$jar" "$base/visit"
+rm -f "$jar"
+```
 
-Session 适合保存能用字符串表达、体积很小、过期后可重新建立的状态，例如：
+| 请求 | 预期正文 | 检查点 |
+| --- | --- | --- |
+| 首次访问 | `Visit count: 1` | 响应下发 `FEAT_SESSION` Cookie |
+| 携带同一 Cookie | `Visit count: 2` | 服务端读回旧值 |
+| 重置 | `reset` | `invalidate()` 删除服务端会话，客户端仍可能持有旧 ID |
+| 再次携带旧 ID | `Visit count: 1` | 原状态失效，建立新会话 |
 
-- 用户 ID
-- 用户名
-- 简单角色信息
-- 访问计数或短期状态
-
-不要把下面这些内容放进 Session：
-
-- 大对象
-- 敏感明文数据
-- 需要长期可靠持久化的业务信息
-- 复杂权限模型或用户完整资料
-
-Session 的生命周期跟访问者和过期时间相关，而不是跟业务数据的生命周期相关。订单、账户、审计记录这类信息应该进入数据库；访问者当前是谁、短时间内走到哪一步，才是 Session 的职责范围。
+示例中的读取、加一和写回是三个步骤，并发请求可能覆盖彼此。精确计数请使用原子操作。
 
 ## 存储与边界
 
-Session 的风险通常不在 API 本身，而在存储位置、数据大小和认证模型边界。
-
 ### Session 存在哪里
 
-Feat Cloud 会在编译期根据 `feat.yml` 生成 SessionManager 的初始化代码。默认情况下使用本地内存 Session；当配置为 Redis 存储时，会生成 `ClusterSessionManager`，让多实例共享同一份会话状态。
-
-本地 Session 适合开发环境、单机部署和简单应用。它最快，也最少依赖，但应用重启后会话会丢失，多实例之间也不能共享。
-
-Redis Session 适合多实例部署、容器平台和需要跨节点保持登录态的场景。它引入了 Redis 依赖，但能让不同应用实例读写同一份会话。
-
-```yaml title="feat.yml"
-server:
-  session:
-    timeout: 1800
-```
-
-上面只设置过期时间，仍然使用本地 Session。单位为秒。
-
-如果要使用 Redis Session，需要同时声明 Session 存储类型和 Redis 连接信息：
+默认会话保存在当前进程，重启后丢失。单实例可在 `feat.yml` 中设置 `server` 下的 `session.timeout`（例如 1800），单位为秒。多实例需要共享会话时，在应用中显式引入 `tech.smartboot:redisun:1.4.0`，再合并以下配置。
 
 ```yaml title="feat-prod.yml"
 server:
   session:
     store-type: redis
     timeout: 1800
-
 feat:
   redis:
     address: redis.example.com:6379
+    password: ${redis.password}
+    database: 0
 ```
 
-`feat.redis.address` 写成 `host:port`；省略端口时默认 `6379`。也接受 `redis://` / `rediss://` 前缀，其中 `rediss://` 会启用 TLS 并把默认端口换成 `6380`。
+替换为实例可访问的地址。使用密码时由运行环境提供 `REDIS_PASSWORD`。修改 YAML 后重新构建，使用 `-Dfeat.profiles.active=prod` 启动，详见 [Profile 与占位符](/feat/cloud/options/)。
 
-除 `address` 外还有三个可选键：
+| 配置 | 实际作用 |
+| --- | --- |
+| 只设置 `feat.redis` | 生成名为 `redisun` 的客户端 Bean，会话仍使用本地内存 |
+| 只设置 `store-type: redis` | 会话管理器需要 `redisun`，缺少该 Bean 时无法正常初始化 |
+| 同时设置两者 | 使用 Redis 会话管理器。所有副本应连接相同的 Redis 数据库 |
+| `feat.redis.address` | 编译时直接写入地址，不能用占位符。建议显式写出主机和端口 |
+| `username`、`password`、`database` | 分别为 ACL 用户名、口令和数据库编号，支持运行时占位符 |
 
-| 键 | 类型 | 说明 |
-|---|---|---|
-| `feat.redis.username` | String | ACL 用户名，旧版 Redis 不用填 |
-| `feat.redis.password` | String | 口令，支持 `${db.password}` 这类占位符 |
-| `feat.redis.database` | int | 库号，默认 0 |
+### 验证跨实例共享
 
-<Aside type="danger">
-`store-type: redis` 必须和 `feat.redis` 块一起出现。这两处配置是分别读取的：`store-type` 决定生成 `applicationContext.getBean("redisun")`，而 `redisun` 这个 Bean 只有在 `feat.redis` 存在时才会被注册。只写 `store-type` 能编译通过，启动时取不到 Bean。
+让两个实例分别通过本机 8081 和 8082 端口访问，使用同一个主机名。用新的 Cookie 文件直接请求两个实例，避免负载均衡的粘性路由掩盖问题。
 
-反过来只配 `feat.redis` 而没有 `store-type: redis`，会话仍然走内存，只是多初始化了一个 Redis 客户端——这个组合不会报错，但达不到共享会话的目的，容易误判。
-</Aside>
+```bash
+jar=$(mktemp)
+curl -sS -c "$jar" http://127.0.0.1:8081/visit
+curl -sS -b "$jar" http://127.0.0.1:8082/visit
+rm -f "$jar"
+```
 
-<Aside type="caution">
-`address` 是在编译期直接写进生成代码的字面量，**不支持 `${}` 占位符**；`username`、`password`、`database` 支持。所以同一份 `feat.yml` 想在多套环境复用 Redis 地址时，用 Profile 拆文件（`feat-prod.yml`），不要指望 `${redis.address}`。
-</Aside>
-
-这类配置属于编译期输入。修改 `feat.yml` 或 `feat-prod.yml` 后，需要重新构建应用，生成代码才会更新。多环境项目里，本地环境可以继续用内存 Session，生产环境再通过 `feat-prod.yml` 覆盖为 Redis Session。
+预期先后返回计数 1 和 2。如果两次都是 1，先检查 Cookie 是否发送，再核对 Profile、会话管理器和 Redis 库号。
 
 ### 会话 API 的边界
 
-```java title="Session 常用操作"
-session.put("username", "john");
-String username = session.get("username");
-session.setTimeout(1800);
-String sessionId = session.getSessionId();
-session.invalidate();
-```
-
-`put` 和 `get` 读写字符串；`setTimeout` 设置当前会话的过期时间；`invalidate` 使服务端会话失效并删除对应存储。它本身不会直接修改当前响应中的 Cookie；客户端下次携带旧会话 ID 请求时，框架会创建新会话并下发新 Cookie。
-
-<Aside type="caution">
-Redis Session 读取和写入时会刷新过期时间。不要把高频、大体积的数据放进 Session，否则很容易把会话存储变成隐蔽的性能热点。
-</Aside>
-
-### 什么时候该换一种状态模型
-
-如果你的应用已经开始走向下面这些方向：
-
-- 前后端分离
-- Token 认证
-- 多端登录
-- 更复杂的权限和身份体系
-
-那就不要把 Session 当成认证体系的唯一中心。更稳的做法通常是：身份认证交给 Token 或专门的认证服务，用户资料和权限放在数据库或缓存里，Session 只保留少量与当前 HTTP 会话有关的临时状态。
-
-Session 最适合让简单应用保持简单。一旦部署拓扑、登录模型和权限边界开始复杂，优先重新审视状态划分，而不是继续往 Session 里塞更多内容。
+`put` 和 `get` 读写字符串，`getSessionId()` 返回会话标识，`setTimeout(1800)` 设置当前会话超时。Redis 会话的读写会刷新服务端过期时间。浏览器 Cookie 有独立的有效期，排查掉线时需要同时检查两端。

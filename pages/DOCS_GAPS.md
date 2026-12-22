@@ -62,6 +62,8 @@
 | 43 | 静态资源和部署 | 旧静态资源示例缺少 main 方法，打包示例未指定下游命令需要的 app.jar 名称 | `HttpStaticResourceHandler` 根据 baseDir 选择资源来源，`HttpServer.shutdown` 先运行回调。补充启动类、Maven finalName 与验证命令 | `practices/static-files.mdx`、`practices/deploy-core.mdx` | 已回写 `9cbec35`、`1792292` |
 | 44 | Cloud 配置与 MyBatis | 同一项目同时创建 feat.yml 和 feat.yaml 后，新增的 MyBatis 配置可能未加载 | `FeatAnnotationProcessor.loadYamlConfig` 按顺序找到第一份文件后停止。把配置合并到现有文件，优先 feat.yml | `cloud/options.mdx`、`cloud/mybatis.mdx` | 已回写（同次提交） |
 | 45 | 方法拦截器 | 注解绑定示例引用未定义的 TimingInterceptor，且重复绑定的顺序不直观 | `AbstractSerializer.resolveInterceptors` 在每个层级先收集绑定再追加显式列表。示例改用同页 LoggingInterceptor | `cloud/interceptor.mdx` | 已回写（同次提交） |
+| 46 | Redis 配置与会话 | 业务缓存和 Session 使用不同的配置入口，单独配置 Redis 不能切换会话后端 | `CacheStoreProvider` 读取 feat-plus.cache，`CloudOptionsSerializer` 根据 server.session.store-type 选择管理器，`RedisunSerializer` 读取 feat.redis，Cloud 的 redisun 依赖为 optional | `cloud/cache.mdx`、`cloud/session.mdx` | 已回写（同次提交） |
+| 47 | Cloud 交付 | 启动类所在包与示例产物名称不明确，容器前台运行会阻塞后续验证命令 | 对齐 Bootstrap 包名、Maven finalName 和镜像 COPY，使用后台容器分端口验证。生产探针参照 Feat Plus 的 HealthController | `cloud/deployment.mdx`、`cloud/production-architecture.mdx` | 已回写（同次提交） |
 
 ## 已确认「不补」的
 
