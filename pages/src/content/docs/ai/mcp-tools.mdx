@@ -1,154 +1,138 @@
 ---
 title: MCP 工具接入
-description: 连接外部 MCP Server，将远程工具注册为 Feat AI Agent 可调用的能力
+description: 用 McpClient 分页发现远程工具，选择一个只读工具并注册到 FeatAgent 或 Agent Harness。
 sidebar:
     order: 6
 ---
 
-前面的示例使用 AgentTool 把一个 Java 方法包装成模型可以调用的工具。当工具能力已经由另一个服务通过 MCP 暴露时，就没有必要再为它写一套 HTTP 客户端和参数转换逻辑。
-
-Feat AI 提供 McpClient 与 McpTool：前者负责连接 MCP Server、发现工具并发起远程调用；后者把发现到的 MCP Tool 适配成 Feat AI 的 AgentTool。
-
-这里讨论的是 **MCP Client**，也就是让 Feat AI 使用其他服务提供的工具。如果你希望把 Feat Cloud 中的业务方法暴露给外部 MCP 客户端，请阅读 [Feat Cloud MCP 服务](/feat/cloud/mcp/)。
+本页让 Feat AI 调用外部 MCP 工具。要发布服务，见 [Feat Cloud MCP 服务](/feat/cloud/mcp/)。进程内工具可直接实现 [AgentTool](/feat/ai/agent/)。
 
 ## 连接 MCP Server
 
-先创建客户端并指定 MCP Server 的 Streamable HTTP 地址：
+准备可信的 Streamable HTTP 端点。以下示例适用于无需额外认证的测试服务。把示例地址换成实际地址，首次运行只列出工具，无需模型密钥。
 
-~~~java
-import tech.smartboot.feat.ai.mcp.client.McpClient;
+```bash
+export DEMO_MCP_URL='http://127.0.0.1:8080/mcp'
+```
 
-McpClient client = McpClient.streamable(options -> {
-    options.debug(false).url("https://your-mcp-server.example/mcp");
-});
-~~~
+## 工具发现与分页
 
-MCP 客户端必须先完成初始化，之后才能查询工具列表或调用工具。初始化过程会与服务端协商协议版本和能力：
+下面的程序有两种用法。无参数时打印协议版本和所有工具名；传入工具名与任务时，只向模型开放选中的工具。
 
-~~~java
-client.initialize();
-~~~
-
-客户端连接由应用负责管理。使用结束后应调用 close() 释放传输资源。
-
-## 在 FeatAgent 中使用 MCP 工具
-
-对于 FeatAgent，可以直接使用 McpTool.register(...)。它会初始化客户端、获取服务端工具列表，并把每个 MCP Tool 注册为 AgentTool。
-
-~~~java
+```java title="McpAgentDemo.java"
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.agent.FeatAgent;
 import tech.smartboot.feat.ai.agent.tools.McpTool;
-import tech.smartboot.feat.ai.chat.ChatModelVendor;
 import tech.smartboot.feat.ai.mcp.client.McpClient;
+import tech.smartboot.feat.ai.mcp.model.Tool;
+import tech.smartboot.feat.ai.mcp.model.ToolListResponse;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 public class McpAgentDemo {
+    static Tool discover(McpClient client, String wanted) {
+        String cursor = null;
+        Set<String> seen = new HashSet<>();
+        do {
+            ToolListResponse page = client.listTools(cursor);
+            for (Tool tool : page.getTools()) {
+                System.out.println(tool.getName());
+                if (tool.getName().equals(wanted)) {
+                    return tool;
+                }
+            }
+            cursor = page.getNextCursor();
+            if (cursor == null || cursor.isEmpty()) {
+                return null;
+            }
+        } while (seen.add(cursor));
+        throw new IllegalStateException("Repeated MCP cursor");
+    }
+
     public static void main(String[] args) throws Exception {
-        McpClient client = McpClient.streamable(options ->
-                options.debug(false).url("https://your-mcp-server.example/mcp"));
-
+        McpClient client = McpClient.streamable(o -> o.url(System.getenv("DEMO_MCP_URL")));
         try {
-            FeatAgent agent = FeatAI.agent(options -> {
-                McpTool.register(options, client);
-                options.chatOptions().model(ChatModelVendor.GiteeAI.Qwen2_5_72B_Instruct);
-                options.maxIterations(10);
+            System.out.println(client.initialize().getProtocolVersion());
+            if (args.length == 0) {
+                discover(client, null);
+                return;
+            }
+            if (args.length != 2) {
+                throw new IllegalArgumentException("Expected tool name and task");
+            }
+            Tool selected = discover(client, args[0]);
+            if (selected == null) {
+                throw new IllegalArgumentException("Tool not found");
+            }
+            McpTool adapter = new McpTool(client, selected) {
+                @Override
+                public String getName() {
+                    return "remote_lookup";
+                }
+            };
+            FeatAgent agent = FeatAI.agent(opts -> {
+                opts.chatOptions().model(System.getenv("DEMO_MODEL"));
+                opts.tool(adapter);
+                opts.maxIterations(4);
             });
-
-            String result = agent.execute("请根据可用工具完成我的任务").get();
-            System.out.println(result);
+            try {
+                String task = "请使用 remote_lookup 查询：" + args[1];
+                System.out.println(agent.execute(task).get(120, TimeUnit.SECONDS));
+            } catch (TimeoutException e) {
+                agent.cancel();
+                throw e;
+            }
         } finally {
             client.close();
         }
     }
 }
-~~~
+```
 
-McpTool.register(...) 会使用 MCP Server 返回的服务名称为工具添加前缀，降低多个服务之间的工具名称冲突。若服务端没有提供名称，则会回退到适配器生成的名称。
+运行 `McpAgentDemo.main()`。如果只看到协商版本，检查服务端是否暴露工具和当前身份的可见范围。`initialize()` 和 `listTools(...)` 会同步等待结果，避免在 I/O 线程上执行。
 
-示例使用 Gitee AI 模型，模型 API Key 请按 [快速开始](/feat/ai/) 中的方式配置。这条路径适合快速把一个可信 MCP Server 的工具集交给 FeatAgent 使用。但需要注意：FeatAgent 的 AgentTool 注册接口本身不提供 Agent Harness 那样的工具副作用分级和审批机制。不要把来源不明、包含写入或命令执行能力的 MCP Server 当作普通只读工具接入。
+同一个 `McpClient` 会缓存首次获取的工具列表首页。若工具刚在服务端更新，重新创建客户端并完成初始化后再核对列表。
 
-## 在 Agent Harness 中使用 MCP 工具
+## 在 FeatAgent 中使用 MCP 工具
 
-Agent Harness 不使用 AgentOptions，也不能直接调用 McpTool.register(options, client)。需要由应用读取 MCP 工具列表，再逐个创建 McpTool 适配器，并为每个工具声明 ToolSpec，最后注册到 ToolRuntime。
+1. 按[快速开始](/feat/ai/)配置模型，并验证[流式响应](/feat/ai/chat/)。
+2. 从上一步列表选一个确认过的只读工具。假设服务提供 `lookup_task`，则在 IDE 程序参数中填写 `lookup_task "查询任务 42 的状态"`。按实际工具名和输入要求替换。
+3. 在服务端日志核对工具调用。模型看到的是 `remote_lookup`，适配器向服务端发送的是原工具名。生产应用应限制可连接的服务和工具，不让最终用户直接控制注册名单。
 
-下面展示装配方式。示例中的工具被标记为 READ，**只适用于你已经确认这些 MCP 工具确实只读的服务**：
-
-~~~java
-import tech.smartboot.feat.ai.agent.tools.McpTool;
-import tech.smartboot.feat.ai.agent.harness.ToolSpec;
-import tech.smartboot.feat.ai.agent.harness.support.SimpleToolRuntime;
-import tech.smartboot.feat.ai.mcp.client.McpClient;
-import tech.smartboot.feat.ai.mcp.model.McpInitializeResponse;
-import tech.smartboot.feat.ai.mcp.model.Tool;
-
-McpClient client = McpClient.streamable(options ->
-        options.debug(false).url("https://your-mcp-server.example/mcp"));
-
-McpInitializeResponse initialized = client.initialize();
-String serverName = initialized.getServerInfo() == null
-        ? null : initialized.getServerInfo().getName();
-if (serverName == null || serverName.isEmpty()) {
-    serverName = "mcp";
-}
-final String toolPrefix = serverName;
-
-SimpleToolRuntime.Builder runtime = SimpleToolRuntime.builder();
-
-for (Tool remoteTool : client.listTools().getTools()) {
-    final String registeredName = toolPrefix + "_" + remoteTool.getName();
-
-    McpTool adapter = new McpTool(client, remoteTool) {
-        @Override
-        public String getName() {
-            return registeredName;
-        }
-    };
-
-    ToolSpec spec = ToolSpec.builder(adapter.getName())
-            .description(adapter.getDescription())
-            .parametersSchema(adapter.getParametersSchema())
-            .effect(ToolSpec.Effect.READ)
-            .build();
-
-    runtime.register(adapter, spec);
-}
-
-// 将 runtime.build() 传入 HarnessOptions.toolRuntime(...)
-~~~
-
-如果 MCP Server 同时提供查询和修改操作，就必须逐个判断工具的真实副作用。查询工具可以标记为 READ；会修改数据的工具应标记为 WRITE；执行命令的工具应标记为 EXEC。不要因为它们都通过 MCP 网络调用，就把所有工具统一标记为 READ。
-
-另外，MCP 工具的网络访问目标由客户端连接地址决定。生产环境仍应限制可连接的 MCP Server 地址，并在网络层落实访问控制。
-
-## 工具发现与分页
-
-McpClient.listTools() 获取第一页工具列表。ToolListResponse 还提供 nextCursor；如果服务端启用了分页，应用可以将游标传给 listTools(nextCursor) 继续获取后续页面。
-
-当前 McpTool.register(...) 只读取 listTools() 返回的第一页，不会自动遍历所有分页。如果你的 MCP Server 返回 nextCursor，需要自行循环读取后续页面，并逐一注册工具。
+`McpTool.register(opts, client)` 会自行初始化并注册**第一页全部工具**，不会追踪后续游标。服务名非空时使用 `服务名_工具名`。只有在这些工具都允许调用且不需要分页时才使用快捷注册。不要与示例中的手动初始化和注册混用。
 
 ## MCP 工具结果如何返回给模型
 
-McpTool 会将 MCP 工具调用结果转换成字符串交回 Agent：
+| 服务端返回 | 适配结果 |
+| --- | --- |
+| 文本 | 拼接后的文本 |
+| 结构化内容块 | JSON 字符串 |
+| 图片、音频、资源链接 | `[Image]`、`[Audio]`、`[Resource]` 占位文本 |
+| 结果标记为错误 | 文本以 `Error:` 开头 |
 
-- 文本内容会被提取并拼接。
-- 结构化内容会转换为 JSON 字符串。
-- 图片、音频和资源链接目前分别转换为 [Image]、[Audio]、[Resource] 占位文本。
-- MCP 工具返回错误时，会在结果前添加 Error: 前缀。
+需要原始结果时，直接调用已初始化客户端的 `asyncCallTool(toolName, arguments)`，其中参数为 Fastjson2 的 `JSONObject`。工具报告失败与传输异常分别处理。
 
-因此，不要假设 MCP Server 返回的多模态内容会被完整透传给模型。若任务依赖图片、音频或资源链接，需要根据实际内容类型设计额外的处理流程。
+## 在 Agent Harness 中使用 MCP 工具
+
+[Agent Harness](/feat/appendix/agent-harness/) 处于孵化阶段。以下片段沿用前面的 `adapter`，将已确认的只读工具注册到运行时。把导入放在文件顶部。
+
+```java
+import tech.smartboot.feat.ai.agent.harness.ToolSpec;
+import tech.smartboot.feat.ai.agent.harness.support.SimpleToolRuntime;
+
+SimpleToolRuntime.Builder runtime = SimpleToolRuntime.builder();
+ToolSpec spec = ToolSpec.builder(adapter.getName())
+        .description(adapter.getDescription())
+        .parametersSchema(adapter.getParametersSchema())
+        .effect(ToolSpec.Effect.READ)
+        .build();
+runtime.register(adapter, spec);
+```
+
+将 `runtime.build()` 传给 `HarnessOptions.toolRuntime(...)`，在任务结束后再关闭客户端。写入和命令执行分别声明为 `WRITE` 与 `EXEC`，并在服务端校验权限。
 
 ## 协议兼容性
 
-当前 Feat v2.5.0 开发线中的 MCP 客户端支持的协议版本为 2025-11-25 和 2025-06-18，并会在初始化时与服务端协商使用双方支持的版本。
-
-当前最新的 MCP 规范 2026-07-28 尚未纳入支持范围。若需要连接采用该版本新协议的服务端，应先确认对端是否仍兼容 Feat 当前支持的协议版本。
-
-## 什么时候应该使用 MCP
-
-MCP 适合把已经独立部署、由其他团队维护，或需要被多个 AI 客户端共享的能力统一暴露出来。
-
-如果工具只在当前应用内部使用，直接实现 AgentTool 往往更简单；如果业务方法属于 Feat Cloud 应用，并希望对外提供标准 MCP 接口，可以使用 Feat Cloud 的 MCP 注解能力。
-
-- 当前应用内部工具：[Agent 与工具](/feat/ai/agent/)
-- 对外提供 MCP 服务：[Feat Cloud MCP 服务](/feat/cloud/mcp/)
-- 管理复杂工具执行过程：[Agent Harness](/feat/appendix/agent-harness/)
+本版 `McpProtocol` 支持 `2025-11-25` 和 `2025-06-18`，初始化时优先请求前者。协商失败时先检查双方支持的版本交集。

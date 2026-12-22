@@ -1,183 +1,115 @@
 ---
 title: Agent 与工具
-description: 从普通对话走向工具调用，理解 FeatAgent 的 ReAct 执行方式
+description: 先独立验证 AgentTool，再交给 FeatAgent 调用，检查工具参数、执行记录、迭代上限和取消行为。
 sidebar:
     order: 3
 ---
 
-如果说 ChatModel 解决的是“如何向模型提问”，那么 Agent 进一步解决的是：当问题需要外部信息或多步操作时，如何让模型选择工具、读取执行结果，再决定下一步做什么。
-
-例如，用户问“帮我看看这个项目最近有哪些待处理问题”。模型只凭自身参数知识无法回答，它需要调用 GitHub 查询工具，再根据工具返回的数据组织答案。
-
-## 先从一个最小 Agent 开始
-
-Feat AI 提供 FeatAgent。通过 FeatAI.agent(...) 创建 Agent，并在配置中指定模型、迭代上限和工具。
-
-~~~java
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.agent.FeatAgent;
-import tech.smartboot.feat.ai.chat.ChatModelVendor;
-import tech.smartboot.feat.ai.agent.tools.WebPageReaderTool;
-
-public class AgentDemo {
-    public static void main(String[] args) throws Exception {
-        FeatAgent agent = FeatAI.agent(opts -> {
-            opts.chatOptions().model(ChatModelVendor.GiteeAI.Qwen2_5_72B_Instruct);
-            opts.maxIterations(10);
-            opts.tool(new WebPageReaderTool());
-        });
-
-        String result = agent.execute(
-                "读取 https://smartboot.tech/ 并介绍这个网站"
-        ).get();
-
-        System.out.println(result);
-    }
-}
-~~~
-
-这个例子中，Agent 有一个模型和一个网页读取工具。它会根据任务决定是否调用工具，并把工具执行结果纳入后续决策。
-
-如果任务只是问答、摘要、翻译或单次生成，直接使用 [ChatModel](/feat/ai/chat/) 更简单，没有必要为了使用 Agent 而使用 Agent。
-
 ## Agent 与 ChatModel 的区别
 
-ChatModel 负责一次模型交互。它不会自动替应用决定何时调用业务工具，也不会替应用维护跨请求的对话状态。
+问答、摘要、翻译可直接使用 [ChatModel](/feat/ai/chat/)。需要模型选择工具、读取结果并决定下一步时，用 `FeatAI.agent(...)` 创建 ReAct Agent。
 
-FeatAgent 在模型交互之外增加了一个 ReAct 执行循环：
-
-1. 将用户任务交给模型。
-2. 根据模型输出判断是继续思考、调用工具，还是给出最终答案。
-3. 如果需要调用工具，就执行对应的 AgentTool。
-4. 将工具结果交回模型，继续下一轮，直到得到最终答案或达到迭代上限。
-
-因此，Agent 不只是“更强的 ChatModel”，而是模型与工具之间的调度过程。
+当前 `ReActAgent` 使用 `chatStream` 请求模型，从响应中解析动作和 JSON 参数，调用工具，把观察结果带入下一轮。先按[快速开始](/feat/ai/)设置环境变量，并验证[流式响应](/feat/ai/chat/)。普通对话成功还不能证明流式接口可用。
 
 ## 注册工具
 
-工具是 Agent 能够影响外部世界的入口。Feat AI 使用 AgentTool 描述工具能力，接口需要提供：
+### 自定义工具：查询任务状态
 
-- 工具名称：供模型在工具列表中识别。
-- 工具描述：告诉模型工具适合解决什么问题。
-- 参数 Schema：描述模型应该传入哪些参数。
-- execute(...)：真正执行工具逻辑，并以 CompletableFuture&lt;String&gt; 返回结果。
+下例只查询本地测试数据，无需数据库或第三方账号。把两个 Java 文件放在同一包中。先运行 `TaskStatusTool.main()`，验证参数和返回值，再运行 Agent。
 
-Feat AI 内置了网页读取、搜索和文件操作等工具。可以先使用内置工具理解调用过程，再将自己的 HTTP 服务、第三方 API 或领域能力封装为 AgentTool。
-
-例如，可以按任务需要注册内置工具：
-
-~~~java
-opts.tool(new SearchTool());
-opts.tool(new WebPageReaderTool());
-opts.tool(new FileOperationTool());
-~~~
-
-上面是配置片段，不意味着每个 Agent 都应该同时拥有这些工具。工具越多，模型选择成本和权限边界也越复杂。
-
-### 自定义工具：网页读取
-
-如果当前应用需要读取网页，可以把外部服务封装成 AgentTool。下面以 Jina AI Reader 为例，演示如何接收 URL、调用 Feat Core HTTP Client，并把结果返回给 Agent：
-
-~~~java
+```java title="TaskStatusTool.java"
 import com.alibaba.fastjson2.JSONObject;
-import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.ai.agent.AgentTool;
-import tech.smartboot.feat.core.common.FeatUtils;
-
 import java.util.concurrent.CompletableFuture;
 
-public class JinaReaderTool implements AgentTool {
-    @Override
-    public CompletableFuture<String> execute(JSONObject parameters) {
-        String url = parameters.getString("url");
-        if (FeatUtils.isBlank(url)) {
-            return CompletableFuture.completedFuture("必须提供 url 参数");
-        }
-
-        String jinaUrl = url.startsWith("http://")
-                ? "https://r.jina.ai/http://" + url.substring(7)
-                : "https://r.jina.ai/https://" + url.replaceFirst("^https://", "");
-
-        return Feat.httpClient(jinaUrl, opts -> opts.debug(false))
-                .get()
-                .submit()
-                .thenApply(response -> response.body())
-                .exceptionally(error -> "网页读取失败: " + error.getMessage());
-    }
-
+public class TaskStatusTool implements AgentTool {
     @Override
     public String getName() {
-        return "jina_web_reader";
+        return "task_status";
     }
 
     @Override
     public String getDescription() {
-        return "读取网页正文并返回结构化文本";
+        return "按字符串任务 ID 查询当前状态，只读。参数 id 示例为 42。";
     }
 
     @Override
     public String getParametersSchema() {
-        JSONObject urlSchema = new JSONObject().fluentPut("type", "string");
-        JSONObject properties = new JSONObject().fluentPut("url", urlSchema);
-        return new JSONObject()
-                .fluentPut("type", "object")
-                .fluentPut("properties", properties)
-                .fluentPut("required", java.util.Collections.singletonList("url"))
-                .toJSONString();
+        return "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},"
+                + "\"required\":[\"id\"]}";
+    }
+
+    @Override
+    public CompletableFuture<String> execute(JSONObject args) {
+        Object id = args == null ? null : args.get("id");
+        if (!(id instanceof String) || ((String) id).trim().isEmpty()) {
+            return CompletableFuture.completedFuture("Error: id must be a non-empty string");
+        }
+        System.out.println("task_status called");
+        String result = "42".equals(id) ? "task 42: awaiting_review" : "task not found";
+        return CompletableFuture.completedFuture(result);
+    }
+
+    public static void main(String[] args) throws Exception {
+        JSONObject input = new JSONObject();
+        input.put("id", "42");
+        System.out.println(new TaskStatusTool().execute(input).get());
     }
 }
-~~~
+```
 
-将它注册到 Agent：
+第一次验证应打印 `task_status called` 和 `task 42: awaiting_review`。把 ID 换为字符串 `99` 应返回 `task not found`。Schema 用于描述输入，工具执行前仍要验证参数和调用权限。
 
-~~~java
-opts.tool(new JinaReaderTool());
-~~~
+## 先从一个最小 Agent 开始
 
-运行前需要确认当前网络能够访问 Jina AI 服务。该示例适合文档阅读、新闻摘要和产品调研；它不具备浏览器执行 JavaScript、登录态或复杂反爬处理能力。
+```java title="AgentDemo.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.agent.FeatAgent;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
-如果工具已经由独立服务通过 MCP 暴露，可以使用 [MCP 工具接入](/feat/ai/mcp-tools/) 将远程工具注册给 Agent。
+public class AgentDemo {
+    public static void main(String[] args) throws Exception {
+        FeatAgent agent = FeatAI.agent(opts -> {
+            opts.chatOptions().model(System.getenv("DEMO_MODEL"));
+            opts.tool(new TaskStatusTool());
+            opts.maxIterations(4);
+        });
+        try {
+            String answer = agent.execute(
+                    "请调用 task_status，传入字符串 ID 42，原样报告查询到的状态。"
+            ).get(120, TimeUnit.SECONDS);
+            System.out.println(answer);
+        } catch (TimeoutException e) {
+            agent.cancel();
+            throw e;
+        }
+    }
+}
+```
+
+单独运行 `AgentDemo`，检查控制台是否出现工具日志，最终答案是否包含 `awaiting_review`。只看回答文本无法确认工具实际执行过。模型可能直接回答，也可能重复请求同一工具。
 
 ## 控制 Agent 的执行范围
 
-Agent 的工具越多，能做的事情越多，同时也越需要控制边界。
+| 控制项 | 行为 | 应用责任 |
+| --- | --- | --- |
+| `opts.tool(...)` | 按名称保存工具，同名注册会覆盖 | 每个任务只开放必要工具，跨服务使用唯一名称 |
+| `maxIterations(4)` | 限制推理轮数，默认 20，最小 1。达到上限仍未完成会异常结束 | 分别限制工具耗时、调用次数和费用 |
+| `get(120, ...)` | 限制示例主线程等待时间 | 服务端组合 Future，避免阻塞 I/O 线程 |
+| `agent.cancel()` | 设置取消标记，执行循环在检查点停止 | 给工具自身设置超时。已发生的写入不会自动撤销 |
 
-对于 FeatAgent，可以先从少量、职责清晰的工具开始，并通过 maxIterations(...) 限制一次任务最多进行多少轮推理与工具调用。默认值为 20。不要把迭代上限无限调高来掩盖工具描述不清、模型不适配或任务定义含糊的问题。
-
-FeatAgent 的工具接口本身主要描述“能做什么”，并不提供完整的工具权限治理、人工审批和机械验收机制。对于涉及写入、命令执行、预算控制或长任务恢复的场景，应进一步了解 [Agent Harness](/feat/appendix/agent-harness/)。
+内置工具如 `WebPageReaderTool` 需要限制访问目标。涉及写操作时，由业务层校验身份、权限和幂等性。远程工具见 [MCP 工具接入](/feat/ai/mcp-tools/)，跨轮上下文见 [Agent 记忆](/feat/ai/memory/)。
 
 ## FeatAgent 与 Agent Harness 如何选择
 
-两者不是同一个 API 的新旧写法，而是面向不同复杂度的执行模型：
-
-| | FeatAgent | Agent Harness |
-|---|---|---|
-| 主要用途 | 快速构建 ReAct Agent | 显式编排复杂 Agent 执行过程 |
-| 创建方式 | FeatAI.agent(...) | new AgentHarness(new HarnessOptions(...)) |
-| 工具接入 | AgentTool | AgentTool + ToolSpec + ToolRuntime |
-| 执行治理 | 迭代次数、Hook 等 | 预算、工具策略、审批、超时、输出截断 |
-| 上下文与事件 | Agent 记忆配置 | ContextEngine、SessionStore、事件轨迹 |
-| 结果验收 | 由应用自行处理 | 可配置 Verifier |
-
-Agent Harness 当前处于 v2.5.0 孵化阶段。它的组件边界、默认行为和已知限制见 [Agent Harness](/feat/appendix/agent-harness/)。
-
-## 一个容易踩的坑
-
-不要一开始就给 Agent 注册一个“大而全”的工具箱。先让它只负责一类明确任务，确认模型能够正确理解工具描述、参数 Schema 和返回内容，再逐步扩展。
-
-如果 Agent 总是在空想、不调用工具，先检查工具是否注册、任务是否确实需要外部信息，以及模型是否支持当前工具调用方式。工具能被调用但结果质量一般时，还需要检查工具描述、参数定义和返回内容是否足够清楚。
-
+| 需求 | 入口 |
+| --- | --- |
+| 让模型调用少量工具并返回答案 | `FeatAI.agent(...)`，注册 `AgentTool` |
+| 需要声明工具副作用、审批、预算、轨迹或结果验收 | 评估 [Agent Harness](/feat/appendix/agent-harness/) 的 `ToolSpec`、`ToolRuntime` 和 `Verifier`。2.5.0 中仍处于孵化阶段 |
 
 ## 常见问题
 
-### Agent 总是在思考，却不调用工具
-
-先检查工具是否真正注册，再看用户任务是否明确需要外部信息或实际操作。工具描述和参数 Schema 也要写清楚：模型需要知道工具能做什么、什么时候该用，以及调用时应该提供哪些参数。
-
-### Agent 能调用工具，但结果质量不稳定
-
-不要只调整提示词。还应检查工具返回内容是否完整、是否包含模型下一步决策需要的信息，以及工具是否把错误信息明确返回。模型、工具定义和工具结果共同决定 Agent 的表现。
-
-### 我应该先学 Agent，还是先学 ChatModel
-
-建议先掌握 [ChatModel](/feat/ai/chat/) 的普通调用、多轮消息和流式响应，再学习 Agent。否则模型连接、消息结构和工具调度的问题容易混在一起，排错成本会更高。
+- **没有工具日志**。先运行工具自身的测试，再检查流式接口、工具名称、任务描述和模型能否按 ReAct 格式输出动作。
+- **参数总是报错**。核对 Schema、描述和执行代码的字段类型。例如字符串 `"42"` 与数字 `42` 在本例中行为不同。
+- **反复调用直到达到上限**。检查返回内容是否明确区分“找到”“未找到”和“失败”，以及任务是否定义了结束条件。

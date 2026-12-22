@@ -1,307 +1,147 @@
 ---
 title: 对话模型
-description: 掌握 ChatModel 的完整配置、两种调用模式、多轮对话与错误处理
+description: 区分 chat 与 chatStream 的完成语义，处理流式片段、取消、错误和多轮历史。
 sidebar:
     order: 1
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+先按[快速开始](/feat/ai/)配置模型、基础地址和密钥。以下示例使用 Feat AI 2.5.0。
 
-在 [快速入门](/feat/ai/) 中，你已经跑通了最基本的模型调用。这页系统讲解 `ChatModel` 的配置项、两种调用模式的完整用法、多轮对话的实现方式，以及如何处理异常。
-
-<Aside type="tip">
-**Feat AI 的底层支撑**：`ChatModel` 基于 Feat Core 的 [`HttpClient`](/feat/client/http_client/) 构建，同步调用使用标准 HTTP 请求，流式调用则基于 [`SseClient`](/feat/client/sse_client/) 实现 Server-Sent Events 协议。这意味着你获得的是 Feat Core 的高性能异步 I/O、连接池复用和完整的 HTTP 协议支持。
-</Aside>
-
-这里会详细介绍 `ChatModel` 的配置选项、两种调用方式的区别、多轮对话的实现，以及异常处理。如果你刚跑通第一个示例，想深入了解如何控制模型行为，从这里继续。
+| 需要的结果 | 调用 | 读取方式 |
+| --- | --- | --- |
+| 一次拿到完整响应 | `chat(prompt)` | 等待 Future，先判断 `isSuccess()` |
+| 边生成边显示 | `chatStream(prompt, listener)` | 回调消费增量，Future 观察终态 |
+| 多轮文本对话 | `chat(messages, null)` | 每次传入当前会话历史，第二个参数是工具列表 |
 
 ## 创建 ChatModel
 
-`FeatAI.chatModel(...)` 接受一个 `Consumer<ChatOptions>`，所有配置都通过链式调用完成：
-
-```java title="ChatModelConfig.java"
+```java
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.chat.ChatModel;
 
-ChatModel chatModel = FeatAI.chatModel(opts -> opts
-        .model("Qwen2.5-72B-Instruct")
-        .system("你是一个专业的 Java 工程师。")
-        .debug(false)
-);
+ChatModel model = FeatAI.chatModel(opts -> opts
+        .model(System.getenv("DEMO_MODEL"))
+        .system("用简短的中文回答")
+        .extraBody(body -> body.put("temperature", 0.3)));
 ```
 
-### 核心配置项
-
-| 配置项 | 说明 | 默认值 |
-|--------|------|--------|
-| `model(...)` | 模型名称 | 必填 |
-| `system(...)` | 系统提示词，定义角色和输出风格 | `null` |
-| `baseUrl(...)` | 服务地址 | 从环境变量 `FEAT_AI_BASE_URL` 读取，或默认 Gitee AI |
-| `apiKey(...)` | API 密钥 | 从环境变量 `FEAT_AI_API_KEY` 读取 |
-| `debug(...)` | 是否打印请求/响应详情 | `false` |
-| `extraBody(...)` | 模型特有的额外参数 | `null` |
-
-### 配置系统提示词
-
-`system(...)` 是最值得优先使用的配置。它定义了模型的整体角色和输出边界，往往比反复修改用户提示词更有效：
-
-```java title="SystemPromptExample.java"
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.chat.ChatModel;
-
-ChatModel chatModel = FeatAI.chatModel(opts -> opts
-        .model("Qwen3-06B")
-        .system("你是一个擅长生成藏头诗的诗人，只输出诗句，不解释。")
-);
-```
-
-### 传递模型特有参数
-
-某些模型或厂商支持标准参数之外的自定义字段，通过 `extraBody(...)` 传入：
-
-```java title="ExtraBodyExample.java"
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.chat.ChatModel;
-
-ChatModel chatModel = FeatAI.chatModel(opts -> opts
-        .model("qwen2.5:7b")
-        .extraBody(body -> {
-            body.put("seed", 42);
-            body.put("temperature", 0.7);
-        })
-);
-```
+- `baseUrl(...)`、`apiKey(...)` 可覆盖环境变量。切换服务时同时核对密钥归属。
+- `system(...)` 设置系统提示词。`extraBody(...)` 传递模型特有参数，服务端需支持相应字段。
+- `debug(true)` 仅用于本地排查，日志可能包含请求或响应内容。
 
 ### 使用 OpenAI Responses API 规范
 
-OpenAI 除 Chat Completions（`/v1/chat/completions`）外还提供 Responses API（`/v1/responses`）：消息历史走 `input` 项数组、系统提示用顶层 `instructions` 表达、工具定义为扁平结构（无 `function` 嵌套）、流式返回语义事件（无 `[DONE]`，以 `response.completed` 等事件收尾）。通过 `specProvider(...)` 切换到该规范，`chat(...)` / `chatStream(...)` 的调用方式完全不变：
+服务端提供 Responses API 时，显式选择对应实现。确认基础地址、密钥和模型 ID 均属于该服务。
 
-```java title="ResponsesApiExample.java"
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.chat.ChatModel;
+```java
 import tech.smartboot.feat.ai.chat.provider.openai.OpenAiResponsesProvider;
 
-ChatModel chatModel = FeatAI.chatModel(opts -> opts
-        .baseUrl("https://api.openai.com/v1")
-        .apiKey(System.getenv("OPENAI_API_KEY"))
-        .model("gpt-4.1")
-        .specProvider(OpenAiResponsesProvider::new)
-);
+ChatModel responses = FeatAI.chatModel(opts -> opts
+        .model(System.getenv("DEMO_MODEL"))
+        .specProvider(OpenAiResponsesProvider::new));
 ```
-
-要点：
-
-- `system(...)` 与消息列表中的 system 消息会合并为请求的顶层 `instructions`。
-- 助手消息的 `tool_calls` 转为 `function_call` 项、tool 消息转为 `function_call_output` 项，关联键为 `call_id`；响应中的 `call_id` 映射回 `ToolCall.id`，多轮工具对话代码与 Chat Completions 写法一致。
-- 响应 `output` 里的 `reasoning` 项（summary/content）映射到 `ChatResponse.reasoningContent` / `onReasoning`；`usage` 的 `input_tokens` / `output_tokens` 映射到 `promptTokens` / `completionTokens`。
-- 截断终态 `incomplete`（`max_output_tokens`）映射为 `finishReason = "length"`。
 
 ## 同步调用：chat(...)
 
-`chat(...)` 系列方法返回 `CompletableFuture<ChatResponse>`，适合需要完整响应后再处理的场景。
+`chat` 返回 `CompletableFuture<ChatResponse>`。命令行可限时等待，服务端使用回调或组合 Future，避免阻塞 I/O 线程。
 
-
-### 最简单的单轮对话
-
-```java title="SyncChatExample.java"
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.chat.ChatModel;
-
-ChatModel chatModel = FeatAI.chatModel(opts -> opts.model("Qwen2.5-72B-Instruct"));
-
-chatModel.chat("你好，请自我介绍一下。").thenAccept(rsp -> {
-    System.out.println("内容: " + rsp.getContent());
-    System.out.println("Token 消耗: " + rsp.getUsage().getTotalTokens());
-});
-```
-
-### 检查响应状态
-
-`ChatResponse` 包含响应状态和错误信息：
-
-```java title="CheckResponseExample.java"
-chatModel.chat("你好").thenAccept(rsp -> {
-    if (rsp.isSuccess()) {
-        System.out.println(rsp.getContent());
+```java
+model.chat("你好").whenComplete((reply, error) -> {
+    if (error != null) {
+        System.err.println(error.getClass().getSimpleName());
+    } else if (!reply.isSuccess()) {
+        System.err.println(reply.getError());
     } else {
-        System.err.println("请求失败: " + rsp.getError());
+        System.out.println(reply.getContent());
     }
 });
 ```
 
 ## 流式调用：chatStream(...)
 
-`chatStream(...)` 通过 `ChatStreamListener` 回调实时接收模型生成的片段，适合需要逐字展示的场景。
+从 2.5.0 起，`chatStream` 返回 Future。下面的程序逐段打印文本，超时后主动取消。服务端接入时，把取消操作接到下游断开事件上。
 
-<Aside type="note">
-自 v2.5.0 起，`chatStream(...)` 的返回值由 `void` 变为 `CompletableFuture<ChatResponse>`，可用于等待流式调用完成。回调用法不变，现有代码无需调整。
-</Aside>
-
-### 基础用法
-
-```java title="StreamChatExample.java"
+```java title="StreamDemo.java"
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.chat.ChatModel;
 import tech.smartboot.feat.ai.chat.ChatStreamListener;
-import tech.smartboot.feat.ai.chat.entity.ChatChunk;
+import tech.smartboot.feat.ai.chat.entity.ChatResponse;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
-ChatModel chatModel = FeatAI.chatModel(opts -> opts.model("Qwen2.5-72B-Instruct"));
+public class StreamDemo {
+    public static void main(String[] args) throws Exception {
+        ChatModel model = FeatAI.chatModel(o -> o.model(System.getenv("DEMO_MODEL")));
+        CompletableFuture<ChatResponse> stream = model.chatStream(
+                "用三句话说明 Java Future", new ChatStreamListener() {
+                    @Override
+                    public void onStreamResponse(String text) {
+                        System.out.print(text);
+                    }
 
-chatModel.chatStream("根据以下关键词生成一首藏头诗：情,人,节,快,乐", new ChatStreamListener() {
-    @Override
-    public void onStreamResponse(String content) {
-        System.out.print(content);
+                    @Override
+                    public void onError(Throwable error) {
+                        System.err.println(error.getClass().getSimpleName());
+                    }
+                });
+        try {
+            ChatResponse result = stream.get(90, TimeUnit.SECONDS);
+            System.out.println("\nfinishReason=" + result.getFinishReason());
+        } catch (TimeoutException e) {
+            stream.cancel(true);
+            throw e;
+        }
     }
-});
+}
 ```
 
-### 完整回调：接收文本、推理与完成事件
+正常情况下，控制台先显示增量文本，最后打印结束原因。片段可能只有半个词，也可能合并成一次输出。已经逐段展示时，结束后不要再把完整正文追加一次。
 
-ChatStreamListener 提供文本增量、推理内容、结构化数据块、完成和错误等回调。只消费文本时实现 onStreamResponse(...) 即可；需要网关透传上游元数据时，再实现 onChunk(...)：
-
-```java title="FullListenerExample.java"
-chatModel.chatStream("介绍一下 Feat 框架", new ChatStreamListener() {
-    @Override
-    public void onStreamResponse(String content) {
-        // 每收到一个文本片段触发
-        System.out.print(content);
-    }
-
-    @Override
-    public void onReasoning(String content) {
-        // 某些模型的推理过程（如 DeepSeek-R1 的思考链）
-        System.err.print("[思考] " + content);
-    }
-
-    @Override
-    public void onCompletion(ChatResponse chatResponse) {
-        // 流完全结束时触发，可获取完整 usage
-        System.out.println("\n\n流结束，总 tokens: " + chatResponse.getUsage().getTotalTokens());
-    }
-
-    @Override
-    public void onError(Throwable throwable) {
-        // 网络异常或流式传输错误
-        System.err.println("出错了: " + throwable.getMessage());
-    }
-});
-```
-
-## 多轮对话
-
-多轮对话的本质是：把历史消息一并发送给模型。Feat AI 不替你维护对话状态，你需要自己管理消息列表。
-
-### 使用消息列表
-
-```java title="MultiTurnExample.java"
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.chat.ChatModel;
-import tech.smartboot.feat.ai.chat.entity.Message;
-
-import java.util.ArrayList;
-import java.util.List;
-
-ChatModel chatModel = FeatAI.chatModel(opts -> opts.model("Qwen2.5-72B-Instruct"));
-
-List<Message> messages = new ArrayList<>();
-messages.add(Message.ofSystem("你是一个专业的 Java 工程师"));
-messages.add(Message.ofUser("什么是 Feat？"));
-
-chatModel.chat(messages).thenAccept(rsp -> {
-    System.out.println("AI: " + rsp.getContent());
-    // 把 AI 的回复也加入历史，供下一轮使用
-    messages.add(Message.ofAssistant(rsp.getContent()));
-});
-```
-
-<Aside>
-这个示例中，两轮请求是独立的。模型不会自动记住上一轮的内容。如需真正的上下文连贯，请使用消息列表显式传递历史。
-</Aside>
+| 回调 | 用途 |
+| --- | --- |
+| `onStreamResponse(String)` | 消费正文增量 |
+| `onReasoning(String)` | 消费模型提供的推理增量，模型未提供时不会触发 |
+| `onChunk(ChatChunk)` | 读取结构化帧及元数据，与文本回调同时使用时避免重复拼接 |
+| `onCompletion(ChatResponse)` | 取得聚合结果 |
+| `onError(Throwable)` | 观察流式错误，避免和 Future 的异常处理重复触发重试 |
 
 ## 错误处理
 
-### 同步调用的错误
+| 情况 | 调用方应如何处理 |
+| --- | --- |
+| 普通请求返回非 200 | Future 可正常完成，检查 `isSuccess()` 和 `getError()` |
+| 未建立有效事件流，例如 401、429 | 检查错误回调和 Future 异常，先核对权限或限流信息 |
+| 流已开始但未收到结束标记 | 若底层请求以正常结束路径收尾，SDK 可能把已收内容作为结果传给 `onCompletion`，并标记成功 |
+| 传输异常 | 处理异常完成，保留已展示的文本状态，避免自动重试导致重复输出 |
+| 主动取消流 | 在原始 Future 上调用 `cancel(true)`。成功取消后关闭底层请求，不依赖后续完成或错误回调清理资源 |
 
-`chat(...)` 返回 `CompletableFuture`，异常会封装在 Future 中：
+**Future 正常完成不保证内容完整。** 按提供方的结束原因和业务规则验收结果。需要 JSON 时先解析并校验必填字段，再触发下游操作。
 
-```java title="SyncErrorHandling.java"
-chatModel.chat("你好").whenComplete((rsp, ex) -> {
-    if (ex != null) {
-        System.err.println("请求异常: " + ex.getMessage());
-    } else if (!rsp.isSuccess()) {
-        System.err.println("业务错误: " + rsp.getError());
-    } else {
-        System.out.println(rsp.getContent());
-    }
-});
-```
+## 多轮对话
 
-### 流式调用的错误
+应用为每个会话维护独立的消息列表。以下片段放在声明了 `throws Exception` 的命令行方法中，沿用上面的 `model`。
 
-流式错误通过 ChatStreamListener.onError(...) 回调处理。默认实现是 printStackTrace，生产环境务必重写。v2.5.0 起，chatStream(...) 返回的 CompletableFuture&lt;ChatResponse&gt; 也会以异常完成；调用方可以同时使用回调处理实时错误、使用 Future 统一处理终态：
+```java
+import tech.smartboot.feat.ai.chat.entity.ChatResponse;
+import tech.smartboot.feat.ai.chat.entity.Message;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
 
-```java title="StreamErrorHandling.java"
-chatModel.chatStream("你好", new ChatStreamListener() {
-    @Override
-    public void onStreamResponse(String content) {
-        System.out.print(content);
-    }
-
-    @Override
-    public void onError(Throwable throwable) {
-        // 自定义错误处理，如记录日志、通知用户
-        logger.error("流式调用失败", throwable);
-    }
-});
-```
-
-### 结构化数据块回调
-
-当前版本还提供 onChunk(ChatChunk)。每解析出一个上游数据帧时都会调用，数据块可能包含模型标识、文本或推理增量、工具调用增量、结束原因和 Token 用量。不同模型服务商返回的字段并不完全相同，未提供的字段为 null。
-
-~~~java
-@Override
-public void onChunk(ChatChunk chunk) {
-    if (chunk.getFinishReason() != null) {
-        System.out.println("结束原因: " + chunk.getFinishReason());
-    }
-    if (chunk.getToolCalls() != null) {
-        // 可读取工具调用增量，适合网关或代理场景
-    }
+List<Message> history = new ArrayList<>();
+history.add(Message.ofUser("我的项目代号是青松。"));
+ChatResponse first = model.chat(history, null).get(90, TimeUnit.SECONDS);
+if (!first.isSuccess()) {
+    throw new IllegalStateException(first.getError());
 }
-~~~
+history.add(Message.ofAssistant(first.getContent()));
+history.add(Message.ofUser("项目代号是什么？"));
+ChatResponse next = model.chat(history, null).get(90, TimeUnit.SECONDS);
+if (!next.isSuccess()) {
+    throw new IllegalStateException(next.getError());
+}
+System.out.println(next.getContent());
+```
 
-普通聊天界面通常只需要 onStreamResponse(...)；只有需要透传上游数据帧或处理工具调用增量时，才需要关注 onChunk(...)。
-
-### 取消流式请求
-
-v2.5.0 起，流式调用返回的 Future 支持 cancel(true)。取消会关闭底层连接并中止上游请求；取消后不会继续触发 onStreamResponse、onCompletion 或 onError 回调。对于网关或代理场景，这可以避免客户端已经断开后仍持续消耗上游资源。
-
-### HTTP 状态码异常
-
-Feat AI 底层复用 Feat Core 的 HTTP 错误处理机制，自动识别以下场景：
-
-- **401/403**：API Key 无效或权限不足
-- **429**：请求频率过高
-- **5xx**：服务端错误
-
-需要区分两种调用方式：
-
-- **非流式 `chat(...)`**：HTTP 响应状态码非 200 时，Future 仍会正常完成，但返回的 `ChatResponse.isSuccess()` 为 `false`，错误信息通过 `getError()` 获取。网络异常等传输层错误才会导致 Future 异常完成。
-- **流式 `chatStream(...)`**：HTTP 成功但未能建立有效 SSE 流（例如 401、429），会触发 `ChatStreamListener.onError()`，并使返回的 Future 异常完成；流式传输中的网络异常也走错误回调。
-
-因此，非流式调用应检查 `isSuccess()`，不能只依赖 `whenComplete` 的异常参数。
-
-## 常见问题
-
-### 流式输出为什么是碎片化的
-
-这是预期行为。大语言模型按 token 生成内容，流式传输每次推送一个或几个 token，不会等待完整句子。
-
-### 为什么模型似乎"不记得"之前的对话
-
-因为每个 `chat(...)` / `chatStream(...)` 调用都是独立的 HTTP 请求。模型本身是无状态的，上下文需要通过消息列表显式传递。
-
-### `onReasoning` 一直没有触发
-
-并非所有模型都输出推理内容。目前 DeepSeek-R1、Qwen3 等部分模型支持，普通模型不会触发此回调。
+第二轮应能回答“青松”。多轮流式调用使用 `model.chatStream(history, null, listener)`。要由模型选择并执行工具，继续阅读 [Agent 与工具](/feat/ai/agent/)。

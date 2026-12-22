@@ -64,6 +64,8 @@
 | 45 | 方法拦截器 | 注解绑定示例引用未定义的 TimingInterceptor，且重复绑定的顺序不直观 | `AbstractSerializer.resolveInterceptors` 在每个层级先收集绑定再追加显式列表。示例改用同页 LoggingInterceptor | `cloud/interceptor.mdx` | 已回写（同次提交） |
 | 46 | Redis 配置与会话 | 业务缓存和 Session 使用不同的配置入口，单独配置 Redis 不能切换会话后端 | `CacheStoreProvider` 读取 feat-plus.cache，`CloudOptionsSerializer` 根据 server.session.store-type 选择管理器，`RedisunSerializer` 读取 feat.redis，Cloud 的 redisun 依赖为 optional | `cloud/cache.mdx`、`cloud/session.mdx` | 已回写（同次提交） |
 | 47 | Cloud 交付 | 启动类所在包与示例产物名称不明确，容器前台运行会阻塞后续验证命令 | 对齐 Bootstrap 包名、Maven finalName 和镜像 COPY，使用后台容器分端口验证。生产探针参照 Feat Plus 的 HealthController | `cloud/deployment.mdx`、`cloud/production-architecture.mdx` | 已回写（同次提交） |
+| 48 | 对话与流式终态 | 多轮示例使用了缺失的单参数列表重载，已收片段可能在无结束标记时返回 | `ChatModel.chat(List<Message>, List<Tool>)` 无工具时传 null。流式正常收尾路径可返回 partialResponse，需校验结果 | `ai/chat.mdx` | 已回写（同次提交） |
+| 49 | Agent 与 MCP | 模型调用、工具执行和分页发现难以单独验证 | `ReActAgent` 使用 chatStream，`McpTool.register` 只取首页，`McpClient.asyncListTools` 缓存首页。新增独立工具测试和按名分页注册 | `ai/agent.mdx`、`ai/mcp-tools.mdx` | 已回写（同次提交） |
 
 ## 已确认「不补」的
 

@@ -1,137 +1,95 @@
 ---
 title: 快速开始
-description: 连接一个可用模型，完成第一次对话，并了解 Feat AI 的学习路径
+description: 用同一个 Java 示例连接本地 Ollama 或兼容 OpenAI Chat Completions 的模型服务，验证首条文本响应。
 sidebar:
     hidden: true
 ---
 
-Feat AI 面向已经熟悉 Java 服务端开发、希望把模型能力接入业务应用的开发者。
-
-学习 Feat AI，不必一开始就掌握所有 AI 概念。先让模型真正返回一段文本，再根据应用需要逐步引入流式响应、向量表示、Agent 和工具协作。
-
 ## 编写第一个应用
 
-先准备以下环境：
-
-- JDK 8+
-- Maven 3.6+
-- 本地 Ollama，或一个兼容 OpenAI Chat Completions 的云端模型服务
+使用 JDK 8+ 和 Maven 3.6+。下面的示例按 Feat AI 2.5.0 编写，本地和云端共用一份代码。
 
 ### 1. 添加依赖
 
-在 pom.xml 中加入：
+将以下内容放入 `pom.xml` 的 `<dependencies>`。已有其他 Feat 模块时保持版本一致。
 
-~~~xml
+```xml
 <dependency>
     <groupId>tech.smartboot.feat</groupId>
     <artifactId>feat-ai</artifactId>
-    <version>\${feat.version}</version>
+    <version>2.5.0</version>
 </dependency>
-~~~
+```
 
-将版本占位符替换为实际使用的 Feat 版本。最新发布版本可在 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-ai) 查看。
+### 2. 选择模型服务
 
-### 2. 连接本地 Ollama
+以下命令适用于 Bash。任选一组，在启动 Java 程序的同一环境中设置。使用 IDE 时，把变量填入运行配置。
 
-先确认 Ollama 服务已经启动，并且本地存在可用模型：
+**本地 Ollama**。先启动 Ollama，准备模型并检查本机服务。清除当前终端中的云端密钥，避免把它传给本地服务。
 
-~~~shell
-ollama run qwen2.5:7b
-~~~
+```bash
+ollama pull qwen2.5:7b
+unset FEAT_AI_API_KEY
+export FEAT_AI_BASE_URL=http://localhost:11434/v1
+export DEMO_MODEL=qwen2.5:7b
+curl -fsS "$FEAT_AI_BASE_URL/models"
+```
 
-创建 HelloFeatAI.java：
+**云端模型**。从服务商控制台确认兼容接口的基础地址和账号可用的模型 ID。替换下方示例值，密钥通过终端隐藏输入。
 
-~~~java
+```bash
+export FEAT_AI_BASE_URL='https://your-provider.example/v1'
+export DEMO_MODEL='your-model-id'
+read -rs -p 'API Key: ' FEAT_AI_API_KEY
+export FEAT_AI_API_KEY
+```
+
+`FEAT_AI_BASE_URL` 和 `FEAT_AI_API_KEY` 由 SDK 读取。未设置基础地址时默认连接 Gitee AI。`DEMO_MODEL` 是本系列示例自定义的变量，代码通过 `model(...)` 传入。
+
+### 3. 发起请求
+
+```java title="HelloFeatAI.java"
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.chat.ChatModel;
+import tech.smartboot.feat.ai.chat.entity.ChatResponse;
+import java.util.concurrent.TimeUnit;
 
 public class HelloFeatAI {
     public static void main(String[] args) throws Exception {
-        ChatModel model = FeatAI.chatModel(opts -> opts
-                .baseUrl("http://localhost:11434/v1")
-                .model("qwen2.5:7b")
-        );
-
-        System.out.println(
-                model.chat("用一句话介绍 Feat 框架").get().getContent()
-        );
+        String id = System.getenv("DEMO_MODEL");
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("Set DEMO_MODEL");
+        }
+        ChatModel model = FeatAI.chatModel(opts -> opts.model(id));
+        ChatResponse reply = model.chat("请只回复 OK").get(90, TimeUnit.SECONDS);
+        if (!reply.isSuccess()) {
+            throw new IllegalStateException(reply.getError());
+        }
+        System.out.println(reply.getContent());
     }
 }
-~~~
-
-本地 Ollama 直接访问本机服务，不需要配置云端 API Key。
-
-### 3. 连接云端模型
-
-Feat AI 默认使用 Gitee AI 的 OpenAI 兼容接口。先将 API Key 放入环境变量：
-
-~~~shell
-export FEAT_AI_API_KEY=你的_API_Key
-~~~
-
-然后创建 HelloFeatAICloud.java：
-
-~~~java
-import tech.smartboot.feat.ai.FeatAI;
-import tech.smartboot.feat.ai.chat.ChatModel;
-
-public class HelloFeatAICloud {
-    public static void main(String[] args) throws Exception {
-        ChatModel model = FeatAI.chatModel(opts ->
-                opts.model("Qwen2.5-72B-Instruct")
-        );
-
-        System.out.println(
-                model.chat("用一句话介绍 Feat 框架").get().getContent()
-        );
-    }
-}
-~~~
-
-如果使用其他 OpenAI 兼容服务，再通过 baseUrl(...) 指定服务地址。
+```
 
 ### 4. 运行并验证
 
-运行 main 方法。只要程序没有抛出异常，并且控制台输出了非空文本，就完成了第一次模型调用。
+运行 `HelloFeatAI.main()`。预期打印 `OK`，实际措辞可能随模型变化。先确认请求成功且返回非空文本。
 
-这里使用 chat(...).get()，是为了让命令行程序等待模型返回完整结果。真实服务端代码通常应组合 CompletableFuture，避免在请求处理线程中阻塞。流式调用的版本差异和用法见[对话模型](/feat/ai/chat/)。
+| 现象 | 先检查 |
+| --- | --- |
+| 连接失败或 404 | 服务是否启动，基础地址是否已包含服务商要求的版本路径，是否误填了完整的对话接口 |
+| 401 或 403 | Java 进程是否读到密钥，账号是否有模型权限 |
+| 模型不存在 | `DEMO_MODEL` 是否与服务端提供的 ID 完全一致 |
+| 等待超时 | 本地首次加载耗时、网络和服务负载。限时 `get` 只限制调用线程等待时间 |
 
 ## 接下来学什么
 
-Feat AI 的能力不是一组必须全部启用的组件。选择学习顺序时，可以从应用真正要解决的问题出发。
-
-### 对话与流式响应
-
-先理解 ChatModel。它负责把消息发送给模型，并将模型响应转换为 Feat AI 的统一结果。掌握普通调用、多轮消息和流式响应，是后续能力的基础。
-
-阅读：[对话模型](/feat/ai/chat/)
-
-### 向量表示与知识检索
-
-如果应用需要语义搜索、相似问题召回或 RAG，就需要了解 Embedding。它负责把文本转换为向量表示，但本身并不等于向量数据库或完整的 RAG 系统。
-
-阅读：[Embedding](/feat/ai/embedding/)
-
-### 让模型使用工具
-
-当模型需要查询外部信息、调用业务接口或执行多步骤任务时，再引入 Agent。先从简单的 ReAct Agent 和 AgentTool 开始，理解模型如何决定调用工具，以及工具结果如何回到对话中。
-
-阅读：[Agent 与工具](/feat/ai/agent/)
-
-### 让 Agent 保留记忆
-
-如果 Agent 需要在多轮交互中记住用户提供的信息，可以继续学习 Memory。内存记忆适合快速验证；需要语义检索和长期存储时，再结合 Embedding 与外部 VectorStore。
-
-阅读：[Agent 记忆](/feat/ai/memory/)
-
-### 接入 MCP 服务或自定义工具
-
-如果工具已经由独立服务通过 MCP 暴露，可以使用 McpClient 连接服务端，再通过 McpTool 将远程工具交给 Agent。若能力只存在于当前应用中，直接实现 AgentTool 通常更简单。
-
-阅读：[MCP 工具接入](/feat/ai/mcp-tools/)。自定义 AgentTool 的完整示例已并入 [Agent 与工具](/feat/ai/agent/)。
+| 目标 | 教程 |
+| --- | --- |
+| 逐段显示文本、取消请求、保留对话历史 | [对话模型](/feat/ai/chat/) |
+| 从 Java 方法查询业务数据 | [Agent 与工具](/feat/ai/agent/) |
+| 发现和调用远程工具 | [MCP 工具接入](/feat/ai/mcp-tools/) |
+| 语义检索或跨轮记忆 | [Embedding](/feat/ai/embedding/) · [Agent 记忆](/feat/ai/memory/) |
 
 ## 孵化中的能力
 
-Agent Harness 面向需要显式管理工具权限、人工审批、执行预算、上下文和结果验收的复杂任务。它当前列入 Feat v2.5.0 孵化范围，不属于稳定 API；只有在确认所用依赖版本包含相关实现后，才应评估使用。
-
-阅读：[Agent Harness（孵化中）](/feat/appendix/agent-harness/)
+[Agent Harness](/feat/appendix/agent-harness/) 用于评估工具权限、审批、预算和结果验收。它在 2.5.0 中处于孵化阶段，接入前先核对所用版本的 API。
