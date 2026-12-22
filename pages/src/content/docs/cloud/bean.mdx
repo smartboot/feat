@@ -12,19 +12,24 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-Controller 负责接住 HTTP 请求，但真实业务不会只写在 Controller 里。你通常会把规则、数据库访问、第三方客户端和配置对象拆成不同的 Bean，再由 Feat Cloud 在编译期生成装配代码。
-
-这一章讲的是 Feat Cloud 应用的骨架：哪些对象由容器创建，依赖什么时候注入，初始化和销毁方法在什么阶段执行。
-
 ## Bean 声明与注入
 
-先看最常见的三件事：声明 Bean、在 Controller 中注入 Bean、从配置中注入值。
+| 目标 | 注解位置 | 名称与赋值规则 |
+| --- | --- | --- |
+| 注册对象 | 类上加 `@Bean` | 默认类名首字母小写，可显式指定名称 |
+| 注入依赖 | 字段上加 `@Autowired` | 按字段名查找，优先调用匹配的 setter，缺少时回退到反射 |
+| 注入配置 | 字段上加 `@Value` | 生成赋值时必须有匹配的 setter |
+| 注册工厂返回值 | 方法上加 `@Bean` | 按方法名注册，按参数名查找已有 Bean |
+
+将下面两个类放在[快速开始](/feat/cloud/)项目的同一个包中。
 
 ### 声明一个 Bean
 
 把类标记为 `@Bean` 后，Feat Cloud 会在编译期识别它，并在启动时创建实例。
 
 ```java title="UserService.java"
+package com.example.profiles;
+
 import tech.smartboot.feat.cloud.annotation.Bean;
 
 @Bean
@@ -36,29 +41,19 @@ public class UserService {
 }
 ```
 
-默认情况下，Bean 名称来自类名首字母小写后的结果。例如 `UserService` 会注册成 `userService`。你也可以显式指定一个稳定名称：
-
-```java title="UserService.java"
-@Bean("userService")
-public class UserService {
-}
-```
-
-稳定命名适合跨模块协作，或者你希望启动报错里出现更清楚的业务对象名称。
-
 ### 在 Controller 中注入 Bean
 
-`@Autowired` 用在字段上。编译期会生成对应的注入代码，运行时不需要扫描字段注解。
+```java title="ProfileController.java"
+package com.example.profiles;
 
-```java title="UserController.java"
 import tech.smartboot.feat.cloud.RestResult;
 import tech.smartboot.feat.cloud.annotation.Autowired;
 import tech.smartboot.feat.cloud.annotation.Controller;
 import tech.smartboot.feat.cloud.annotation.PathParam;
 import tech.smartboot.feat.cloud.annotation.RequestMapping;
 
-@Controller("users")
-public class UserController {
+@Controller("profiles")
+public class ProfileController {
 
     @Autowired
     private UserService userService;
@@ -75,15 +70,9 @@ public class UserController {
 }
 ```
 
-这段代码表达的结构是：
+运行 `mvn clean compile` 并启动应用，执行 `curl http://localhost:8080/profiles/alice`。响应中的 `data` 应为 `User alice`。
 
-- Controller 只处理 HTTP 入参和响应
-- UserService 承担业务动作
-- Feat Cloud 负责在启动阶段把两者接起来
-
-Feat Cloud 按**字段名**查找 Bean，而不是按字段类型查找。例如字段名是 `userService`，容器中就必须存在名为 `userService` 的 Bean；如果类名默认生成的名称不同，可以在类级 `@Bean("...")` 上显式指定名称。找不到时会在启动阶段报错，而不是静默注入 `null`。
-
-注入代码优先调用与字段匹配的 setter（名称为 `setUserService`，参数类型必须与字段类型一致）；没有匹配 setter 时才回退到反射写字段。为了让生成代码保持直接调用，也避免运行时字段反射，建议为需要注入的字段提供 setter。注意，`@Autowired` 注解仍然标在字段上，不标在 setter 方法上。
+若启动时报找不到 Bean，先核对字段名和注册名。把字段改为 `service` 后，查找名称也变成 `service`。可在类上用 `@Bean("service")` 对齐名称，并同步修改 setter 名称。setter 参数类型应与字段类型一致。
 
 ### 从配置注入值
 
@@ -162,22 +151,15 @@ public class ClientHolder {
 }
 ```
 
-生命周期顺序可以简化理解成：
-
-1. 创建 Bean
-2. 注入 `@Value`
-3. 注入 `@Autowired`
-4. 执行 `@PostConstruct`
-5. 注册 Controller 路由
-6. 应用关闭时执行 `@PreDestroy`
-
-这个顺序决定了一个重要边界：不要在字段声明或构造阶段依赖 `@Autowired` 字段。需要使用依赖对象时，放到业务方法或 `@PostConstruct` 之后。
+构造器执行时还不能使用注入字段。需要依赖对象的初始化放在 `@PostConstruct` 中。完整阶段顺序见 [AOT 工作模型](/feat/cloud/runtime/)。
 
 ### 控制创建顺序
 
 `@Bean` 支持 `order` 属性。少数情况下，某个 Bean 必须先于另一个 Bean 准备好，可以显式调整顺序。
 
-```java title="OrderedBean.java"
+```java title="DataSourceHolder.java"
+import tech.smartboot.feat.cloud.annotation.Bean;
+
 @Bean(value = "dataSource", order = -10)
 public class DataSourceHolder {
 }
