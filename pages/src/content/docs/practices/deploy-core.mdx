@@ -1,127 +1,127 @@
 ---
 title: 部署 Feat Core 应用
-description: 把 Feat Core 应用从本地运行推进到 Fat Jar、Docker 容器和优雅关闭的生产形态
+description: 从 Maven 项目生成 target/app.jar，用 Java 或 Docker 启动，验证健康检查、端口配置和停机回调。
 sidebar:
   order: 3
 ---
 
-import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
+以下步骤使用 [Core 快速开始](/feat/server/) 的 Maven 项目。注解式 Cloud 应用另见 [Cloud 部署与交付](/feat/cloud/deployment/)。
 
-[Feat Cloud 的部署与交付](/feat/cloud/deployment/)覆盖了注解式应用的完整交付链路。这一页聚焦 **Feat Core**：不依赖编译期生成的纯代码式应用，怎么从 `main` 方法走到生产环境。
+## 准备启动类
 
-## 打包方式
+保存为 `src/main/java/com/example/Application.java`。默认端口 8080，可通过环境变量 `SERVER_PORT` 修改。
 
-#### Fat Jar
+```java title="Application.java"
+package com.example;
 
-用 `maven-shade-plugin` 打可执行 jar。Core 应用没有 `CloudService` 服务发现文件需要合并，配置比 Cloud 应用更简单：
-
-```xml title="pom.xml 关键配置"
-<plugin>
-    <groupId>org.apache.maven.plugins</groupId>
-    <artifactId>maven-shade-plugin</artifactId>
-    <configuration>
-        <transformers>
-            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                <mainClass>com.example.Application</mainClass>
-            </transformer>
-        </transformers>
-    </configuration>
-    <executions>
-        <execution>
-            <phase>package</phase>
-            <goals><goal>shade</goal></goals>
-        </execution>
-    </executions>
-</plugin>
-```
-
-```bash
-mvn clean package
-java -jar target/app.jar
-```
-
-<Aside type="tip">
-如果应用同时引入了依赖 `META-INF/services` 的库（如 Nacos 客户端），仍需按[部署与交付](/feat/cloud/deployment/)的方式为对应服务发现文件加 `AppendingTransformer`。纯 Core 应用没有这条负担。
-</Aside>
-
-#### 普通 jar + classpath
-
-开发期直接在 IDE 运行 `main` 方法即可。也可以用 `mvn dependency:copy-dependencies` 把依赖拷出来，用 `java -cp` 启动，适合不想打 Fat Jar 的场景：
-
-```bash
-mvn dependency:copy-dependencies -DoutputDirectory=lib
-java -cp "target/classes:lib/*" com.example.Application
-```
-
-## Docker 交付
-
-Feat 应用是普通 Java 进程，容器化没有任何特殊要求：
-
-```dockerfile title="Dockerfile"
-FROM eclipse-temurin:8-jre-alpine
-
-WORKDIR /app
-COPY target/app.jar app.jar
-
-EXPOSE 8080
-ENTRYPOINT ["java", "-jar", "app.jar"]
-```
-
-几个与 Feat 相关的容器实践：
-
-- **监听地址保持默认** `0.0.0.0`，改成 `127.0.0.1` 会容器网络不通
-- **端口参数化**：端口默认 8080，代码里用 `System.getenv("SERVER_PORT")` 之类的环境变量读取后传给 `listen(port)`，即可同一镜像多环境复用
-- **日志走 stdout**：内置日志输出到控制台，容器运行时自动收集，见[日志与可观测性](/feat/practices/logging/)
-- **不需要 JRE 之外的基础镜像层**：Feat 只依赖 JDK 标准 API 和少量第三方库（如 fastjson2）
-
-基镜像选择 JRE 8 还是更高版本都可以，Feat 主线以 Java 8 编译目标运行，见[系统要求](/feat/guides/system-requirements/)。
-
-## 优雅关闭
-
-`HttpServer.shutdown()` 的执行顺序是固定的，理解它才能写出正确的关闭逻辑：
-
-1. 先执行 `shutdownHook` 里注册的清理动作
-2. 然后关闭监听端口、断开连接
-3. 最后释放缓冲区池
-
-```java title="GracefulShutdownDemo.java"
 import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.server.HttpServer;
+import tech.smartboot.feat.router.Router;
 
-public class GracefulShutdownDemo {
+public class Application {
     public static void main(String[] args) {
+        int port = Integer.parseInt(System.getenv().getOrDefault("SERVER_PORT", "8080"));
+        Router router = new Router();
+        router.route("/health", "GET", ctx -> ctx.Response.write("ok"));
+
         HttpServer server = Feat.httpServer(options -> {
-            // 进程收到 SIGTERM（如 docker stop）后，JVM shutdown 钩子触发这里
-            options.shutdownHook(() -> {
-                System.out.println("flush pending tasks, release resources...");
-                // 在这里完成：停止接收新任务、刷写缓冲、关闭连接池等
-            });
-        }).httpHandler(request -> request.getResponse().write("ok"));
-
-        server.listen(8080);
-
+            options.host("0.0.0.0").port(port);
+            options.shutdownHook(() -> System.out.println("Stopping Feat"));
+        }).httpHandler(router);
+        server.listen();
         Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
     }
 }
 ```
 
-使用要点：
+## 打包方式
 
-- **应用资源清理可以放在 `shutdownHook`**，由 JVM 钩子调用 `server.shutdown()` 时触发。这个回调不会接收请求上下文，也不能直接访问某个正在处理的请求。
-- 当前 `HttpServer.shutdown()` 会先执行 `shutdownHook`，回调返回后才关闭底层服务并释放缓冲区。因此回调执行期间监听服务尚未完成关闭，不应把它当作“停止接收新请求并等待在途请求排空”的完整优雅停机机制；避免在其中执行长时间阻塞操作。
-- 容器场景下记得把 JVM 钩子挂上 `server::shutdown`；Docker 在 Linux 上默认通常提供 10 秒停止宽限期，可按部署环境调整。
-- `shutdown()` 可重复调用；服务引用会先置空，后续调用会直接返回。
+### Fat Jar
+
+需要单文件交付或制作容器镜像时，把以下配置合并到 `pom.xml` 已有的 `build` 节点。若尚无该节点，直接放在 `project` 下。`finalName` 决定下文使用的文件名。
+
+```xml
+<build>
+    <finalName>app</finalName>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-shade-plugin</artifactId>
+            <version>3.6.0</version>
+            <executions>
+                <execution>
+                    <phase>package</phase>
+                    <goals><goal>shade</goal></goals>
+                    <configuration>
+                        <transformers>
+                            <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                <mainClass>com.example.Application</mainClass>
+                            </transformer>
+                        </transformers>
+                    </configuration>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+
+在项目根目录执行：
+
+```sh
+mvn clean package
+java -jar target/app.jar
+```
+
+另开终端执行 `curl -i http://localhost:8080/health`，应返回 200 和 `ok`。测试其他启动方式前先停止当前进程。
+
+### 普通 jar + classpath
+
+需要分开交付应用和依赖时，保留 `finalName`，移除上面的 Shade 插件。以下命令适用于 Linux 和 macOS，Windows 将 classpath 分隔符改为分号。
+
+```sh
+mvn clean package dependency:copy-dependencies -DincludeScope=runtime
+java -cp "target/app.jar:target/dependency/*" com.example.Application
+```
+
+## Docker 交付
+
+先按 Fat Jar 方式生成 `target/app.jar`。在项目根目录创建 Dockerfile，示例使用 Java 17 运行时。应用的编译目标版本不能高于运行时版本。
+
+```dockerfile title="Dockerfile"
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY target/app.jar app.jar
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+
+```sh
+docker build -t feat-core-demo .
+docker run -d --name feat-demo -p 127.0.0.1:9090:8080 feat-core-demo
+docker logs feat-demo
+curl -i http://127.0.0.1:9090/health
+```
+
+容器内监听 `0.0.0.0:8080`，宿主机通过 9090 访问。若传入 `-e SERVER_PORT=8081`，映射也要改为 `-p 127.0.0.1:9090:8081`。使用外部目录时，确保 UID 10001 能读取[静态文件](/feat/practices/static-files/)，并对独立的[上传目录](/feat/server/file-upload/)有写权限。
+
+## 优雅关闭
+
+```sh
+docker stop -t 30 feat-demo
+docker logs feat-demo
+docker rm feat-demo
+```
+
+日志应出现 `Stopping Feat`。这只证明清理回调已执行。JVM 钩子调用 `server.shutdown()` 后，Feat 先执行 `options.shutdownHook`，再停止底层服务、释放缓冲区池。回调运行时监听端口可能仍在接收请求。
+
+需要等待在途请求完成时，先在负载均衡器摘除实例，等待现有请求结束或达到截止时间，再停止进程。按实际耗时设置停止宽限期。
 
 ## 生产检查清单
 
-- [ ] 监听地址 `0.0.0.0`，端口未与其他服务冲突
-- [ ] `debug(true)` 已关闭，`feat.log.level` 按环境设置
-- [ ] `maxRequestSize`、`headerLimiter`、`setIdleTimeout` 按业务压过默认值（见[安全实践](/feat/practices/security/)）
-- [ ] 优雅关闭链路验证过：`docker stop` 后日志里能看到 hook 执行
-- [ ] 健康检查接口就位（最简实现：一个返回 200 的路由）
-- [ ] 配置通过环境变量或启动参数注入，镜像内不含环境敏感信息
-
-## 下一步
-
-- 容器内的日志收集与级别管理：[日志与可观测性](/feat/practices/logging/)
-- 注解式应用的 Fat Jar / Native Image 交付：[部署与交付](/feat/cloud/deployment/)
+- [ ] 在目标运行环境验证 `/health`，确认端口映射和启动类正确。
+- [ ] 关闭调试输出，检查[日志](/feat/practices/logging/)中没有凭据，镜像中不含私钥。
+- [ ] 按业务设置[请求大小、请求头数量和空闲超时](/feat/server/serveroptions/)。
+- [ ] 验证摘流、在途请求处理、停机回调及重启后的数据持久性。

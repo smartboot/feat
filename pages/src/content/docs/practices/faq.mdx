@@ -77,7 +77,7 @@ Feat Cloud 依赖 ServiceLoader 加载生成的 CloudService。Fat Jar 必须保
 
 ### 大文件上传报 413 或内存暴涨？
 
-检查请求体大小限制和上传处理方式。文件上传应使用 Multipart，并按业务需要调整请求大小上限。相关配置见[ServerOptions](/feat/server/serveroptions/)；Controller 请求绑定见[HTTP 接口与响应](/feat/cloud/http/)。
+Core 先按[文件上传](/feat/server/file-upload/)核对文件数据和 Multipart 正文的限制，再检查 [ServerOptions](/feat/server/serveroptions/) 的报文上限。保存大文件时避免整份读入字节数组。Cloud Controller 绑定见 [HTTP 接口与响应](/feat/cloud/http/)。
 
 ### 接口耗时高、并发上不去？
 

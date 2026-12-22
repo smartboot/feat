@@ -1,235 +1,15 @@
 ---
 title: SSE 客户端
-description: 掌握 Feat SSE 客户端的完整功能：事件监听、连接管理和错误处理，轻松接收服务端推送的流式事件
+description: 用 HttpClient 订阅 SSE，验证命名事件与默认回调的分发规则，关闭订阅并按事件 ID 续传。
 sidebar:
     order: 2
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+服务端持续推送通知、日志或生成结果时，用 SSE。需要客户端也能随时发送消息时，选 [WebSocket](/feat/client/ws_client/)。
 
-SSE 客户端基于 HttpClient 构建，用于接收服务端推送的流式事件，适合实时通知、日志流、监控指标等场景。
+## 本地验证
 
-## 创建与配置
-
-### 基础连接
-
-使用 Feat 工厂方法创建 SSE 连接：
-
-```java
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.common.HeaderName;
-
-Feat.httpClient("http://localhost:8080")
-        .get("/events")
-        .header(header -> header.set(HeaderName.ACCEPT, "text/event-stream"))
-        .onSSE(sse -> sse
-                .onOpen(response -> {
-                    System.out.println("连接成功，状态码: " + response.statusCode());
-                })
-                .onData(event -> {
-                    System.out.println("收到事件: " + event.getData());
-                }))
-        .onFailure(error -> {
-            System.err.println("连接失败: " + error.getMessage());
-        })
-        .submit();
-```
-
-<Aside type="caution">
-SSE 端点 URL 必须包含协议头（`http://` 或 `https://`），否则将抛出异常。
-</Aside>
-
-### 带配置的连接
-
-```java
-Feat.httpClient("http://localhost:8080", options -> {
-    options.debug(true)
-           .connectTimeout(5000)
-           .idleTimeout(30000);
-})
-        .get("/events")
-        .onSSE(sse -> sse.onData(event -> System.out.println(event.getData())))
-        .submit();
-```
-
-## 事件处理
-
-### 基本事件监听
-
-SSE 事件由 `SseEvent` 类表示，常用读取方法如下：
-
-| 方法 | 含义 |
-|---|---|
-| `getId()` | 事件 ID |
-| `getType()` | `event:` 字段指定的事件类型；未指定时为 `null` |
-| `getData()` | 事件数据 |
-| `getRetry()` | 服务端建议的重连间隔，单位毫秒；未提供或格式错误时为 `null` |
-| `getComment()` | 事件注释字段 |
-
-`getId()` 只负责读取事件 ID，不会自动保存游标或在断线后重连。需要续传时，应用应保存最后处理的 ID，并在下一次请求中主动设置 `Last-Event-ID` 请求头。
-
-### 处理命名事件
-
-SSE 支持通过 `event:` 字段定义事件类型，客户端可以为不同类型注册不同处理器：
-
-```java
-Feat.httpClient("http://localhost:8080")
-        .get("/events")
-        .onSSE(sse -> sse
-                .onOpen(response -> System.out.println("已连接"))
-                // 默认事件处理器
-                .onData(event -> {
-                    System.out.println("默认事件: " + event.getData());
-                })
-                // 命名事件处理器
-                .onEvent("notification", event -> {
-                    System.out.println("通知事件: " + event.getData());
-                })
-                .onEvent("notification", event -> {
-                    System.out.println("通知事件: " + event.getData());
-                }))
-        .submit();
-```
-
-<Aside type="note">
-如果收到未注册的事件类型，会落入默认的 `onData` 处理器。
-</Aside>
-
-### 回调触发顺序
-
-以下泳道图展示了 SSE 连接过程中各回调的触发时机：
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant App as 应用程序
-    participant Client as SSE Client
-    participant Server as SSE 服务器
-
-    App->>Client: submit() 发起连接
-    Client->>Server: HTTP Request (Accept: text/event-stream)
-    
-    alt 连接成功
-        Server-->>Client: HTTP Response Headers
-        Client-->>App: onOpen()
-        
-        loop 持续推送
-            Server-->>Client: SSE Event (data: ...)
-            Client-->>App: onData() / onEvent()
-        end
-        
-        Server-->>Client: 连接正常结束
-        Client-->>App: onClose()
-    else 请求异常
-        Client-->>App: onFailure()
-    end
-```
-
-**回调触发顺序说明：**
-
-1. **发起连接** - 调用 `submit()` 后，客户端发送 HTTP 请求
-2. **连接成功** - 收到响应头时触发 `onOpen()`，此时可以获取状态码和响应头
-3. **接收事件** - 服务端推送事件时触发 `onData()` 或对应的 `onEvent()`
-4. **连接失败** - 网络异常或超时等情况下触发 `onFailure()`
-5. **正常结束** - Future 正常完成时触发 `onClose()`；异常完成只走 `onFailure()`
-
-<Aside type="tip">
-`onClose()` 不是失败回调：它只在请求 Future 正常完成时执行。连接或解析异常应通过 `onFailure()` 处理。`onOpen()` 只有在响应满足 SSE 判定条件（默认 HTTP 200 且 Content-Type 以 `text/event-stream` 开头）时才触发。
-</Aside>
-
-## 请求配置
-
-### 添加请求头
-
-```java
-import tech.smartboot.feat.core.common.HeaderName;
-
-Feat.httpClient("http://localhost:8080")
-        .get("/events")
-        .header(header -> header
-                .set(HeaderName.AUTHORIZATION, "Bearer token123")
-                .add("Last-Event-ID", "event-100"))  // 断点续传
-        .onSSE(sse -> sse.onData(event -> {
-            System.out.println(event.getData());
-        }))
-        .submit();
-```
-
-### 常用 SSE 请求头
-
-| 请求头 | 说明 |
-|-------|------|
-| `Accept: text/event-stream` | 建议，声明客户端期望接收 SSE 格式 |
-| `Last-Event-ID` | 可选，断点续传时指定上次接收的事件 ID |
-| `Authorization` | 可选，认证令牌 |
-| `Cache-Control: no-cache` | 可选，禁用缓存 |
-
-## 连接管理
-
-### 手动关闭连接
-
-SSE 是长连接，程序不会自动退出，需要显式关闭。
-
-```java
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.client.HttpRest;
-
-HttpRest rest = Feat.httpClient("http://localhost:8080")
-        .get("/events")
-        .onSSE(sse -> sse.onData(event -> System.out.println("收到: " + event.getData())))
-        .onFailure(Throwable::printStackTrace);
-
-rest.submit();
-
-// 需要时手动关闭
-// rest.close();
-```
-
-如果你想在收到某条特定消息后自动关闭，可以先声明变量再赋值，避免在 lambda 里引用尚未初始化的局部变量：
-
-```java
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.client.HttpRest;
-
-import java.util.concurrent.atomic.AtomicReference;
-
-AtomicReference<HttpRest> restRef = new AtomicReference<>();
-HttpRest rest = Feat.httpClient("http://localhost:8080")
-        .get("/events")
-        .onSSE(sse -> sse.onData(event -> {
-            System.out.println("收到: " + event.getData());
-            if ("complete".equals(event.getData())) {
-                HttpRest current = restRef.get();
-                if (current != null) {
-                    current.close();
-                }
-            }
-        }))
-        .onFailure(Throwable::printStackTrace);
-
-restRef.set(rest);
-rest.submit();
-```
-
-也可以用定时器在指定时间后关闭连接：
-
-```java
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
-
-ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
-scheduler.schedule(() -> {
-    try {
-        rest.close();
-    } finally {
-        scheduler.shutdown();
-    }
-}, 30, TimeUnit.SECONDS);
-```
-
-
-## 完整示例
+按[快速开始](/feat/client/)引入 `feat-core`。启动下面的服务端，再单独运行客户端。服务端发送两条事件，客户端只为第一条注册专用处理器。
 
 ### 本地测试服务端
 
@@ -237,11 +17,7 @@ scheduler.schedule(() -> {
 import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.server.upgrade.sse.SSEUpgrade;
 import tech.smartboot.feat.core.server.upgrade.sse.SseEmitter;
-
 import java.io.IOException;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
-import java.util.concurrent.TimeUnit;
 
 public class SimpleSseServer {
     public static void main(String[] args) {
@@ -250,38 +26,11 @@ public class SimpleSseServer {
                 req.getResponse().write("use /events");
                 return;
             }
-
             req.upgrade(new SSEUpgrade() {
                 @Override
                 public void onOpen(SseEmitter emitter) throws IOException {
-                    emitter.send(SseEmitter.event()
-                            .name("connected")
-                            .data("Welcome to SSE"));
-
-                    // 演示用：每个连接创建一个任务，结束时停止调度
-                    ScheduledExecutorService scheduler =
-                            Executors.newSingleThreadScheduledExecutor();
-                    scheduler.scheduleAtFixedRate(new Runnable() {
-                        int i = 0;
-
-                        @Override
-                        public void run() {
-                            try {
-                                emitter.send(SseEmitter.event()
-                                        .name("message")
-                                        .id(String.valueOf(i))
-                                        .data("Server event " + i));
-                                i++;
-                                if (i == 10) {
-                                    emitter.complete();
-                                    scheduler.shutdown();
-                                }
-                            } catch (IOException e) {
-                                emitter.complete();
-                                scheduler.shutdownNow();
-                            }
-                        }
-                    }, 1, 1, TimeUnit.SECONDS);
+                    emitter.send(SseEmitter.event().name("ready").id("1").data("OK"));
+                    emitter.send(SseEmitter.event().name("progress").id("2").data("50%"));
                 }
             });
         }).listen(8080);
@@ -289,43 +38,97 @@ public class SimpleSseServer {
 }
 ```
 
+可先用 `curl -N http://localhost:8080/events` 检查原始事件。服务端会保持连接，按 Ctrl+C 退出。
+
 ### 客户端完整代码
 
 ```java title="SseClientDemo.java"
 import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.client.HttpRest;
 import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+import tech.smartboot.feat.core.client.HttpClient;
+import tech.smartboot.feat.core.client.HttpRest;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 public class SseClientDemo {
     public static void main(String[] args) throws Exception {
-        HttpRest rest = Feat.httpClient("http://localhost:8080")
-                .get("/events")
-                .header(header -> header
-                        .set(HeaderName.ACCEPT, "text/event-stream")
-                        .set(HeaderName.CACHE_CONTROL, "no-cache"))
-                .onSSE(sse -> sse
-                        .onOpen(response -> {
-                            System.out.println("连接成功!");
-                        })
-                        .onEvent("connected", event -> {
-                            System.out.println("[连接事件] " + event.getData());
-                        })
-                        .onEvent("message", event -> {
-                            System.out.println("[消息事件] ID: " + event.getId() + ", Data: " + event.getData());
-                        })
-                        .onData(event -> {
-                            System.out.println("[默认处理] Type: " + event.getType());
-                        }))
-                .onFailure(error -> {
-                    System.err.println("连接失败: " + error.getMessage());
-                });
-        
-        rest.submit();
-        
-        // 保持程序运行
-        Thread.sleep(60000);
-        rest.close();
+        HttpClient client = Feat.httpClient("http://localhost:8080");
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        try {
+            HttpRest request = client.get("/events");
+            try {
+                request.header(h -> h.set(HeaderName.ACCEPT, HeaderValue.ContentType.EVENT_STREAM))
+                        .onSSE(sse -> sse
+                                .onOpen(r -> System.out.println("HTTP " + r.statusCode()))
+                                .onEvent("ready", e -> System.out.println("ready " + e.getData()))
+                                .onData(e -> {
+                                    System.out.println("default " + e.getId() + " " + e.getData());
+                                    done.complete(null);
+                                }))
+                        .onSuccess(r -> done.completeExceptionally(
+                                new IOException("Non-SSE response: " + r.statusCode())))
+                        .onFailure(done::completeExceptionally)
+                        .submit();
+                done.get(5, TimeUnit.SECONDS);
+            } finally {
+                request.close();
+            }
+        } finally {
+            client.close();
+        }
     }
 }
 ```
 
+预期输出如下。删除 `onEvent("ready", ...)` 后，第一条事件也会进入 `onData`，示例会提前结束。
+
+```text
+HTTP 200
+ready OK
+default 2 50%
+```
+
+## 事件处理
+
+| 收到的事件 | 调用哪个处理器 |
+| --- | --- |
+| `event: ready`，已注册 `onEvent("ready", ...)` | 只调用该处理器 |
+| `event: progress`，没有匹配的处理器 | 回退到 `onData` |
+| 没有事件名，或事件名为 `message` | 调用默认处理器 |
+
+`onData(fn)` 等价于 `onEvent("message", fn)`。同名注册以后一次为准。没有匹配项也没有默认处理器时，事件会被忽略。
+
+用 `getType()`、`getData()`、`getId()` 读取事件名、数据和 ID，`getRetry()` 读取服务端建议的重连间隔。
+
+**跨线程处理时，先取值再提交任务。** 当前实现会在回调返回后清空事件字段。下面的 `executor` 是应用提供的线程池，任务只保留字符串。
+
+```java
+sse.onData(event -> {
+    String id = event.getId();
+    String data = event.getData();
+    executor.execute(() -> System.out.println(id + " " + data));
+});
+```
+
+## 连接管理
+
+- **识别事件流**。默认要求 HTTP 200 且 `Content-Type` 以 `text/event-stream` 开头，匹配后触发 `onOpen`。普通 HTTP 响应正常完成时走 `onSuccess`，可在这里排查鉴权失败或地址错误。
+- **避免覆盖回调**。`onSSE` 与 `onResponseHeader` 共用一个回调位置，后注册的生效。升级成功后，解析器接管 `onResponseBody`。
+- **结束订阅**。`request.close()` 关闭当前会话。示例用独立的 `done` 等待事件，最多等 5 秒，随后主动关闭。共享的 `HttpClient` 应在应用退出时关闭。
+- **处理异常**。请求 Future 异常完成时走 `onFailure`，正常完成时才执行 `onClose`。不要靠 `onClose` 处理所有断线情况。
+
+## 断线续传
+
+应用保存最后一条**已处理成功**的事件 ID。重连时创建新请求，在提交前设置 `Last-Event-ID`。例如从 ID 2 之后继续接收：
+
+```java
+client.get("/events")
+        .header(h -> h.set(HeaderName.ACCEPT, HeaderValue.ContentType.EVENT_STREAM).set("Last-Event-ID", "2"))
+        .onSSE(sse -> sse.onData(e -> System.out.println(e.getData())))
+        .onFailure(Throwable::printStackTrace)
+        .submit();
+```
+
+客户端不会自动重连或保存 ID。服务端也要支持按 ID 补发，本地示例每次都会从头发送。代理、认证头和连接超时见 [HTTP 客户端](/feat/client/http_client/)。

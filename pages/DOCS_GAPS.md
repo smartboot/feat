@@ -50,6 +50,16 @@
 | 31 | Core HttpHandler 示例参数类型 | 日志、部署、测试文档把 `HttpHandler` 的 `HttpRequest` 参数当作 Router 的 `Context`，调用不存在的 `write(...)` | `HttpHandler#handle` 接收 `HttpRequest`，应使用 `request.getResponse().write(...)`；RouterHandler 才接收 `Context` | `practices/logging.mdx`、`practices/deploy-core.mdx`、`practices/testing.mdx` | 已回写（2026-11-28；本轮复核） |
 | 32 | Header 缓存与 PROXY protocol 边界 | 性能页把自定义 Header 名称加到通用 ByteTree；FAQ 容易让人误以为 `proxyProtocolSupport()` 能读取 X-Forwarded-For | Header 名称解析使用 `getHeaderNameByteTree()`；`proxyProtocolSupport()` 安装 PROXY protocol 插件，不解析 HTTP 转发头 | `practices/performance.mdx`、`practices/faq.mdx` | 已回写（2026-11-28；本轮复核） |
 | 33 | HTTP 常量类用法 | AI 按 Spring 习惯写 `setHttpStatus(404)`（Feat 无单参数 `int` 重载，编译不过）、`getHeader("Authorization")`、`"application/json"`；文档原有 12 处 `setHttpStatus(裸数字)` 示例，且没有一处系统讲 `HttpStatus` / `HeaderName` / `HeaderValue` | `HttpResponse` 只有 `setHttpStatus(HttpStatus)` 与 `setHttpStatus(int, String)`；Header 的 set/get 有 `HeaderName` 重载；三个类均在 `tech.smartboot.feat.core.common`，服务端客户端共用 | 新增 `server/http-constants.mdx`；改 `building/ai-coding-guide.mdx`、`practices/from-spring.mdx`、`AGENTS.md`、`server/router.mdx`、`server/async.mdx`、`client/http_client.mdx` | 已回写（2026-12-20） |
+| 34 | HTTP 客户端等待结果 | 原示例直接 `submit().get()`，没有等待上限 | `HttpRestImpl.submit()` 的 catch 分支仅打印异常，不能假定发送异常都会立即结束 Future。示例用限时 get，等待超时不会自动取消请求 | `client/index.mdx` | 已回写 `1acfbc7` |
+| 35 | PUT 与原始请求体 | `rest()` 返回的接口没有 `postJson`，写正文后再改头也可能抛异常 | `HttpClient.rest` 返回 `HttpRest`，`HttpPost` 提供 `postJson`。`HttpRestImpl.write` 调用 `willSendRequest`，后续设置头会触发 `commitCheck` | `client/http_client.mdx` | 已回写 `da0ebef` |
+| 36 | SSE 异步消费 | 回调结束后保留事件对象可能丢失字段 | `SseEvent` 持有原始 Map，`ServerSentEventStream` 在分发后清空它。跨线程前取出字符串 | `client/sse_client.mdx` | 已回写 `0b68a34` |
+| 37 | WebSocket 首次发送 | 旧交互示例缺少客户端 WebSocketResponse 导入，且可能在握手完成前发送 | `WebSocketClient.connect` 发出握手，`onHeaderComplete` 收到 101 才调用 onOpen，其他状态进入 onClose | `client/ws_client.mdx` | 已回写 `b8a6844` |
+| 38 | Core 配置 | 同一示例两次监听 9090，线程数默认值缺少下限 | `HttpServer.listen` 绑定端口，`ServerOptions.threadNum` 初值取可用处理器数与 2 的较大值。两种启动方式改为互斥示例 | `server/serveroptions.mdx` | 已回写 `09d8b2e` |
+| 39 | HTTP/1.x 请求管线 | Router 选择时机在两页不一致，请求限制容易误解为仅计算正文 | `Router.onHeaderComplete` 选处理器，HTTP/2 走 `Router.handle`。`HttpRequestProtocol.decode` 调用 `HttpEndpoint.decodeSize` 扣减剩余额度 | `server/router.mdx`、`server/request-pipeline.mdx` | 已回写 `844b7b8`、`5a4e402` |
+| 40 | 异步响应 | 错误分支使用不存在的单整数状态码重载，工作线程内写入异常未处理 | `HttpResponse.setHttpStatus` 接收 HttpStatus 或 int 与 String，`write` 可能抛 IOException。异步异常通过 Future 传递 | `server/async.mdx`、`server/router.mdx` | 已回写 `d891ec9`、`3c60b55` |
+| 41 | HTTPS 与协议升级 | 旧示例证书文件名不一致，并误称 HTTPS 自动开启 HTTP/2 | `HttpsPemDemo` 使用输入流，`Http2Upgrade.init` 处理协议前言，`handleHttpRequest` 在 handle 返回后关闭流响应。补充 ALPN、回退验证和异步边界 | `server/https.mdx`、`server/upgrade.mdx` | 已回写 `478beca`、`3f8af3b` |
+| 42 | Core 文件上传 | 原 FAQ 没有服务端接收与保存示例，容易误用媒体类型获取 boundary 或混淆文件和请求上限 | `Endpoint.getContentType` 去除参数，`MultipartFormDecoder` 从原始头取 boundary 并累计文件大小，`HttpEndpoint.getParts` 检查正文长度，`PartImpl.write` 移动文件 | `server/file-upload.mdx` | 已回写 `6036b17` |
+| 43 | 静态资源和部署 | 旧静态资源示例缺少 main 方法，打包示例未指定下游命令需要的 app.jar 名称 | `HttpStaticResourceHandler` 根据 baseDir 选择资源来源，`HttpServer.shutdown` 先运行回调。补充启动类、Maven finalName 与验证命令 | `practices/static-files.mdx`、`practices/deploy-core.mdx` | 已回写 `9cbec35`、`1792292` |
 
 ## 已确认「不补」的
 

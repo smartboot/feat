@@ -1,281 +1,16 @@
 ---
 title: WebSocket 客户端
-description: 掌握 Feat WebSocketClient 的完整功能：连接管理、消息收发和生命周期处理，轻松建立双向实时通信
+description: 用 WebSocketClient 完成一次本地回声测试，处理握手失败、文本与二进制消息、关闭和重连。
 toc: true
 sidebar:
     order: 3
 ---
 
-import { Aside } from '@astrojs/starlight/components';
+需要双向收发消息时使用 WebSocket。只接收服务端推送可用 [SSE](/feat/client/sse_client/)。
 
-WebSocket 客户端用于建立双向实时通信连接，支持文本和二进制消息收发，以及完整的生命周期管理。
+## 本地验证
 
-## 创建与配置
-
-### 创建客户端
-
-使用 Feat 工厂方法创建 WebSocket 连接：
-
-```java
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.client.WebSocketClient;
-import tech.smartboot.feat.core.client.WebSocketListener;
-import tech.smartboot.feat.core.client.WebSocketResponse;
-
-Feat.websocket("ws://localhost:8080/chat", new WebSocketListener() {
-    @Override
-    public void onOpen(WebSocketClient client, WebSocketResponse response) {
-        System.out.println("连接已建立");
-    }
-    
-    @Override
-    public void onMessage(WebSocketClient client, String message) {
-        System.out.println("收到消息: " + message);
-    }
-});
-```
-
-<Aside type="caution">
-WebSocket URL 必须使用 `ws://`（非加密）或 `wss://`（加密）协议头。
-</Aside>
-
-### 带配置的连接
-
-```java
-import tech.smartboot.feat.core.client.WebSocketClient;
-import tech.smartboot.feat.core.client.WebSocketListener;
-import tech.smartboot.feat.core.client.WebSocketResponse;
-import tech.smartboot.feat.core.common.codec.websocket.CloseReason;
-
-WebSocketClient client = new WebSocketClient("ws://localhost:8080/chat");
-client.options()
-        .debug(true)
-        .connectTimeout(5000)
-        .readBufferSize(8192);
-
-client.connect(new WebSocketListener() {
-    @Override
-    public void onOpen(WebSocketClient client, WebSocketResponse response) {
-        System.out.println("连接成功!");
-    }
-    
-    @Override
-    public void onMessage(WebSocketClient client, String message) {
-        System.out.println("收到: " + message);
-    }
-    
-    @Override
-    public void onClose(WebSocketClient client, WebSocketResponse response, CloseReason reason) {
-        System.out.println("连接关闭: " + reason);
-    }
-    
-    @Override
-    public void onError(WebSocketClient client, WebSocketResponse response, Throwable error) {
-        error.printStackTrace();
-    }
-});
-```
-
-### 连接配置
-
-```java
-WebSocketClient client = new WebSocketClient("ws://localhost:8080");
-
-client.options()
-        .debug(true)                    // 开启调试日志
-        .connectTimeout(5000)          // 连接超时（毫秒）
-        .readBufferSize(8192);         // 读缓冲区大小
-
-// 当前 WebSocketOptions 没有 readTimeout、writeBufferSize 或 maxFrameSize 配置项。
-```
-
-### 自定义请求头
-
-```java
-import tech.smartboot.feat.core.common.HeaderName;
-
-WebSocketClient client = new WebSocketClient("ws://localhost:8080");
-
-client.options().addHeader(HeaderName.USER_AGENT.getName(), "Feat-WebSocket-Client");
-client.options().addHeader(HeaderName.AUTHORIZATION.getName(), "Bearer token123");
-
-client.connect(listener);
-```
-
-## 消息收发
-
-### 发送消息
-
-```java
-@Override
-public void onOpen(WebSocketClient client, WebSocketResponse response) {
-    try {
-        // 发送文本消息
-        client.sendMessage("Hello, WebSocket!");
-        client.sendMessage("{\"type\":\"chat\",\"content\":\"hello\"}");
-        
-        // 发送二进制消息
-        byte[] data = "Binary data".getBytes(StandardCharsets.UTF_8);
-        client.sendBinary(data);
-    } catch (IOException e) {
-        e.printStackTrace();
-    }
-}
-```
-
-### 接收消息
-
-```java
-@Override
-public void onMessage(WebSocketClient client, String message) {
-    // 处理文本消息
-    System.out.println("收到文本: " + message);
-}
-
-@Override
-public void onMessage(WebSocketClient client, byte[] message) {
-    // 处理二进制消息
-    System.out.println("收到二进制: " + message.length + " bytes");
-}
-```
-
-## 生命周期管理
-
-### 回调触发顺序
-
-以下泳道图展示了 WebSocket 连接过程中各回调的触发时机：
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant App as 应用程序
-    participant Client as WebSocket Client
-    participant Server as WebSocket 服务器
-
-    App->>Client: connect() 发起连接
-    Client->>Server: WebSocket Handshake
-    
-    alt 连接成功
-        Server-->>Client: Handshake Response (101)
-        Client-->>App: onOpen()
-        
-        loop 双向通信
-            App->>Client: sendMessage()
-            Client->>Server: WebSocket Frame
-            Server-->>Client: WebSocket Frame
-            Client-->>App: onMessage()
-        end
-        
-        Server-->>Client: Close Frame
-        Client-->>App: onClose()
-    else 握手未升级
-        Server-->>Client: 非 101 响应
-        Client-->>App: onClose()（错误关闭原因）
-    end
-```
-
-**回调触发顺序说明：**
-
-1. **发起连接** - 调用 `connect()` 后，客户端发送 WebSocket 握手请求
-2. **连接成功** - 握手成功（HTTP 101）时触发 `onOpen()`，此时可以开始发送消息
-3. **接收消息** - 收到服务端消息时触发 `onMessage()`
-4. **握手未升级** - 服务端返回非 101 状态码时，当前实现通过 `onClose()` 报告错误关闭原因；连接建立阶段异常可能直接从 `connect()` 抛出。
-5. **连接关闭** - 收到服务端 Close 帧时触发 `onClose()`；底层网络意外断开不保证触发该回调。
-
-<Aside type="tip">
-`onClose()` 不等于通用网络故障回调。当前实现会在收到 Close 帧或握手状态码不是 101 时调用它；连接建立阶段的异常可能直接从 `connect()` 抛出。`onError()` 用于处理消息分发或监听器执行过程中捕获到的异常。
-</Aside>
-
-### 完整生命周期示例
-
-```java
-import tech.smartboot.feat.core.client.WebSocketClient;
-import tech.smartboot.feat.core.client.WebSocketListener;
-import tech.smartboot.feat.core.client.WebSocketResponse;
-import tech.smartboot.feat.core.common.codec.websocket.CloseReason;
-
-import java.io.IOException;
-
-public class ChatClient {
-    private WebSocketClient client;
-    private volatile boolean connected;
-    
-    public void connect(String url) throws IOException {
-        client = new WebSocketClient(url);
-        client.options().debug(true).connectTimeout(5000);
-        
-        client.connect(new WebSocketListener() {
-            @Override
-            public void onOpen(WebSocketClient client, WebSocketResponse response) {
-                connected = true;
-                System.out.println("[连接成功] " + response.statusCode());
-                try {
-                    client.sendMessage("{\"type\":\"join\",\"room\":\"lobby\"}");
-                } catch (IOException e) {
-                    e.printStackTrace();
-                }
-            }
-            
-            @Override
-            public void onMessage(WebSocketClient client, String message) {
-                System.out.println("[收到消息] " + message);
-            }
-            
-            @Override
-            public void onClose(WebSocketClient client, WebSocketResponse response, CloseReason reason) {
-                connected = false;
-                System.out.println("[连接关闭] Code: " + reason.getCode());
-            }
-            
-            @Override
-            public void onError(WebSocketClient client, WebSocketResponse response, Throwable error) {
-                System.err.println("[错误] " + error.getMessage());
-            }
-        });
-    }
-    
-    public void send(String message) throws IOException {
-        if (client != null && connected) {
-            client.sendMessage(message);
-        }
-    }
-    
-    public void close() throws IOException {
-        if (client != null) {
-            client.close();
-        }
-    }
-}
-```
-
-## 连接管理
-
-### 手动关闭连接
-
-WebSocket 是长连接，应用应在不再需要连接时显式关闭。当前 `WebSocketClient` 公开的是无参 `close()`，它发送正常关闭帧并关闭底层客户端；当前 API 没有 `close(code, reason)` 重载供调用方自定义关闭码和原因。
-
-```java
-client.close();
-```
-
-### 实现重连
-
-当前 `WebSocketClient` 没有内置自动重连策略。应用需要自己管理重连次数、退避间隔和连接状态。不要在 `onClose` / `onError` 回调中直接调用 `Thread.sleep()`，以免阻塞消息处理线程；应交给应用自己的定时调度器执行。
-
-还要注意，当前 `connect()` 在客户端仍处于已连接状态且底层 Session 有效时会直接返回。重连前必须先确认旧连接已关闭，并避免多个回调同时触发重复重连。握手失败和底层网络断开也不是完全相同的回调路径，应用应结合 `connect()` 的异常和 `onClose()` 结果处理。
-
-## 关闭码说明
-
-| 代码 | 名称 | 说明 |
-|-----|------|------|
-| 1000 | Normal Closure | 正常关闭 |
-| 1001 | Going Away | 服务端或客户端离开 |
-| 1002 | Protocol Error | 协议错误 |
-| 1006 | Abnormal Closure | 异常关闭（连接意外断开） |
-| 1009 | Message Too Big | 消息太大 |
-| 1011 | Internal Error | 服务端内部错误 |
-
-## 完整示例
+按[快速开始](/feat/client/)引入 `feat-core`。启动回声服务端，再单独运行客户端。若 8080 已被其他示例占用，先停止对应服务，或同时修改两端端口。
 
 ### 回声服务端
 
@@ -288,9 +23,10 @@ import tech.smartboot.feat.core.server.upgrade.websocket.WebSocketUpgrade;
 public class EchoWebSocketServer {
     public static void main(String[] args) {
         Feat.httpServer().httpHandler(req -> {
-            req.upgrade(new WebSocketUpgrade(65536) {
+            req.upgrade(new WebSocketUpgrade() {
                 @Override
-                public void handleTextMessage(WebSocketRequest request, WebSocketResponse response, String data) {
+                public void handleTextMessage(
+                        WebSocketRequest request, WebSocketResponse response, String data) {
                     System.out.println("收到: " + data);
                     response.sendTextMessage("Echo: " + data);
                 }
@@ -300,78 +36,114 @@ public class EchoWebSocketServer {
 }
 ```
 
-### 交互式客户端
+### 客户端
 
-```java title="InteractiveWebSocketClient.java"
+**等 `onOpen` 触发后再发送消息。** `connect()` 返回时，HTTP 协议升级可能仍在进行。
+
+```java title="EchoClient.java"
 import tech.smartboot.feat.core.client.WebSocketClient;
 import tech.smartboot.feat.core.client.WebSocketListener;
+import tech.smartboot.feat.core.client.WebSocketResponse;
 import tech.smartboot.feat.core.common.codec.websocket.CloseReason;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
-
-public class InteractiveWebSocketClient {
-    private static WebSocketClient client;
-    
+public class EchoClient {
     public static void main(String[] args) throws Exception {
-        client = new WebSocketClient("ws://localhost:8080");
-        client.options().debug(true);
-        
+        WebSocketClient client = new WebSocketClient("ws://localhost:8080/chat");
+        CompletableFuture<String> reply = new CompletableFuture<>();
         client.connect(new WebSocketListener() {
             @Override
-            public void onOpen(WebSocketClient client, WebSocketResponse response) {
-                System.out.println("已连接到服务器，输入消息（输入 'exit' 退出）：");
+            public void onOpen(WebSocketClient ws, WebSocketResponse response) {
+                try {
+                    ws.sendMessage("hello");
+                } catch (IOException e) {
+                    reply.completeExceptionally(e);
+                }
             }
-            
+
             @Override
-            public void onMessage(WebSocketClient client, String message) {
-                System.out.println("服务器: " + message);
+            public void onMessage(WebSocketClient ws, String message) {
+                reply.complete(message);
             }
-            
+
             @Override
-            public void onClose(WebSocketClient client, WebSocketResponse response, CloseReason reason) {
-                System.out.println("连接已关闭: " + reason);
+            public void onError(WebSocketClient ws, WebSocketResponse response, Throwable e) {
+                reply.completeExceptionally(e);
+            }
+
+            @Override
+            public void onClose(WebSocketClient ws, WebSocketResponse response, CloseReason reason) {
+                reply.completeExceptionally(new IOException("Closed: " + reason));
             }
         });
-        
-        // 读取用户输入
-        BufferedReader reader = new BufferedReader(new InputStreamReader(System.in));
-        String line;
-        while ((line = reader.readLine()) != null) {
-            if ("exit".equalsIgnoreCase(line)) {
-                client.close();
-                break;
-            }
-            client.sendMessage(line);
+        try {
+            System.out.println(reply.get(5, TimeUnit.SECONDS));
+        } finally {
+            client.close();
         }
     }
 }
 ```
 
-## 常见问题
+客户端应打印 `Echo: hello` 并关闭连接。主线程最多等待首条回声 5 秒。若超时，检查服务端是否收到 `hello`，以及响应是否调用了 `sendTextMessage`。
 
-**连接失败**
+## 创建与配置
 
-检查清单：
-1. URL 是否为 `ws://` 或 `wss://`
-2. 服务端是否支持 WebSocket 升级
-3. 端口和路径是否正确
+使用 `ws://` 或加密的 `wss://` 地址。将以下配置放在 `connect` 之前，按需选用。
 
-**`sendMessage` 抛出 IOException**
-
-连接未就绪或已断开。只在 `onOpen` 回调后发送消息；示例中的 `connected` 是应用自己维护的状态标记，在 `onOpen` 中设为 `true`，在 `onClose` 中设为 `false`：
 ```java
-if (connected) {
-    client.sendMessage("data");
-}
+client.options().connectTimeout(5000).readBufferSize(8192);
+client.options().addHeader("User-Agent", "Feat-WebSocket-Client");
 ```
 
-**程序不退出**
+| 目标 | 调用方式 |
+| --- | --- |
+| 调试连接 | `client.options().debug(true)` |
+| 握手鉴权 | `client.options().addHeader("Authorization", "Bearer " + token)` |
+| HTTP 代理 | `client.options().proxy("proxy.example.com", 8080)` |
+| 复用应用的异步通道组 | `client.options().group(group)` |
 
-WebSocket 是长连接，需要手动关闭：
-```java
-// 关闭连接（发送正常关闭帧）
-client.close();
-```
+## 消息收发
 
+| 消息类型 | 发送 | 接收时重写 |
+| --- | --- | --- |
+| 文本 | `client.sendMessage(text)` | `onMessage(WebSocketClient client, String text)` |
+| 二进制 | `client.sendBinary(bytes)` | `onMessage(WebSocketClient client, byte[] bytes)` |
 
+两种发送方法都可能抛出 `IOException`。上面的服务端只回显文本，测试二进制时还需实现 `handleBinaryMessage`。
+
+## 生命周期管理
+
+| 现象 | 如何处理 |
+| --- | --- |
+| `connect` 直接抛异常 | 检查主机、端口、代理和 TLS 配置，在调用处处理异常 |
+| 握手返回 HTTP 101 | 进入 `onOpen`，可以开始发消息 |
+| 握手返回其他状态码 | 进入 `onClose`，关闭原因为 `CloseReason.WRONG_CODE`。用 `response.statusCode()` 检查路径、鉴权和代理升级配置 |
+| 消息处理抛出异常 | 在 `onError` 记录异常，并决定是否关闭连接 |
+| 收到对端关闭帧 | 在 `onClose` 读取关闭原因，停止发送 |
+| 网络突然中断 | 可能收不到 `onClose`。为业务请求设置等待上限，长连接按业务需要检测存活 |
+
+### 手动关闭连接
+
+调用 `client.close()` 发送正常关闭帧并关闭底层客户端。当前没有 `close(code, reason)` 重载。主动关闭时直接清理本地状态，避免等待对端回调。
+
+### 实现重连
+
+客户端没有内置自动重连。旧会话仍有效时，再次调用 `connect` 会直接返回。
+
+1. 先区分主动退出和意外断开。主动退出时取消待执行的重连任务。
+2. 意外断开时清理旧连接，确保同一时间只有一个重连任务。
+3. 用应用的调度器按退避间隔重试，限制重试次数。在新的 `onOpen` 中恢复订阅，避免在回调线程里 `sleep`。
+
+## 关闭码说明
+
+| 代码 | 名称 | 说明 |
+|-----|------|------|
+| 1000 | Normal Closure | 正常关闭 |
+| 1001 | Going Away | 服务端或客户端离开 |
+| 1002 | Protocol Error | 协议错误 |
+| 1006 | Abnormal Closure | 异常关闭（连接意外断开） |
+| 1009 | Message Too Big | 消息太大 |
+| 1011 | Internal Error | 服务端内部错误 |
