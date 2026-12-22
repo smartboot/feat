@@ -1,153 +1,105 @@
 ---
 title: HTTP 接口与响应
-description: 从路由声明、请求参数绑定到响应序列化，完整理解 Feat Cloud 的 HTTP 请求处理过程
-sidebar:
-  order: 2
----
+description: 从路由声明、请求参数绑定到响应序列化，完整理解 ## 从一个接口开始
 
-Feat Cloud 的 HTTP 开发可以从一个简单的约定开始：用 `@Controller` 声明控制器，用 `@RequestMapping` 声明接口。请求进入方法后，参数由框架绑定；方法返回后，结果再被写入 HTTP 响应。
-
-这一章把请求的入口和出口放在一起讲。因为对业务开发者来说，它们本来就是同一条链路：**客户端发来什么，业务方法如何接收，方法返回什么，客户端最终得到什么。**
-
-## 从一个接口开始
-
-下面是一个最小控制器。访问 `/users/hello` 时，Feat Cloud 会调用 `hello()` 并返回文本。
+在[快速开始](/feat/cloud/)项目中添加以下类。`@Controller("users")` 提供路径前缀，`@RequestMapping` 指定方法路径和 HTTP 方法。
 
 ```java title="UserController.java"
 package com.example.controller;
 
 import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.Param;
+import tech.smartboot.feat.cloud.annotation.PathParam;
 import tech.smartboot.feat.cloud.annotation.RequestMapping;
 import tech.smartboot.feat.cloud.annotation.RequestMethod;
 
 @Controller("users")
 public class UserController {
+    @RequestMapping(value = "/search", method = RequestMethod.GET)
+    public String search(@Param("keyword") String keyword, @Param("page") Integer page) {
+        return keyword + " page=" + (page == null ? 1 : page);
+    }
 
-    @RequestMapping(value = "/hello", method = RequestMethod.GET)
-    public String hello() {
-        return "hello controller";
+    @RequestMapping(value = "/id/:userId", method = RequestMethod.GET)
+    public String detail(@PathParam("userId") String id) {
+        return "id=" + id;
+    }
+
+    @RequestMapping(value = "/name", method = RequestMethod.POST)
+    public String name(@Param("username") String username) {
+        return "name=" + username;
     }
 }
 ```
 
-启动应用后，可以在控制台看到路由注册信息：
-
-```text
-Feat Router:
- |-> /users/hello ==> UserController@hello
-```
-
-验证接口：
+执行 `mvn clean compile`，启动应用。以下命令在同一 Bash 终端执行，行尾注释为预期正文。
 
 ```bash
-curl -i http://localhost:8080/users/hello
+base=http://localhost:8080/users
+curl -sS "$base/search?keyword=feat"    # feat page=1
+curl -sS "$base/id/42"                  # id=42
+curl -sS -d 'username=Bob' "$base/name" # name=Bob
+curl -sS -H 'Content-Type: application/json' \
+  -d '{"username":"Bob"}' "$base/name"  # name=Bob
 ```
-
-`@Controller` 的 `value` 是控制器下所有接口的路径前缀。比如控制器路径为 `api/v1`、方法路径为 `/users`，最终路径就是 `/api/v1/users`。控制器路径为空时，方法路径就是完整路径。
 
 ## 接收请求
 
-一个业务接口通常需要处理三类输入：查询参数、路径参数和请求体。
+| 输入 | 方法参数 | 按什么取值 |
+| --- | --- | --- |
+| 查询串或 URL 编码表单 | `@Param("keyword") String keyword` | 请求参数名 |
+| 路径中的一段 | `@PathParam("userId") String id` | 路由占位符名 |
+| JSON 中的单个字段 | `@Param("username") String username` | JSON 字段名 |
+| 整个 JSON 对象 | `User user` | 自定义类型的属性 |
 
 ### 查询参数与表单参数
 
-使用 `@Param` 从请求参数中取值：
+`@Param` 省略名称时使用 Java 形参名。显式指定名称可以避免重命名形参时改变接口契约。上面的两个 POST 请求通过 `Content-Type` 区分表单和 JSON。
 
-```java
-@RequestMapping(value = "/search", method = RequestMethod.GET)
-public String search(@Param("keyword") String keyword,
-                     @Param("page") Integer page) {
-    int currentPage = page == null ? 1 : page;
-    return "搜索: " + keyword + ", 页码: " + currentPage;
-}
-```
-
-请求：
-
-```bash
-curl "http://localhost:8080/users/search?keyword=feat&page=1"
-```
-
-当请求的 `Content-Type` 不是 JSON 时，`@Param` 从 URL 查询参数或表单参数中取值；当请求使用 `application/json` 时，它从 JSON 对象中读取对应字段。因此，同一个注解也可以用于表单和 JSON 请求体。
-
-可能缺失的参数建议使用 `Integer`、`Long`、`Boolean` 等包装类型。若使用 `int` 这类基本类型，缺失参数返回的 `null` 在拆箱时可能触发 `NullPointerException`。
+可选数值使用 `Integer`、`Long` 等包装类型，在方法内处理 `null`。直接使用 `int` 时，缺失值可能在进入方法前因拆箱抛出 `NullPointerException`。
 
 ### 路径参数
 
-路径中的动态部分使用 `@PathParam` 接收：
+Cloud 支持 `/:userId` 和 `/{userId}`。形参叫 `id` 时，注解仍写占位符名 `userId`。
 
-```java
-@RequestMapping(value = "/:userId", method = RequestMethod.GET)
-public String getUser(@PathParam("userId") String userId) {
-    return "用户ID: " + userId;
-}
-```
-
-Feat Cloud 支持冒号和花括号两种路径写法：
-
-- `/:userId`
-- `/{userId}`
-
-两种形式等价。路径参数目前支持 `String`、`int` / `Integer` 和 `long` / `Long`；数值转换失败时使用 `0` 作为默认值，其他类型暂不支持。
+支持 `String`、`int` / `Integer`、`long` / `Long`。数值转换失败时使用 0 兜底。若要区分非法输入和合法的 0，先接收字符串再校验。
 
 ### JSON 请求体
 
-创建或更新资源时，通常把数据放在 JSON 请求体中。Controller 方法可以直接声明一个自定义 POJO 参数，不需要额外注解：
+将以下类与控制器放在同一个包中。接收完整 JSON 对象时使用一个未标注的对象参数，避免与字段级 `@Param` 混用。
 
-```java
+```java title="User.java"
+package com.example.controller;
+
 public class User {
     private String username;
-    private String role;
 
     public String getUsername() { return username; }
     public void setUsername(String username) { this.username = username; }
-
-    public String getRole() { return role; }
-    public void setRole(String role) { this.role = role; }
 }
 ```
 
+将下列方法加入 `UserController`，重新编译并启动应用。
+
 ```java
-@RequestMapping(value = "/", method = RequestMethod.POST)
+@RequestMapping(value = "/create", method = RequestMethod.POST)
 public String create(User user) {
     return "created user: " + user.getUsername();
 }
 ```
 
-调用时需要带上 `Content-Type: application/json`：
-
 ```bash
-curl -X POST http://localhost:8080/users/ \
-  -H 'Content-Type: application/json' \
-  -d '{"username":"Bob","role":"admin"}'
+curl -sS http://localhost:8080/users/create \
+  -H 'Content-Type: application/json' -d '{"username":"Bob"}'
 ```
+
+预期正文为 `created user: Bob`。绑定失败时先检查请求类型、字段拼写和 setter。
 
 ### HTTP 方法
 
-`RequestMethod` 支持 GET、HEAD、POST、PUT、PATCH、DELETE、OPTIONS 和 TRACE。
-
-`@RequestMapping.method` 默认为空数组。**不指定 method 时，路由不限制 HTTP 方法。** 如果接口只应该响应某一种或几种请求方法，请显式声明：
-
-```java
-@RequestMapping(value = "/", method = RequestMethod.GET)
-public String list() {
-    return "list users";
-}
-
-@RequestMapping(value = "/", method = RequestMethod.POST)
-public String create(User user) {
-    return "created user: " + user.getUsername();
-}
-
-@RequestMapping(value = "/:id", method = RequestMethod.DELETE)
-public String delete(@PathParam("id") String id) {
-    return "deleted user: " + id;
-}
-```
+`RequestMethod` 支持 GET、HEAD、POST、PUT、PATCH、DELETE、OPTIONS 和 TRACE。省略 `method` 时不限制请求方法。允许多种方法时可写 `method = {RequestMethod.GET, RequestMethod.POST}`。
 
 ## 返回响应
-
-请求参数解决的是输入问题。接下来要看 Controller 返回值如何变成 HTTP 响应。
 
 ### 文本、对象与集合
 
@@ -227,11 +179,7 @@ public RestResult<User> getUser(@PathParam("username") String username) {
 
 ## 编译期生成与序列化
 
-Feat Cloud 不会在每次请求到来时重新扫描 Controller 注解。编译阶段，注解处理器会解析 Controller、请求映射和方法签名，生成 `CloudService` 实现类；应用启动时再加载生成结果并注册路由。
-
-返回值的处理也遵循相同思路。对于结构明确的类型，编译期可以生成字段访问和写出代码。可以把它理解为：你编写业务返回值，框架提前替你生成“如何把它写入响应流”的样板代码。
-
-常见类型的处理方式如下：
+[AOT 处理器](/feat/cloud/runtime/)根据声明的返回类型生成响应写入代码。
 
 | 返回类型 / 字段类型 | 处理方式 |
 |---|---|
