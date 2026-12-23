@@ -106,6 +106,9 @@ export const sidebar = [
     label: '技术参考',
     collapsed: true,
     items: [
+      page('reference/annotations', 'Cloud 注解速查'),
+      page('reference/configuration', 'Cloud 配置项速查'),
+      page('reference/api-limits', 'API 使用限制'),
       page('server/http-constants', 'HTTP 状态码与 Header 常量'),
       page('appendix/benchmark', '性能测试'),
       page('guides/version_history', '版本历史'),

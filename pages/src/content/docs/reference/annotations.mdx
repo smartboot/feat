@@ -1,0 +1,58 @@
+---
+title: Feat Cloud 注解速查
+description: 按 Java 包查找注解、允许的标注位置、必填成员和默认值。
+---
+
+先选包，再看成员。没有 `default` 的成员必须显式赋值。表中的 `TYPE` 表示类型，`METHOD` 表示方法，`FIELD` 表示字段，`PARAMETER` 表示参数，`ANNOTATION_TYPE` 表示注解类型。Java 允许的标注位置与 AOT 支持的用法需同时满足。
+
+| 目标 | 用法与限制 |
+|---|---|
+| [映射 HTTP 接口](/feat/cloud/http/) | 类上用 `@Controller("tasks")`，方法上用 `@RequestMapping(value = "/:id", method = RequestMethod.GET)`。省略 method 不限制请求方法 |
+| [装配依赖](/feat/cloud/bean/) | `@Autowired` 放在字段上，按 Bean 名称匹配。提供同名、同类型 setter |
+| [读取配置](/feat/reference/configuration/) | `@Value("${app.name}")` 读取 YAML 路径，`@Value("app.name")` 注入字面量 |
+| [拦截方法](/feat/cloud/interceptor/) | 直接绑定用 `@Interceptors`，定义自有触发注解用 `@InterceptorBinding` |
+| [发布 MCP 工具](/feat/cloud/mcp/) | 参数使用 `annotation.mcp.Param`，避免误导入 HTTP 的同名注解或 MyBatis 的 `Param` |
+
+以下清单随官网构建从 master 源码提取。使用已发布版本时，请核对[版本历史](/feat/guides/version_history/)和项目实际依赖。
+
+{/* generated:start */}
+
+## 应用与 HTTP
+
+`tech.smartboot.feat.cloud.annotation`
+
+| 注解与源码 | 标注位置 | 成员声明与默认值 |
+|---|---|---|
+| [@Autowired](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Autowired.java) | `FIELD` | 无 |
+| [@Bean](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Bean.java) | `TYPE, METHOD` | `String value() default ""` · `int order() default Byte.MAX_VALUE` |
+| [@Controller](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Controller.java) | `TYPE` | `String value() default ""` · `boolean gzip() default false` · `int gzipThreshold() default 256` |
+| [@InterceptorMapping](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/InterceptorMapping.java) | `METHOD` | `String[] value() default ""` |
+| [@Param](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Param.java) | `PARAMETER` | `String value() default ""` |
+| [@PathParam](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/PathParam.java) | `PARAMETER` | `String value()` |
+| [@PostConstruct](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/PostConstruct.java) | `METHOD` | 无 |
+| [@PreDestroy](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/PreDestroy.java) | `METHOD` | 无 |
+| [@RequestMapping](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/RequestMapping.java) | `METHOD` | `String value() default ""` · `RequestMethod[] method() default {}` |
+| [@Value](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Value.java) | `FIELD` | `String value() default ""` |
+
+## 方法拦截
+
+`tech.smartboot.feat.cloud.annotation.interceptor`
+
+| 注解与源码 | 标注位置 | 成员声明与默认值 |
+|---|---|---|
+| [@InterceptorBinding](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/interceptor/InterceptorBinding.java) | `ANNOTATION_TYPE` | `Class<? extends MethodInterceptor> value()` |
+| [@Interceptors](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/interceptor/Interceptors.java) | `TYPE, METHOD` | `Class<?>[] value()` |
+
+## MCP
+
+`tech.smartboot.feat.cloud.annotation.mcp`
+
+| 注解与源码 | 标注位置 | 成员声明与默认值 |
+|---|---|---|
+| [@McpEndpoint](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/McpEndpoint.java) | `TYPE` | `String name() default "feat-mcp-server"` · `String title() default "Feat MCP Server"` · `String version() default Feat.VERSION` · `String streamableEndpoint()` · `boolean resourceEnable() default true` · `boolean toolEnable() default true` · `boolean promptsEnable() default true` · `boolean loggingEnable() default true` |
+| [@Param](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Param.java) | `PARAMETER` | `boolean required()` · `String description() default ""` |
+| [@Prompt](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Prompt.java) | `METHOD` | `String name()` · `String description() default ""` · `PromptType type()` · `RoleEnum role() default RoleEnum.User` · `String mimeType() default ""` |
+| [@Resource](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Resource.java) | `METHOD` | `String uri()` · `String name()` · `String description() default ""` · `boolean isText() default true` · `String mimeType() default ""` |
+| [@Tool](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Tool.java) | `METHOD` | `String name() default ""` · `String description() default ""` |
+
+{/* generated:end */}

@@ -5,12 +5,18 @@ on:
     branches: [master]
     paths:
       - 'pages/**'
+      - 'feat-cloud-aot/src/main/java/**'
+      - 'feat-core/src/main/java/**'
+      - 'feat-ai/src/main/java/**'
       - 'AGENTS.md'
       - '.github/workflows/pages.yml'
   pull_request:
     branches: [master]
     paths:
       - 'pages/**'
+      - 'feat-cloud-aot/src/main/java/**'
+      - 'feat-core/src/main/java/**'
+      - 'feat-ai/src/main/java/**'
       - 'AGENTS.md'
       - '.github/workflows/pages.yml'
   workflow_dispatch:

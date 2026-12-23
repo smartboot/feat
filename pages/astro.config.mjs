@@ -101,8 +101,8 @@ export default defineConfig({
                         },
                         {
                             label: '技术参考',
-                            description: '性能测试、版本与其他参考资料',
-                            paths: ['appendix/**'],
+                            description: '注解、配置项、API 使用限制、HTTP 常量与性能测试',
+                            paths: ['reference/**', 'appendix/**', 'server/http-constants', 'server/http-constants.mdx'],
                         },
                     ],
                 }),

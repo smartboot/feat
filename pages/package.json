@@ -3,10 +3,13 @@
   "type": "module",
   "version": "0.0.1",
   "scripts": {
+    "reference": "node scripts/reference.mjs",
+    "predev": "npm run reference",
+    "prestart": "npm run reference",
     "dev": "astro dev",
     "start": "astro dev",
     "check:docs": "node scripts/check-docs.mjs",
-    "build": "npm run check:docs && astro build && node scripts/check-docs.mjs --dist",
+    "build": "npm run reference && npm run check:docs && astro build && node scripts/check-docs.mjs --dist",
     "preview": "astro preview",
     "astro": "astro"
   },

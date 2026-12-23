@@ -1,0 +1,71 @@
+---
+title: Feat API 使用限制
+description: 按常见编译错误和运行时行为检查 Cloud、Core 与 AI 调用方式。
+---
+
+## 编写代码前先检查
+
+| 场景 | 约束与正确用法 |
+|---|---|
+| [路径参数](/feat/cloud/http/) | `@PathParam` 支持 String、int/Integer、long/Long。数值转换失败可能得到 0，需要业务校验 |
+| [状态码](/feat/server/http-constants/) | `ctx.Response.setHttpStatus(HttpStatus.CREATED)` 或传入整数和原因短语。没有单整数重载。业务失败与 HTTP 状态分别断言 |
+| [服务端请求](/feat/server/router/) | HttpHandler 接收 HttpRequest，通过 `request.getResponse()` 写响应。RouterHandler 接收 Context，使用 `ctx.Response` |
+| [客户端正文](/feat/client/http_client/) | `rest` 返回 HttpRest，不能直接调用 HttpPost 专有的 postJson。先设置请求头再写正文 |
+| [数据库事务](/feat/cloud/mybatis/) | 注入的 Mapper 每次调用自动提交。多步事务从同一个手动会话获取 Mapper，异常应穿出事务边界 |
+| [多轮对话](/feat/ai/chat/) | 历史消息列表使用 `model.chat(history, null)`。文本加工具有多个重载，无工具的单条文本用 `model.chat(text)` |
+| [流式响应](/feat/ai/chat/) | 限时等待不会自动取消底层请求。超时后对原始 Future 调用 `cancel(true)`，收到部分文本不代表完整结束 |
+
+下方按类列出选定方法的返回类型和参数，省略修饰符与方法体。
+
+以下清单随官网构建从 master 源码提取。使用已发布版本时，请核对[版本历史](/feat/guides/version_history/)和项目实际依赖。
+
+{/* generated:start */}
+
+## HttpResponse
+
+[tech.smartboot.feat.core.server](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpResponse.java)
+
+```java
+void setHttpStatus(HttpStatus httpStatus);
+void setHttpStatus(int httpStatus, String reasonPhrase);
+void setHeader(String name, String value);
+void setHeader(HeaderName name, String value);
+```
+
+## HttpRequest
+
+[tech.smartboot.feat.core.server](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpRequest.java)
+
+```java
+String getHeader(String headName);
+String getHeader(HeaderName headName);
+```
+
+## HttpClient
+
+[tech.smartboot.feat.core.client](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/client/HttpClient.java)
+
+```java
+HttpRest rest(String method);
+HttpRest rest(String method, String uri);
+HttpPost post(String uri);
+HttpPost post();
+```
+
+## ChatModel
+
+[tech.smartboot.feat.ai.chat](https://github.com/smartboot/feat/blob/master/feat-ai/src/main/java/tech/smartboot/feat/ai/chat/ChatModel.java)
+
+```java
+CompletableFuture<ChatResponse> chat(String content);
+CompletableFuture<ChatResponse> chat(Message message);
+CompletableFuture<ChatResponse> chat(String content, List<Tool> tools);
+CompletableFuture<ChatResponse> chat(String content, Tool tool);
+CompletableFuture<ChatResponse> chat(List<Message> messages, List<Tool> tools);
+CompletableFuture<ChatResponse> chatStream(String content, ChatStreamListener consumer);
+CompletableFuture<ChatResponse> chatStream(String content, Tool tool, ChatStreamListener consumer);
+CompletableFuture<ChatResponse> chatStream(String content, List<Tool> tools, ChatStreamListener consumer);
+CompletableFuture<ChatResponse> chatStream(List<Message> messages, List<Tool> tools, ChatStreamListener consumer);
+```
+
+{/* generated:end */}
