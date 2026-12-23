@@ -1,0 +1,30 @@
+name: 文档任务应用验收
+on:
+  push:
+    branches: [master, docs/task-app-evaluation]
+    paths:
+      - 'pages/examples/task-app/**'
+      - '.github/workflows/docs-task-app.yml'
+  pull_request:
+    paths:
+      - 'pages/examples/task-app/**'
+      - '.github/workflows/docs-task-app.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: pages/examples/task-app
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python3 verify.py
+        working-directory: pages/examples/task-app
