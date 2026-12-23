@@ -24,10 +24,7 @@
           <a class="primary" href="/feat/cloud/">快速开始 <span>→</span></a>
           <a class="outline" href="/feat/guides/"><svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="1.6" aria-hidden="true"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>阅读文档</a>
         </div>
-        <a class="ai-proof" href="https://github.com/smartboot/feat/actions/runs/51413162608">
-          <span class="proof-title">AI 编程盲测 <span aria-hidden="true">↗</span></span>
-          <span>两款模型仅凭官网文档独立开发便签应用，<span class="proof-result">均通过 <strong>24/24</strong> 项接口验收。</span></span>
-        </a>
+        <p class="ai-note"><strong>AI 编程友好</strong> · 仅凭官方文档，AI 即可独立开发完整应用。</p>
       </div>
       <div class="orbit" role="group" aria-label="探索 Feat 模块">
         <div class="moving">
@@ -494,17 +491,13 @@
   h1 {font-size:clamp(58px,5.65vw,84px);line-height:1.15;letter-spacing:-.04em;margin:21px 0 22px}
   em {font-style:normal;color:#ff9953;background:linear-gradient(105deg,#ffba79,#ff7835);background-clip:text;-webkit-text-fill-color:transparent}
   .lead {font-size:clamp(16px,1.26vw,18px);color:#bab9bc;line-height:1.9}
-  .ai-proof {
-    display:grid; gap:3px; width:fit-content; max-width:min(100%, 32rem);
-    margin-top:24px; font-size:14px; color:#c0bdba; text-wrap:pretty;
+  .ai-note {
+    max-width:min(100%, 32rem); margin:24px 0 0;
+    font-size:14px; color:#c0bdba; text-wrap:pretty;
   }
-  .proof-title {color:var(--accent);font-weight:600}
-  .proof-title span {display:inline-block;margin-left:3px}
-  .proof-result {white-space:nowrap}
-  .ai-proof strong {color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}
-  .ai-proof:hover .proof-title {text-decoration:underline;text-underline-offset:4px}
+  .ai-note strong {color:var(--accent);font-weight:600}
   @media(min-width:801px) and (max-width:1180px) {
-    .ai-proof {max-width:39vw}
+    .ai-note {max-width:39vw}
   }
   .actions {gap:16px;margin-top:34px}
   .actions a,.end a {gap:11px;justify-content:center;border-radius:10px;padding:0 24px;height:50px;font-weight:600}
