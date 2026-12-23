@@ -59,7 +59,7 @@ for (const [route, { source, path }] of docs) {
 const page = route => docs.get(route)?.source ?? ''
 const agents = ['../AGENTS.md', 'public/feat-cloud-AGENTS.md']
 const inputs = [...docs.values(), ...agents.map(path => ({ path, source: read(path) }))]
-const assets = new Set(['llms.txt', 'llms-full.txt', 'llms-small.txt', 'feat-cloud-AGENTS.md'])
+const assets = new Set(['hello-cloud.zip', 'llms.txt', 'llms-full.txt', 'llms-small.txt', 'feat-cloud-AGENTS.md'])
 for (const { path, source } of inputs) {
   // Ignore literal URLs and intentional counterexamples in fenced code.
   const prose = source.replace(/^\x60{3}[^\n]*\n[\s\S]*?^\x60{3}\s*$/gm, '')
@@ -99,6 +99,14 @@ for (const artifact of ['feat-cloud', 'feat-cloud-starter']) {
 }
 const route = cloud.match(/@RequestMapping\("([^"]+)"\)/)?.[1]
 const body = cloud.match(/return "([^"]+)";/)?.[1]
+const home = read('src/components/FeatHomePage.astro').split('id="sample-0"')[1]?.split('</article>')[0] ?? ''
+const bootstrap = cloud.match(/\x60{3}java title="Bootstrap.java"\n([\s\S]*?)\n\x60{3}/)?.[1]
+const homeCode = home.match(/<code is:raw>([\s\S]*?)<\/code>/)?.[1].replace(/<[^>]+>/g, '')
+check(bootstrap && homeCode === bootstrap && home.includes('GET ' + route + '<span>200 OK · ' + body + '</span>'),
+  'Homepage Cloud example differs from the quick start')
+for (const path of ['cloud', 'building/first-business-application', 'cloud/mybatis']) {
+  check(page(path).includes('\nmvn clean compile exec:exec\n'), path + ': check quick start command')
+}
 const test = page('practices/testing').split('title="CloudApiTest.java"')[1] ?? ''
 check(route && body && test.includes('.get("' + route + '")') &&
   test.includes('assertEquals("' + body + '", response.body())'), 'CloudApiTest differs from Cloud quick start')

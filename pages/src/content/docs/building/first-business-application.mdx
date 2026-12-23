@@ -212,30 +212,13 @@ Controller 只负责请求绑定和响应包装，业务操作留在 Service。�
 
 ## 启动应用
 
-沿用快速开始时，保留已有的 `com.example.tasks.Bootstrap` 即可。这样 `/hello` 和 `/tasks` 可以共存，[CloudApiTest](/feat/practices/testing/) 仍能验证原来的路由。
+保留快速开始的 `com.example.tasks.Bootstrap`，不要再创建启动类。停止旧进程，在 `pom.xml` 所在目录重新运行：
 
-只有从空项目开始、无需 `/hello` 时，才创建下面的启动类。两个同名类不能同时放入工程。
-
-<details>
-<summary>Bootstrap.java · 仅新建独立工程时使用</summary>
-
-```java title="Bootstrap.java"
-package com.example.tasks;
-
-import tech.smartboot.feat.cloud.FeatCloud;
-import tech.smartboot.feat.cloud.annotation.Bean;
-
-@Bean
-public class Bootstrap {
-    public static void main(String[] args) {
-        FeatCloud.cloudServer().listen();
-    }
-}
+```bash
+mvn clean compile exec:exec
 ```
 
-</details>
-
-先停止占用 8080 的旧进程。使用 IDE 时，执行 `mvn clean compile` 后运行 `Bootstrap.main()`。使用 Bash 时，重新执行[快速开始](/feat/cloud/)中的编译和启动两条命令。修改注解或编译期配置后也要重新构建，才能更新生成的路由。
+修改注解或编译期配置后也要重新运行这条命令。访问 `/hello` 仍会得到 `hello Feat Cloud`，[CloudApiTest](/feat/practices/testing/) 可以继续验证这条路由。
 
 ## 验证这条业务链路
 

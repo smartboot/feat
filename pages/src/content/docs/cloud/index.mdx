@@ -11,15 +11,23 @@ sidebar:
   hidden: true
 ---
 
-本页只创建两个文件。运行后，浏览器访问 [http://localhost:8080/hello](http://localhost:8080/hello) 会看到 `hello Feat Cloud`。无需数据库、模型密钥或外置 Web 容器。
+用两个文件启动第一个 HTTP 接口。推荐 **JDK 17、Maven 3.6.3+**，请留出 8080 端口。企业使用前请确认 [Cloud 授权](/feat/sponsors/)。
 
-准备 [JDK 8+ 和 Maven 3.6+](/feat/guides/system-requirements/)，确认 8080 端口空闲。企业使用前请确认[Cloud 授权](/feat/sponsors/)。
+**[下载示例工程（ZIP）](/feat/hello-cloud.zip)**，解压后进入 `hello-cloud` 目录，直接跳到[第 3 步](#3-运行应用)。也可以从空目录开始。
 
-如果准备跟完[任务应用路线](/feat/building/)，建议直接使用验收环境的 JDK 17。先运行 `javac -version` 和 `mvn -v`，确认编译器可用，Maven 使用预期的 JDK。只安装 Java 运行时无法完成编译。
+<details>
+<summary>检查开发环境</summary>
 
-## 1. 添加依赖
+执行 `javac -version` 和 `mvn -v`，确认已安装完整 JDK，Maven 使用预期的 Java 版本。[系统要求](/feat/guides/system-requirements/)介绍了其他版本和环境变量。跟随任务应用路线时建议使用 JDK 17。
 
-在空目录中创建 `pom.xml`。后续命令都在该目录执行。已有项目只需合并属性和依赖，保持两个 Feat 模块版本一致。
+</details>
+
+## 1. 创建 Maven 工程
+
+在空目录中创建 `pom.xml`。
+
+<details>
+<summary>pom.xml · 展开复制完整配置</summary>
 
 ```xml title="pom.xml"
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -47,14 +55,33 @@ sidebar:
         <scope>provided</scope>
     </dependency>
   </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <executable>java</executable>
+          <arguments>
+            <argument>-cp</argument>
+            <classpath/>
+            <argument>com.example.tasks.Bootstrap</argument>
+          </arguments>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
 </project>
 ```
 
-`feat-cloud` 提供运行期能力；`feat-cloud-starter` 在编译期生成路由和装配代码。版本号见 [Maven Central](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。
+`feat-cloud` 提供运行期能力，`feat-cloud-starter` 在编译期生成路由与装配代码。两者使用[同一发布版本](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。已有工程请合并属性、依赖和插件，避免重复创建 `build`。
 
-## 2. 创建第一个接口
+</details>
 
-创建 `src/main/java/com/example/tasks/Bootstrap.java`：
+## 2. 编写第一个接口
+
+创建 `src/main/java/com/example/tasks/Bootstrap.java`。
 
 ```java title="Bootstrap.java"
 package com.example.tasks;
@@ -77,24 +104,27 @@ public class Bootstrap {
 }
 ```
 
-## 3. 编译并启动
+## 3. 运行应用
 
-任选一种启动方式。服务运行期间保持进程开启。
-
-**使用 IDE**：以 Maven 工程打开项目，执行 `mvn clean compile`，再运行 `com.example.tasks.Bootstrap.main()`。
-
-**使用 Bash**：在项目根目录依次执行以下命令。
+在 `pom.xml` 所在目录执行以下命令，保持终端开启。
 
 ```bash
-mvn clean compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
-java -cp "target/classes:$(cat target/cp.txt)" com.example.tasks.Bootstrap
+mvn clean compile exec:exec
 ```
 
-修改依赖或执行 `mvn clean` 后，重新执行上面两条命令。`clean` 会删除 `target/cp.txt`，单独执行 `mvn compile` 不会重建它。
+打开 [http://localhost:8080/hello](http://localhost:8080/hello)，看到 **`hello Feat Cloud`** 就成功了。按 `Ctrl+C` 停止服务。
 
-## 4. 验证响应
+<details>
+<summary>在 IntelliJ IDEA 中运行</summary>
 
-另开终端发起请求，预期状态为 `200`，正文为 `hello Feat Cloud`。
+以 Maven 工程打开项目，执行 `mvn clean compile`，再运行 `com.example.tasks.Bootstrap.main()`。修改注解或依赖后，停止旧进程并重新编译。
+
+</details>
+
+<details>
+<summary>验证响应与排查启动问题</summary>
+
+另开终端执行以下命令，预期状态为 `200`，正文为 `hello Feat Cloud`。
 
 ```bash
 curl -i http://localhost:8080/hello
@@ -103,9 +133,9 @@ curl -i http://localhost:8080/hello
 | 遇到的问题 | 先检查 |
 |---|---|
 | 连接被拒绝 | 启动进程是否退出，8080 是否被其他服务占用 |
-| 返回 404 | 启动日志中查找 `/hello`。未注册时检查 `target/generated-sources/annotations/` 下的服务类、注解处理设置和 starter 依赖 |
+| 返回 404 | 根路径 `/` 没有注册，请访问 `/hello`。若仍失败，在启动日志中查找 `/hello`。未注册时检查 `target/generated-sources/annotations/` 下的服务类、注解处理设置和 starter 依赖 |
 | 修改后仍返回旧内容 | 停止旧进程，重新执行第 3 步。只重启旧产物不会更新生成代码 |
 
-## 接下来
+</details>
 
-保留这两个文件，继续[构建任务管理接口](/feat/building/first-business-application/)。新接口与 `/hello` 可以共用一个启动类。若只想修改入参和返回值，直接查[HTTP 接口与响应](/feat/cloud/http/)。
+保留这两个文件，继续[构建任务管理接口](/feat/building/first-business-application/)。只想修改参数或返回值时，查看 [HTTP 接口与响应](/feat/cloud/http/)。

@@ -212,11 +212,10 @@ public class TaskService {
 
 ## 重新编译并验证
 
-1. 停掉内存版服务。IDE 用户刷新 Maven 依赖，执行 `mvn clean compile` 后运行 `Bootstrap.main()`。Bash 用户在项目根目录执行以下两条命令，确保运行时包含新增的 MyBatis 和 H2。
+1. 停掉内存版服务，在快速开始工程的根目录重新编译并启动，加载新增的 MyBatis 和 H2 依赖。
 
 ```bash
-mvn clean compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
-java -cp "target/classes:$(cat target/cp.txt)" com.example.tasks.Bootstrap
+mvn clean compile exec:exec
 ```
 
 2. 另开终端创建任务，复制响应中的 `data.id`。这里返回 UUID，不能沿用内存版的 `1`。自定义端口时同步修改请求地址。

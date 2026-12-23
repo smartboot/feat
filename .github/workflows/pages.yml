@@ -45,6 +45,15 @@ jobs:
           node-version: 24
           package-manager: npm
 
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Verify the downloadable Cloud project before deployment
+        working-directory: pages
+        timeout-minutes: 5
+        run: bash scripts/verify-quickstart.sh
+
   deploy:
     if: github.event_name != 'pull_request'
     needs: build

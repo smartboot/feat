@@ -35,7 +35,7 @@ cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
 
 ![](./img/deployment_1.png)
 
-将以下内容合并到 `pom.xml` 的 `project` 下。如果已按[测试实践](/feat/practices/testing/)配置 Surefire，保留该插件，把 Shade 的 `plugin` 追加到同一个 `plugins` 中，`finalName` 放在 `build` 下。示例将产物固定为 `target/app.jar`。
+快速开始工程已有 `build`。保留启动插件和已配置的 [Surefire](/feat/practices/testing/)，把下方 `finalName` 放入现有 `build`，仅将 Shade 的 `plugin` 追加到同一个 `plugins`。没有 `build` 时才复制整个代码块。示例将产物固定为 `target/app.jar`。
 
 ```xml title="pom.xml"
 <build>

@@ -64,7 +64,7 @@
       <div class="editors">
         <article id="sample-0" class="panel editor">
           <div class="file"><span>Bootstrap.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
-          <pre tabindex="0" aria-label="Bootstrap.java"><code is:raw><strong>package</strong> demo;
+          <pre tabindex="0" aria-label="Bootstrap.java"><code is:raw><strong>package</strong> com.example.tasks;
 
 <strong>import</strong> tech.smartboot.feat.cloud.FeatCloud;
 <strong>import</strong> tech.smartboot.feat.cloud.annotation.Controller;
@@ -72,9 +72,10 @@
 
 <b>@Controller</b>
 <strong>public</strong> <strong>class</strong> Bootstrap {
+
 <span data-excerpt>    <b>@RequestMapping</b>(<i>"/hello"</i>)
-    <strong>public</strong> String hello() {
-        <strong>return</strong> <i>"Hello Feat"</i>;
+    <strong>public</strong> String helloWorld() {
+        <strong>return</strong> <i>"hello Feat Cloud"</i>;
     }</span>
 
     <strong>public</strong> <strong>static</strong> <strong>void</strong> main(String[] args) {
@@ -82,7 +83,7 @@
     }
 }</code></pre>
           <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
-          <div class="result">GET /hello<span>200 OK · Hello Feat</span></div>
+          <div class="result">GET /hello<span>200 OK · hello Feat Cloud</span></div>
         </article>
         <article id="sample-1" class="panel editor" hidden>
           <div class="file"><span>HelloServer.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
