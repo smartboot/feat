@@ -143,6 +143,9 @@ public @interface Timed {
 
 `proceed()` 不是自动执行的。如果拦截器直接返回，后续拦截器和目标方法都不会运行。这可以用于权限拒绝、限流、缓存命中或维护模式。
 
+<details>
+<summary>MaintenanceInterceptor.java · 维护期间短路调用</summary>
+
 ```java title="MaintenanceInterceptor.java"
 package com.example.interceptor;
 
@@ -165,6 +168,8 @@ public class MaintenanceInterceptor implements MethodInterceptor {
     }
 }
 ```
+
+</details>
 
 目标方法也使用 `RestResult` 作为返回类型：
 

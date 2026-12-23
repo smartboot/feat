@@ -171,7 +171,10 @@ router.addInterceptors(
 
 ## 处理异步请求
 
-普通的单参数 Lambda 使用同步处理方式。如果希望 Router 处理器自己控制异步完成时机，需要实现 `RouterHandler`，并重写带有 `CompletableFuture` 参数的重载方法：
+单参数 Lambda 返回时自动完成请求。要自己决定完成时机，重写 `RouterHandler` 带 `CompletableFuture` 的方法。
+
+<details>
+<summary>异步处理器与任务提交</summary>
 
 ```java
 import tech.smartboot.feat.router.Context;
@@ -211,15 +214,18 @@ router.route("/report", new RouterHandler() {
 });
 ```
 
-异步处理器与同步 Lambda 的关键差别，不在于是否使用了 `CompletableFuture`，而在于谁负责完成请求：同步默认实现会在处理方法返回后自动完成 Future；重写异步重载后，则由业务代码在响应准备完成时调用 `future.complete(null)`。线程池应由应用统一管理，并在应用关闭时释放。更多异步处理模式见[异步处理](/feat/server/async/)。
+</details>
+
+响应写完后调用 `future.complete(null)`，异常和拒绝分支也要结束请求。线程池由应用统一管理并在关闭时释放，见[异步处理](/feat/server/async/)。
 
 ## 在请求之间保存 Session
 
-HTTP 请求本身是一次性的。如果需要在多个请求之间保存登录状态或少量用户数据，可以使用 Session。
-
-Feat Core Router 通过 `Context#session()` 获取当前请求关联的 Session。默认使用本地内存的 `LocalSessionManager`。
+用 `Context#session()` 保存跨请求的登录状态。默认的 `LocalSessionManager` 只在本进程内保存数据。
 
 ### 创建、读取和失效 Session
+
+<details>
+<summary>登录、读取会话与退出</summary>
 
 ```java
 import tech.smartboot.feat.core.server.Session;
@@ -249,6 +255,8 @@ router.route("/logout", context -> {
     context.Response.write("Logged out");
 });
 ```
+
+</details>
 
 Session 当前提供字符串键值操作：`put`、`get`，以及 `invalidate`、超时设置等方法。
 
@@ -306,6 +314,9 @@ router.setSessionManager(sessionManager);
 
 ## 源码阅读入口
 
+<details>
+<summary>按问题查找 Router 源码</summary>
+
 源码目录为 `feat-core/src/main/java/tech/smartboot/feat/router/`。
 
 | 任务 | 入口 |
@@ -313,6 +324,8 @@ router.setSessionManager(sessionManager);
 | 查看路径如何注册和匹配 | `Router.route`、`NodePath.add`、`NodePath.match` |
 | 核对 HTTP 方法和参数 | `RouterHandlerImpl.getRouterUnit`、`getContext` |
 | 跟踪拦截器和会话 | `Chain.proceed`、`Context.session` |
+
+</details>
 
 ## 下一步：同一路径为什么返回 404？
 

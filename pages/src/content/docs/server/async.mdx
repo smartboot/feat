@@ -30,6 +30,9 @@ sidebar:
 
 按 [Core 快速开始](/feat/server/) 引入 `feat-core`。下面用固定字符串代替查询结果，方便直接验证。实际使用时，把阻塞查询放在 `workers.execute` 的任务中，并给查询设置超时。
 
+<details>
+<summary>AsyncDemo.java · 工作线程、拒绝分支和异常完成</summary>
+
 ```java title="AsyncDemo.java"
 import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.common.HttpStatus;
@@ -77,6 +80,8 @@ public class AsyncDemo implements HttpHandler {
     }
 }
 ```
+
+</details>
 
 启动 `AsyncDemo` 后执行以下命令。正常返回 200，正文为 `Report ready`。示例的两个工作线程都忙且 32 个排队位置已满时，新任务会被拒绝并返回 503。
 

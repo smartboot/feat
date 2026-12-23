@@ -71,6 +71,9 @@ server:
 
 在 Controller 上添加 `@McpEndpoint`，即可定义独立的 MCP 服务名称、版本和访问路径：
 
+<details>
+<summary>UserMcpController.java · 声明独立端点</summary>
+
 ```java title="UserMcpController.java"
 package com.example.tasks;
 
@@ -116,6 +119,8 @@ public class UserMcpController {
 }
 ```
 
+</details>
+
 验证这个 Controller 时，把客户端的 `DEMO_MCP_URL` 改为 `http://127.0.0.1:8080/mcp/user`，重新连接后在工具列表中查找 `findUser`。`userSummary` 和用户字段说明分别属于 Prompt 和 Resource，不会出现在工具列表里。不同的 MCP 能力域可以放在不同 Controller 中，各自使用不同的 `@McpEndpoint`。
 
 `@McpEndpoint` 的能力开关默认开启：Tool、Prompt、Resource 和 Logging。端点路径由必填的 `streamableEndpoint` 指定。
@@ -150,6 +155,9 @@ Prompt 的参数类型比 Tool 更受限；Resource 方法当前只支持无参�
 
 注解适合编译期就能确定的能力。如果工具列表需要在运行时动态变化，例如来自数据库或插件系统，可以在显式 MCP Controller 中注入 `McpServer`，再使用它的注册 API。
 
+<details>
+<summary>DynamicMcpController.java · 动态注册工具</summary>
+
 ```java title="DynamicMcpController.java"
 package com.example.tasks;
 
@@ -177,6 +185,8 @@ public class DynamicMcpController {
     }
 }
 ```
+
+</details>
 
 动态注册时需要在初始化阶段显式设置端点路径和服务信息，并启用对应能力（`toolEnable()`、`promptsEnable()` 或 `resourceEnable()`），再调用 `addTool`、`addPrompt` 或 `addResource`。注册时机、重复名称处理和动态更新策略由应用负责。
 

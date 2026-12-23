@@ -37,6 +37,9 @@ public class MemoryApiDemo {
 
 按 [Agent 与工具](/feat/ai/agent/) 配置支持流式响应的模型。两轮调用复用同一个 Agent，观察第二轮能否召回任务编号。模型回答受检索阈值和生成结果影响，存取测试以上面的程序为准。
 
+<details>
+<summary>MemoryDemo.java · 验证两轮对话的记忆</summary>
+
 ```java title="MemoryDemo.java"
 import tech.smartboot.feat.ai.FeatAI;
 import tech.smartboot.feat.ai.agent.FeatAgent;
@@ -62,6 +65,8 @@ public class MemoryDemo {
     }
 }
 ```
+
+</details>
 
 | 要控制的行为 | 设置或调用 |
 |---|---|

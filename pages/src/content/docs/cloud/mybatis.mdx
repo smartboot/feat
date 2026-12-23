@@ -111,6 +111,9 @@ CREATE TABLE IF NOT EXISTS task_info (
 
 在 `src/main/java/com/example/tasks/mapper` 下创建 `TaskMapper.java`：
 
+<details>
+<summary>mapper/TaskMapper.java · 查询和写入 SQL</summary>
+
 ```java title="mapper/TaskMapper.java"
 package com.example.tasks.mapper;
 
@@ -144,6 +147,8 @@ public interface TaskMapper {
 }
 ```
 
+</details>
+
 Mapper 仍然是标准 MyBatis 接口：用注解或 XML 描述 SQL，由 MyBatis 执行。Feat Cloud 不会替你改写 SQL，也不要求你换成另一套数据访问 API。
 
 `@Mapper` 标记接口，`mybatis-config.xml` 中的 `<package>` 指定 Mapper 所在包。编译期生成的接入代码会把 Mapper 包装成 Feat Cloud 可以管理和注入的 Bean。
@@ -151,6 +156,9 @@ Mapper 仍然是标准 MyBatis 接口：用注解或 XML 描述 SQL，由 MyBati
 ## 替换 Service 的存储实现
 
 回到前一篇的 `TaskService`。删除原来的 `ConcurrentHashMap` 和 `AtomicLong`，改为注入 `TaskMapper`：
+
+<details>
+<summary>service/TaskService.java · 替换内存版 Service</summary>
 
 ```java title="service/TaskService.java"
 package com.example.tasks.service;
@@ -197,6 +205,8 @@ public class TaskService {
     }
 }
 ```
+
+</details>
 
 更新时用 SQL 影响行数判断记录是否存在，避免先查再改。新建任务使用 UUID，原有接口仍使用字符串 ID。
 
@@ -253,6 +263,9 @@ curl -i -X DELETE "http://localhost:8080/tasks/$TASK_ID"
 
 注入字段名保持为 `sessionFactory`。调用示例方法前，确保任务已有唯一 ID 和非空标题。
 
+<details>
+<summary>TaskTransactionService.java · 同一会话内创建并更新任务</summary>
+
 ```java title="TaskTransactionService.java"
 package com.example.tasks.service;
 
@@ -286,6 +299,8 @@ public class TaskTransactionService {
     }
 }
 ```
+
+</details>
 
 `false` 表示关闭自动提交。只有显式调用 `commit()` 才会提交这组操作；如果执行过程中抛出异常，关闭未提交的会话会结束这次事务。
 

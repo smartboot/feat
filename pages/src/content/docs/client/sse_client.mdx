@@ -13,6 +13,9 @@ sidebar:
 
 ### 本地测试服务端
 
+<details>
+<summary>SimpleSseServer.java · 本地事件服务端</summary>
+
 ```java title="SimpleSseServer.java"
 import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.server.upgrade.sse.SSEUpgrade;
@@ -38,9 +41,14 @@ public class SimpleSseServer {
 }
 ```
 
+</details>
+
 可先用 `curl -N http://localhost:8080/events` 检查原始事件。服务端会保持连接，按 Ctrl+C 退出。
 
 ### 客户端完整代码
+
+<details>
+<summary>SseClientDemo.java · 接收并处理事件</summary>
 
 ```java title="SseClientDemo.java"
 import tech.smartboot.feat.Feat;
@@ -81,6 +89,8 @@ public class SseClientDemo {
     }
 }
 ```
+
+</details>
 
 预期输出如下。删除 `onEvent("ready", ...)` 后，第一条事件也会进入 `onData`，示例会提前结束。
 

@@ -93,6 +93,9 @@ java -cp "target/app.jar:target/dependency/*" com.example.Application
 
 先按 Fat Jar 方式生成 `target/app.jar`。在项目根目录创建 Dockerfile，示例使用 Java 17 运行时。应用的编译目标版本不能高于运行时版本。
 
+<details>
+<summary>Dockerfile 与健康检查命令</summary>
+
 ```dockerfile title="Dockerfile"
 FROM eclipse-temurin:17-jre
 WORKDIR /app
@@ -108,6 +111,8 @@ docker run -d --name feat-demo -p 127.0.0.1:9090:8080 feat-core-demo
 docker logs feat-demo
 curl -i http://127.0.0.1:9090/health
 ```
+
+</details>
 
 容器内监听 `0.0.0.0:8080`，宿主机通过 9090 访问。若传入 `-e SERVER_PORT=8081`，映射也要改为 `-p 127.0.0.1:9090:8081`。使用外部目录时，确保 UID 10001 能读取[静态文件](/feat/practices/static-files/)，并对独立的[上传目录](/feat/server/file-upload/)有写权限。
 

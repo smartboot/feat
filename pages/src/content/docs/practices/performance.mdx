@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
 
-Feat 的性能基线很高（基准数据见[性能测试](/feat/appendix/benchmark/)），大多数服务不需要调优。这一页的目标不是"把参数调大"，而是帮你理解 Feat 的执行模型，知道**什么症状该动哪个参数**。
+先记录同一负载下的吞吐、延迟和错误率，每次只调整一个参数。对照[性能测试](/feat/appendix/benchmark/)时，先核对环境与请求内容。
 
 ## 先理解线程模型
 
@@ -25,7 +25,7 @@ Feat 基于 smart-socket 的异步 IO（AIO）构建，`threadNum` 指定的是*
 | 阻塞式外部调用、数据库或文件 IO | 考虑用[异步处理](/feat/server/async/)和应用线程池隔离阻塞任务 |
 | 既有快接口又有慢接口 | 快接口同步、慢接口异步，避免相互拖累 |
 
-`threadNum` 只在同步处理占主导、且确认瓶颈在 CPU 时才值得调大。异步模型下线程数与业务线程池解耦，调 `threadNum` 基本无感。
+`threadNum` 只在同步处理占主导、且确认瓶颈在 CPU 时才值得调大。异步任务积压时，先查[业务线程池和下游等待](/feat/architecture/threads/)。
 
 ## 缓冲区：吞吐与大请求的权衡
 
@@ -71,4 +71,3 @@ CPU 紧张的服务可以关掉 gzip，把压缩交给前置的 nginx——它�
 2. **看线程栈**：`jstack` 确认业务线程在忙什么——大量 `Thread.sleep`、锁等待、外部调用等待，走异步化而不是加线程
 3. **一次只改一个参数**：改完复测，没有可复现的改善就回滚
 4. **对比基准时注意边界**：固定硬件、JDK、并发与网络环境（详见[性能测试](/feat/appendix/benchmark/)的解读说明）
-

@@ -19,11 +19,7 @@ Feat 可以让你在 Java 程序里直接启动 HTTP 服务。写业务接口时
 
 ## 为什么选择 Feat Cloud
 
-以新增一个查询接口为例。你在 Controller 上声明路径，在方法参数中接收任务 ID，再调用注入的 Service。编译时，Cloud 将路由和常规依赖装配写成 Java 代码。应用通过 `main()` 启动，无需单独部署 Servlet 容器。
-
-这种方式的好处是**可以直接检查框架为应用生成了什么**。接口没有注册时，先看 `target/generated-sources/annotations/` 中的服务类，再核对启动日志。具体步骤见[编译期工作模型](/feat/cloud/runtime/)。
-
-代价是构建流程必须支持注解处理。修改路由、Bean 或编译期配置后要重新构建。若项目依赖运行时扫描、Servlet 过滤器或 Spring 专用扩展，先按[迁移指南](/feat/practices/from-spring/)评估替换成本。
+用 Controller 声明接口、注入 Service，直接从 `main()` 启动。Cloud 依赖编译期注解处理，修改路由、Bean 或编译期配置后要重新构建。路由未注册时，按[生成结果排查](/feat/cloud/runtime/)检查。
 
 ## 用一个真实场景做选型
 
@@ -39,6 +35,6 @@ Feat Core 与 Feat AI 采用 Apache 2.0。**Feat Cloud 采用赞助授权模式�
 
 ## 如何阅读本站
 
-想知道一次请求怎样从网络到达 Controller，从[理解 Feat](/feat/architecture/overview/)开始。正在评估迁移，直接看[选型验证清单](/feat/architecture/selection/)。
+跟着[任务应用路线](/feat/building/)做项目，或从[深入理解](/feat/architecture/overview/)了解架构。依赖 Servlet、Spring 扩展或运行时扫描的项目，先看[迁移指南](/feat/practices/from-spring/)和[选型清单](/feat/architecture/selection/)。
 
-常规教程面向开发者。标有“人机共用”的页面提供开发者和编程助手都能核对的验收条件。“AI 专用”分组提供[专题索引](https://smartboot.tech/feat/llms.txt)、[全量文本](https://smartboot.tech/feat/llms-full.txt)和[应用项目约定](/feat/feat-cloud-AGENTS.md)。
+常规教程面向开发者。标有“人机共用”的页面提供开发者和编程助手都能核对的验收条件。“参考手册”下的“AI 编程资源”提供[专题索引](https://smartboot.tech/feat/llms.txt)、[全量文本](https://smartboot.tech/feat/llms-full.txt)和[应用项目约定](/feat/feat-cloud-AGENTS.md)。

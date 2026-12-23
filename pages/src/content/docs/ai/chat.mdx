@@ -133,6 +133,9 @@ public class StreamDemo {
 
 应用为每个会话维护独立的消息列表。以下片段放在声明了 `throws Exception` 的命令行方法中，沿用上面的 `model`。
 
+<details>
+<summary>多轮示例 · 保存第一轮回答并继续提问</summary>
+
 ```java
 import tech.smartboot.feat.ai.chat.entity.ChatResponse;
 import tech.smartboot.feat.ai.chat.entity.Message;
@@ -154,6 +157,8 @@ if (!next.isSuccess()) {
 }
 System.out.println(next.getContent());
 ```
+
+</details>
 
 第二轮应能回答“青松”。多轮流式调用使用 `model.chatStream(history, null, listener)`。只做多轮问答时，到这里即可。
 

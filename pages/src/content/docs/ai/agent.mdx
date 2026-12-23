@@ -23,6 +23,9 @@ sidebar:
 
 下例只查询本地测试数据，无需数据库或第三方账号。把两个 Java 文件放在同一包中。先运行 `TaskStatusTool.main()`，验证参数和返回值，再运行 Agent。
 
+<details>
+<summary>TaskStatusTool.java · 先单独运行本地查询工具</summary>
+
 ```java title="TaskStatusTool.java"
 import com.alibaba.fastjson2.JSONObject;
 import tech.smartboot.feat.ai.agent.AgentTool;
@@ -63,6 +66,8 @@ public class TaskStatusTool implements AgentTool {
     }
 }
 ```
+
+</details>
 
 第一次验证应打印 `task_status called` 和 `task 42: awaiting_review`。把 ID 换为字符串 `99` 应返回 `task not found`。Schema 用于描述输入，工具执行前仍要验证参数和调用权限。
 

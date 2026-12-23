@@ -98,7 +98,10 @@ java -Dfeat.profiles.active=prod -jar yourapp.jar
 
 先在目标命名空间发布纯文本配置，Data ID 为 `config1`，Group 为 `feat`，内容为 `demo-v1`。示例接口直接返回原文，只用于本地非敏感数据。
 
-配置中心最核心的需求不是"能读到配置"，而是"配置变更时应用能安全地用上新值"。`ConfigBootstrap` 一个类完成连接、拉取、监听和对外暴露，保持最小结构。
+`ConfigBootstrap` 负责连接、拉取初值、监听变化并提供查询接口。
+
+<details>
+<summary>ConfigBootstrap.java · 读取与监听配置</summary>
 
 ```java title="ConfigBootstrap.java"
 package tech.smartboot.feat.nacos;
@@ -193,6 +196,8 @@ public class ConfigBootstrap {
 }
 ```
 
+</details>
+
 `getConfigAndSignListener` 拉取初值并注册监听器。回调更新 `volatile` 字段，后续 HTTP 请求读取最新值。启动 `ConfigBootstrap` 后，下面的请求应返回 `demo-v1`。
 
 ```shell title="验证配置读取"
@@ -203,6 +208,9 @@ curl http://localhost:8081/nacos
 
 <Aside type="tip">
 生产环境启用 Nacos 鉴权时，除了服务端开启鉴权，还要让客户端携带对应的 namespace、用户名和口令。不要只把键写进 YAML：这些值也必须注入到创建 `ConfigService` 的代码中。
+
+<details>
+<summary>启用鉴权 · 配置、字段和连接属性</summary>
 
 合并到 `feat-prod.yml`：
 
@@ -246,12 +254,17 @@ if (username != null && !username.isEmpty()) {
 }
 ```
 
+</details>
+
 在启动环境中设置 `NACOS_NAMESPACE`、`NACOS_USERNAME`、`NACOS_PASSWORD` 环境变量。不要把真实口令提交到仓库。这里的 namespace 应填写 Nacos 实际使用的 namespace ID；默认 public namespace 通常不需要显式设置。
 </Aside>
 
 ## 服务注册
 
 实例启动后把自己登记到 Nacos，消费者才能发现并调用。`RegisterBootstrap` 的结构和配置中心几乎一致，只是把 `ConfigService` 换成了 `NamingService`，把"拉取 + 监听"换成了"注册"。
+
+<details>
+<summary>RegisterBootstrap.java · 注册和注销实例</summary>
 
 ```java title="RegisterBootstrap.java"
 package tech.smartboot.feat.nacos;
@@ -331,6 +344,8 @@ public class RegisterBootstrap {
 }
 ```
 
+</details>
+
 `registerInstance` 发布配置中的地址。`nacos.register.port` 只用于注册，修改时同步修改 `listen(8082)`。停机时先显式注销同一实例，再关闭客户端。
 
 <Aside type="caution">
@@ -340,6 +355,9 @@ public class RegisterBootstrap {
 ## 服务发现
 
 消费者订阅服务，实例上下线时 Nacos 主动推送变更列表。`DiscoverBootstrap` 的监听模式和配置中心如出一辙——`subscribe` 注册回调，`NamingEvent` 里带最新实例列表。
+
+<details>
+<summary>DiscoverBootstrap.java · 订阅实例变化</summary>
 
 ```java title="DiscoverBootstrap.java"
 package tech.smartboot.feat.nacos;
@@ -432,6 +450,8 @@ public class DiscoverBootstrap {
     public void setNamingGroup(String namingGroup) { this.namingGroup = namingGroup; }
 }
 ```
+
+</details>
 
 ## 验证注册与发现
 

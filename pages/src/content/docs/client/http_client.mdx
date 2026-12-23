@@ -178,6 +178,9 @@ System.out.println(response.statusCode());
 
 ### 文件上传（Multipart）
 
+<details>
+<summary>同时提交表单字段和文件</summary>
+
 ```java
 import tech.smartboot.feat.core.client.Multipart;
 import java.io.File;
@@ -194,6 +197,8 @@ client.post("/upload")
         .onSuccess(response -> System.out.println(response.body()))
         .submit();
 ```
+
+</details>
 
 ### 流式响应处理
 

@@ -21,6 +21,9 @@ Session 适合保存用户标识、向导进度等少量可重建的字符串状
 
 在[快速开始](/feat/cloud/)项目中添加以下类。声明 `Session` 参数后，Cloud 会传入当前请求的会话。
 
+<details>
+<summary>VisitController.java · 读写并清除会话</summary>
+
 ```java title="VisitController.java"
 package com.example.visit;
 
@@ -47,6 +50,8 @@ public class VisitController {
     }
 }
 ```
+
+</details>
 
 执行 `mvn clean compile` 并启动应用。在同一个 Bash 终端依次执行：
 
@@ -113,4 +118,3 @@ rm -f "$jar"
 ### 会话 API 的边界
 
 `put` 和 `get` 读写字符串，`getSessionId()` 返回会话标识，`setTimeout(1800)` 设置当前会话超时。Redis 会话的读写会刷新服务端过期时间。浏览器 Cookie 有独立的有效期，排查掉线时需要同时检查两端。
-

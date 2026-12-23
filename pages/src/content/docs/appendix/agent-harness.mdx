@@ -69,6 +69,9 @@ Harness 自己负责推进流程。模型循环、工具运行时、上下文策
 export DEEPSEEK_API_KEY=你的_API_Key
 ~~~
 
+<details>
+<summary>完整示例 · 注册只读工具并执行任务</summary>
+
 ~~~java
 import com.alibaba.fastjson2.JSONObject;
 import tech.smartboot.feat.ai.agent.AgentTool;
@@ -150,6 +153,8 @@ public class AgentHarnessDemo {
     }
 }
 ~~~
+
+</details>
 
 这个示例刻意使用只读工具。工具的实际执行逻辑仍由应用编写，Harness 不会替应用自动获得文件系统、数据库或操作系统权限。
 

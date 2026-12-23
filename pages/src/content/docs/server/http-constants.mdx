@@ -146,6 +146,9 @@ request.setHeader(HeaderName.CONNECTION, HeaderValue.Connection.UPGRADE);
 
 如果让 AI 生成 Feat Core 代码，可以把下面这段直接加进提示词：
 
+<details>
+<summary>复制 HTTP 常量约束</summary>
+
 ```text
 写 Feat 代码时，HTTP 状态码、Header 名、Header 值必须使用
 tech.smartboot.feat.core.common 包下的常量：
@@ -158,5 +161,7 @@ tech.smartboot.feat.core.common 包下的常量：
 - 抛给框架统一渲染的 HTTP 错误用 new HttpException(HttpStatus.XXX, "消息")。
 - 常量表里没有的自定义状态码或 Header，再用 int/字符串重载，别伪造常量。
 ```
+
+</details>
 
 相关页面：[Router 与请求处理](/feat/server/router/)、[HTTP 请求处理管线](/feat/server/request-pipeline/)、[安全实践](/feat/practices/security/)。

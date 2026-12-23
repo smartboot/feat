@@ -40,6 +40,9 @@ sidebar:
 
 将文件放在 `src/test/java/`。这里的处理器对所有路径返回同一正文，只验证 HTTP 收发。
 
+<details>
+<summary>HelloApiTest.java · 只测 Core 服务</summary>
+
 ```java title="HelloApiTest.java"
 import org.junit.jupiter.api.Test;
 import tech.smartboot.feat.Feat;
@@ -66,9 +69,14 @@ public class HelloApiTest {
 }
 ```
 
+</details>
+
 ## Cloud 路由测试
 
 保留[快速开始](/feat/cloud/)的 `com.example.tasks.Bootstrap` 和 `/hello` 接口。将下例放进 `src/test/java/CloudApiTest.java`，无需提前启动应用。测试会自行监听 18081。接入文件版 H2 后，先停掉使用同一数据库的开发进程，即使两者端口不同也可能争用 `feat-demo.mv.db`。
+
+<details>
+<summary>CloudApiTest.java · 验证 Cloud 生成的路由</summary>
 
 ```java title="CloudApiTest.java"
 import org.junit.jupiter.api.Test;
@@ -95,6 +103,8 @@ public class CloudApiTest {
     }
 }
 ```
+
+</details>
 
 ## 运行与排查
 

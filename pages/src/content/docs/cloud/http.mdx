@@ -153,6 +153,9 @@ public RestResult<User> getUser(@PathParam("username") String username) {
 }
 ```
 
+<details>
+<summary>对照成功与失败的 JSON 响应</summary>
+
 成功响应示例：
 
 ```json
@@ -178,13 +181,18 @@ public RestResult<User> getUser(@PathParam("username") String username) {
 }
 ```
 
+</details>
+
 `RestResult.fail(...)` 表达的是业务失败，不等同于 HTTP 传输失败。客户端仍然会收到结构稳定的 JSON，可以根据 `success` 和 `code` 处理业务结果。
 
-不是所有接口都必须使用 `RestResult`。健康检查、纯文本响应和简单调试接口可以直接返回文本；文件下载、图片和静态资源则应使用相应的底层响应能力。关键是让调用方能够稳定理解接口契约。
+健康检查可直接返回文本，文件下载使用底层响应流。
 
 ## 编译期生成与序列化
 
 [AOT 处理器](/feat/cloud/runtime/)根据声明的返回类型生成响应写入代码。
+
+<details>
+<summary>哪些类型会回退到 FastJSON2？</summary>
 
 | 返回类型 / 字段类型 | 处理方式 |
 |---|---|
@@ -198,6 +206,8 @@ public RestResult<User> getUser(@PathParam("username") String username) {
 | `Map`、数组、`Object`、未声明泛型的 `List`、嵌套过深对象 | 回退到 FastJSON2 |
 
 例如，`RestResult<List<Map<String, String>>>` 中，`RestResult` 和声明了泛型的 `List` 可以走生成代码；其中每个 `Map` 则交给 FastJSON2 的 `JSONObject` 处理。
+
+</details>
 
 需要特别注意嵌套层数。当前实测的分界线是三层已展开的 DTO：
 
@@ -231,6 +241,9 @@ public String context(Context context) {
 
 当方法需要调用远程服务或执行耗时操作时，可以返回 `AsyncResponse`，避免阻塞 Feat 的工作线程：
 
+<details>
+<summary>AsyncResponse · 正常完成与异常处理</summary>
+
 ```java
 import tech.smartboot.feat.cloud.AsyncResponse;
 import tech.smartboot.feat.cloud.RestResult;
@@ -255,6 +268,8 @@ public AsyncResponse async() {
     return response;
 }
 ```
+
+</details>
 
 生产环境应将 `CompletableFuture.runAsync` 替换为有容量和生命周期管理的自定义线程池，避免占满 common pool。
 

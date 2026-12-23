@@ -5,8 +5,7 @@ function page(route, label, badge) {
 
 export const sidebar = [
   {
-    label: '开始使用',
-    badge: '开发者',
+    label: '快速开始',
     items: [
       page('guides', '认识 Feat'),
       page('guides/system-requirements', '系统要求'),
@@ -14,33 +13,17 @@ export const sidebar = [
       page('server', 'Core 服务端快速开始'),
       page('client', 'Core 客户端快速开始'),
       page('ai', 'Feat AI 快速开始'),
-      page('practices/from-spring', '从 Spring Boot 迁移'),
-    ],
-  },
-  {
-    label: '构建业务应用',
-    items: [
-      page('building', '开发路线图'),
-      page('building/first-business-application', '构建第一个业务应用'),
-      page('building/task-app', '任务管理应用验收', '人机共用'),
-      page('building/ai-coding-guide', '使用 AI 辅助开发', '人机共用'),
-    ],
-  },
-  {
-    label: '理解 Feat',
-    collapsed: true,
-    items: [
-      page('architecture/overview', 'Feat 整体架构与设计理念'),
-      page('architecture/request', '一次 HTTP 请求的生命周期'),
-      page('architecture/threads', '线程模型与异步编程'),
-      page('architecture/aot', 'AOT 编译期工作原理'),
-      page('architecture/selection', '技术选型与适用边界'),
     ],
   },
   {
     label: 'Feat Cloud',
     collapsed: true,
     items: [
+      { label: '构建业务应用', items: [
+        page('building', '开发路线图'),
+        page('building/first-business-application', '构建第一个业务应用'),
+        page('building/task-app', '任务管理应用验收', '人机共用'),
+      ] },
       { label: '基础开发', items: [
         page('cloud/http', 'Controller、参数绑定与响应'),
         page('cloud/bean', 'Bean 与依赖注入'),
@@ -52,14 +35,10 @@ export const sidebar = [
         page('cloud/session', 'Session 与请求状态'),
         page('cloud/cache', '业务缓存'),
       ] },
-      { label: '生态集成', items: [
+      { label: '生态集成', collapsed: true, items: [
         page('cloud/nacos', 'Nacos'),
         page('cloud/xxljob', 'XXL-Job'),
         page('cloud/mcp', 'MCP 服务'),
-      ] },
-      { label: '深入理解', items: [
-        page('cloud/runtime', 'AOT 与应用生命周期'),
-        page('cloud/production-architecture', '生产架构与运维'),
       ] },
     ],
   },
@@ -101,47 +80,55 @@ export const sidebar = [
     ],
   },
   {
-    label: '工程与生产实践',
+    label: '深入理解',
     collapsed: true,
     items: [
+      page('architecture/overview', 'Feat 整体架构与设计理念'),
+      page('architecture/request', '一次 HTTP 请求的生命周期'),
+      page('architecture/threads', '线程模型与异步编程'),
+      page('architecture/aot', 'AOT 编译期工作原理'),
+      page('cloud/runtime', 'AOT 与应用生命周期'),
+      page('architecture/selection', '技术选型与适用边界'),
+    ],
+  },
+  {
+    label: '工程实践',
+    collapsed: true,
+    items: [
+      page('practices/from-spring', '从 Spring Boot 迁移'),
       page('practices/testing', '自动化测试'),
       page('practices/logging', '日志与可观测性'),
       page('practices/security', '安全实践'),
       page('practices/performance', '性能调优'),
       page('cloud/deployment', 'Feat Cloud 部署'),
       page('practices/deploy-core', 'Feat Core 部署'),
+      page('cloud/production-architecture', '生产架构与运维'),
       page('practices/faq', '常见问题与故障排查'),
     ],
   },
   {
-    label: '技术参考',
+    label: '参考手册',
     collapsed: true,
     items: [
       page('reference/annotations', 'Cloud 注解速查'),
       page('reference/configuration', 'Cloud 配置项速查'),
       page('reference/api-limits', 'API 使用限制'),
       page('server/http-constants', 'HTTP 状态码与 Header 常量'),
-      page('appendix/benchmark', '性能测试'),
-      page('guides/version_history', '版本历史'),
-    ],
-  },
-  {
-    label: 'AI 编程资源',
-    badge: 'AI 专用',
-    collapsed: true,
-    items: [
-      { label: '专题索引 · llms.txt', link: 'https://smartboot.tech/feat/llms.txt' },
-      { label: '全量文档 · llms-full.txt', link: 'https://smartboot.tech/feat/llms-full.txt' },
-      { label: '应用约定 · AGENTS.md', link: 'https://smartboot.tech/feat/feat-cloud-AGENTS.md' },
-    ],
-  },
-  {
-    label: '社区与支持',
-    collapsed: true,
-    items: [
-      page('sponsors', '赞助与授权'),
-      page('appendix/wechat', '公众号文章'),
-      { label: 'GitHub', link: 'https://github.com/smartboot/feat' },
+      { label: '版本与性能', items: [
+        page('guides/version_history', '版本历史'),
+        page('appendix/benchmark', '性能测试'),
+      ] },
+      page('building/ai-coding-guide', '使用 AI 辅助开发', '人机共用'),
+      { label: 'AI 编程资源', badge: 'AI 专用', collapsed: true, items: [
+        { label: '专题索引 · llms.txt', link: 'https://smartboot.tech/feat/llms.txt' },
+        { label: '全量文档 · llms-full.txt', link: 'https://smartboot.tech/feat/llms-full.txt' },
+        { label: '应用约定 · AGENTS.md', link: 'https://smartboot.tech/feat/feat-cloud-AGENTS.md' },
+      ] },
+      { label: '社区与支持', collapsed: true, items: [
+        page('sponsors', '赞助与授权'),
+        page('appendix/wechat', '公众号文章'),
+        { label: 'GitHub', link: 'https://github.com/smartboot/feat' },
+      ] },
     ],
   },
 ]

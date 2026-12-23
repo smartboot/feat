@@ -5,35 +5,25 @@ sidebar:
   order: 7
 ---
 
-这一页用于快速定位问题，不替代各专题教程。遇到异常时，先按现象找到检查方向；如果需要理解完整机制，再进入对应章节。
-
-Feat Cloud 的部分行为发生在编译期。排查时不要只确认应用有没有重启，还要确认生成代码有没有更新、打包时有没有保留、运行时有没有选中正确环境。
-
 ## 从哪里开始
 
-- 习惯 Controller、Bean 和注解式业务开发，从 [Feat Cloud](/feat/cloud/) 开始。
-- 需要直接使用 HTTP Handler、Router 或控制请求处理过程，从 [Feat Core 服务端](/feat/server/) 开始。
-- 需要在 Java 应用中接入模型、Embedding 或 Agent，从 [Feat AI](/feat/ai/) 开始。
+先定位失败阶段。编译后没有路由，查[生成类](/feat/cloud/runtime/)；只有 Jar 失败，查[服务清单](/feat/cloud/deployment/)；只有特定环境失败，查 [Profile](/feat/cloud/options/)。
 
-Feat 不是 Spring Boot 的包装层。Feat Core 基于 smart-socket 提供 HTTP Server 和 HTTP Client，不依赖 Servlet 容器；Feat Cloud 提供熟悉的注解式业务开发体验，但常规装配由编译期生成代码完成。选型与迁移边界见[认识 Feat](/feat/guides/)和[从 Spring Boot 迁移](/feat/practices/from-spring/)。
-
-当前要求 JDK 8+，具体运行环境与各模块额外要求见[系统要求](/feat/guides/system-requirements/)。
+还没运行过示例？先查[系统要求](/feat/guides/system-requirements/)和[模块选择](/feat/guides/)。
 
 ## 开发期问题
 
 ### Controller 写了，访问却是 404？
 
-先看启动日志是否输出了对应路由。没有路由时，依次检查：类上是否有 @Controller、方法上是否有 @RequestMapping、是否引入 feat-cloud-starter、CloudOptions.setPackages(...) 是否排除了 Controller 所在包，以及 IDE 是否真正执行了 Maven 编译。
-
-如果修改 Controller 后没有重新编译，生成类仍可能是旧的。若本地运行正常、Fat Jar 中变成 404，优先检查 ServiceLoader 服务发现文件是否在打包时被覆盖。完整排查见[部署与交付](/feat/cloud/deployment/)。
+启动日志有路由，核对路径、前缀和方法。没有路由，检查类上的 `@Controller`、方法上的 `@RequestMapping`、`feat-cloud-starter` 和 `setPackages(...)` 的加载范围，再执行 `mvn clean compile`。
 
 ### 改了 feat.yml，但运行结果没变化？
 
-feat.yml、feat-dev.yml、feat-prod.yml 是编译期输入。只重启已经打好的 jar 不会重新生成代码。修改后重新执行 Maven clean package，并确认 IDE 的构建动作会触发 Maven 注解处理器。原理见[编译期工作模型](/feat/cloud/runtime/)。
+修改 YAML 后执行 `mvn clean package`，启动新 Jar。使用 IDE 时确认已启用注解处理。
 
 ### @Autowired 字段是 null？
 
-检查目标类是否声明为 Bean、是否在应用加载范围内、是否存在同名 Bean 冲突，以及是否在构造方法或字段初始化表达式中提前使用了注入字段。业务代码应在依赖注入完成后再使用对象；少量初始化顺序问题可以通过 @Bean(order = ...) 调整。完整用法见[Bean 与依赖注入](/feat/cloud/bean/)。
+核对 [Bean 注册名、字段名和 setter](/feat/cloud/bean/)，排除同名冲突和加载范围问题。构造器和工厂方法执行时尚未注入字段，依赖初始化放在 `@PostConstruct`。
 
 ### JSON 请求体解析失败？
 
@@ -47,7 +37,7 @@ Controller 方法接收自定义 POJO 时，调用方需要发送 JSON 请求体
 
 ### Profile 没有按预期生效？
 
-通过 JVM 参数 feat.profiles.active 或环境变量 FEAT_PROFILES_ACTIVE 选择环境。检查环境文件名是否为 feat-dev.yml、feat-prod.yml，构建产物是否包含对应环境的生成代码，以及 JVM 参数是否放在 -jar 之前。修改环境文件后仍然需要重新构建。完整规则见[启动配置与环境配置](/feat/cloud/options/)。
+确认构建时包含 `feat-prod.yml`。运行时将 `-Dfeat.profiles.active=prod` 放在 `-jar` 前，或设置 `FEAT_PROFILES_ACTIVE=prod`。
 
 ### 配置里的占位符怎么用？
 
@@ -91,7 +81,7 @@ options.proxyProtocolSupport() 启用的是 PROXY protocol，不是对 X-Forward
 
 ### 接模型前需要准备什么？
 
-需要一个可用的模型服务（OpenAI 兼容接口或 DashScope 等）及其 API Key。开始方式见 [Feat AI](/feat/ai/)。
+准备模型 ID 和服务地址，按[快速开始](/feat/ai/)选择本地或云端配置。本地 Ollama 示例无需云端密钥。
 
 ### 流式输出怎么实现？
 
@@ -99,7 +89,7 @@ options.proxyProtocolSupport() 启用的是 PROXY protocol，不是对 X-Forward
 
 ### 工具调用怎么做？
 
-用 Agent 机制组织模型与工具，@Tool 注册业务能力，见 [Agent](/feat/ai/agent/)。把业务系统能力暴露为 MCP 服务，见 [Feat Cloud MCP](/feat/cloud/mcp/)。
+进程内工具实现 [AgentTool](/feat/ai/agent/)。调用远程工具用 [MCP 客户端](/feat/ai/mcp-tools/)，通过 `@Tool` 发布工具见 [Cloud MCP](/feat/cloud/mcp/)。
 
 ## 安全问题
 
@@ -114,4 +104,3 @@ options.proxyProtocolSupport() 启用的是 PROXY protocol，不是对 X-Forward
 ### 静态资源会被路径穿越攻击吗？
 
 内置静态资源处理器会检查 URL 解码后的路径穿越片段；文件目录模式还会解析 canonical path，确认目标仍位于资源根目录内。自研文件下载接口不受这层保护，需自行校验，见[静态资源服务](/feat/practices/static-files/)。
-

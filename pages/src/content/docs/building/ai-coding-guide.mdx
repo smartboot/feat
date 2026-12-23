@@ -12,28 +12,13 @@ sidebar:
 
 生成代码前先核对[注解及导入包](/feat/reference/annotations/)、[配置项与初值](/feat/reference/configuration/)和[API 使用限制](/feat/reference/api-limits/)。源码清单对应开发分支，项目依赖版本优先。
 
-不要只对 AI 说“你会 Spring Boot，照着写就行”。开始任务前，先让它读取 Feat 的官方资料：
+优先按 [llms.txt](https://smartboot.tech/feat/llms.txt) 选择专题，跨模块查证再用 [llms-full.txt](https://smartboot.tech/feat/llms-full.txt)。版本历史中的旧示例仅用于升级对照。两份文件均由 MDX 构建生成。
 
-- [Feat 文档索引 llms.txt](https://smartboot.tech/feat/llms.txt)：先选与任务相关的专题文件，减少无关上下文。
-- [Feat 全量文档 llms-full.txt](https://smartboot.tech/feat/llms-full.txt)：跨模块排查时检索模块名与 API。版本历史中的旧示例仅用于升级对照。
-- [Feat Cloud 快速开始](/feat/cloud/)：确认项目依赖和最小启动方式。
-- [构建第一个业务应用](/feat/building/first-business-application/)：理解 Controller、Service 和 Bean 如何组成业务链路。
-- [编译期工作模型](/feat/cloud/runtime/)：理解代码生成、服务加载和重新构建要求。
-- [Bean 与依赖注入](/feat/cloud/bean/)与[HTTP 接口与响应](/feat/cloud/http/)：查找最常用的开发 API。
-- [HTTP 常量](/feat/server/http-constants/)：状态码、Header 名与 Header 值的正确写法，避免 `setHttpStatus(404)` 这类编译不过的调用。
-- [故障排查](/feat/practices/faq/)：遇到启动或生成问题时定位原因。
-
-llms 文件由文档站点构建时自动生成。维护文档时应修改对应的 Markdown / MDX 源文件，不要手工维护一份与页面内容分离的 llms 副本。
+新项目从 [Cloud 快速开始](/feat/cloud/)进入[业务示例](/feat/building/first-business-application/)。编译或启动失败时，先查[故障排查](/feat/practices/faq/)。
 
 ### 给 AI 的第一条指令
 
-可以先把下面这段发给 AI 编程助手：
-
-> 我要使用 Feat Cloud 开发 Java 业务应用。请先阅读 Feat 官方文档索引 https://smartboot.tech/feat/llms.txt，选择与任务相关的专题，跨模块查证时再检索 https://smartboot.tech/feat/llms-full.txt 。
->
-> 不要把 Feat Cloud 当成 Spring Boot。开始编码前，先确认当前项目使用的 Feat 版本、依赖和现有代码结构；所有注解、配置键和 API 都必须能在当前版本的官方文档或源码中找到依据。文档没有说明时，不要猜测，先查源码或提出需要确认的问题。
->
-> 实现时给出完整文件和必要的 Maven 配置。完成后执行 Maven 编译和相关测试；如果应用可以启动，再用 HTTP 请求验证关键接口。请报告实际执行过的命令、结果和未验证的部分，不要把“生成了代码”说成“功能已经验证”。
+> 先读 https://smartboot.tech/feat/llms.txt 和项目 AGENTS.md，核对版本、依赖与现有结构。按需查 https://smartboot.tech/feat/llms-full.txt 。给出完整文件和 Maven 配置，报告实际执行的编译、测试、HTTP 请求和未验证项。
 
 ## AI 开始编码前，先确认项目状态
 
@@ -82,6 +67,9 @@ Feat Cloud 的注解设计有意保持直观，但不能据此推断 Spring API 
 
 Feat Cloud 的 `@Autowired` 标在字段上，Bean 默认名称由类名首字母小写得到，注入按字段名查找。推荐为字段提供同名、同类型的 setter，让编译期生成代码直接调用 setter：
 
+<details>
+<summary>字段注入示例 · TaskService 与 TaskController</summary>
+
 ```java title="TaskService.java"
 package com.example.tasks;
 
@@ -111,6 +99,8 @@ public class TaskController {
     }
 }
 ```
+
+</details>
 
 不要为了迎合其他框架的习惯擅自改成构造器注入，也不要把 `@Autowired` 放到 setter 方法上。更完整的名称匹配、注入顺序和生命周期说明见 [Bean 与依赖注入](/feat/cloud/bean/)。
 
@@ -159,6 +149,9 @@ mvn clean compile
 
 下面的提示词适合在项目已有 Feat Cloud 工程中使用。将方括号中的需求替换为实际任务：
 
+<details>
+<summary>复制完整任务提示词</summary>
+
 ```text
 请在当前项目中使用 Feat Cloud 实现：[描述业务需求]。
 
@@ -188,32 +181,18 @@ mvn clean compile
 - 如果官方文档和当前源码都无法确认某个 API，不要编造实现，明确指出缺少的依据。
 ```
 
+</details>
+
 ## 把项目规则放进 AGENTS.md
 
-每次开启新会话时重新解释框架约束，会浪费上下文，也容易让 AI 回到熟悉但不适用的 Spring 习惯。更稳妥的方式是在应用仓库根目录维护一份项目级 `AGENTS.md`，让编程助手在开始工作前自动读取项目约定。
-
-可以直接使用这份 [Feat Cloud 项目级 AGENTS.md 模板](/feat/feat-cloud-AGENTS.md)，复制到你自己的应用仓库根目录，再按项目实际情况补充数据库、目录结构、测试命令和部署约束。
-
-这份模板是给**使用 Feat Cloud 开发应用的仓库**使用的，不是 Feat 框架源码仓库的贡献者指南。若你正在修改 Feat 框架本身，应继续遵循仓库根目录现有的 `AGENTS.md`。
+将 [Feat Cloud 项目模板](/feat/feat-cloud-AGENTS.md) 合并到业务仓库根目录的 `AGENTS.md`，补充目录、数据库、测试和部署约束。修改框架本身时，遵循框架仓库的贡献约定。
 
 ## 让教材和 AI 形成反馈闭环
 
-AI 能否稳定生成 Feat 代码，最终应该看结果，而不是看它是否能复述文档。一个有效的反馈闭环是：
-
-1. AI 根据官方文档生成一个具体功能。
-2. Maven 编译、测试和 HTTP 验证暴露真实问题。
-3. 区分是 AI 使用错误、示例不完整、文档缺口还是框架实现问题。
-4. 将可复现的文档问题登记到仓库的 `pages/DOCS_GAPS.md`，确认后回写权威页面。
-5. 后续再用同一任务验证 AI 是否能正确生成。
-
-这样，开发者和 AI 使用的是同一套持续改进的知识，而不是一份容易过时的提示词集合。
+记录首条失败命令，区分调用错误、示例遗漏和框架缺陷。可复现的文档问题登记到 `pages/DOCS_GAPS.md`，修订对应页面后用同一任务复测。
 
 ## 生产与授权边界
 
 AI 生成的代码仍然需要开发者审查。特别是身份认证、权限判断、数据范围、SQL、文件访问、密钥管理和事务边界，不能因为代码通过编译就视为安全。
 
 Feat Core 与 Feat AI 采用 Apache 2.0；**Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License**。AI 不应通过删除、跳过或伪造授权校验来让项目启动。应在项目评估阶段确认授权安排，而不是等到部署前才处理。
-
----
-
-AI 可以帮助团队更快地写出第一版代码，但能否长期维护，取决于知识是否准确、边界是否清楚，以及每次修改是否经过验证。对 Feat Cloud 来说，最好的 AI 编程体验不是“让 AI 猜得更像 Spring”，而是让它真正理解 Feat 的工作方式。

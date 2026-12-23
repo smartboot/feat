@@ -71,6 +71,9 @@ xxl:
 
 `XxlJobConfig` 把 YAML 里的值收拢到一个 Bean 里，启动类只需要注入这一个对象，不用面对十几个散落的 `@Value` 字段。
 
+<details>
+<summary>XxlJobConfig.java · 绑定执行器配置</summary>
+
 ```java title="XxlJobConfig.java"
 package tech.smartboot.feat.xxljob;
 
@@ -134,6 +137,8 @@ public class XxlJobConfig {
 }
 ```
 
+</details>
+
 ### 任务处理器
 
 任务处理器继承 `IJobHandler`，重写 `execute()`。Feat Cloud 用 `@Bean` 把它们注册进容器，启动时再手动挂到执行器上。
@@ -177,6 +182,9 @@ public class SecondJobHandler extends IJobHandler {
 ### 启动类
 ![](./img/xxljob_3.png)
 `Bootstrap` 负责执行器的完整生命周期：启动时创建 `XxlJobSimpleExecutor`、设置参数、注册任务处理器、启动服务；停机时销毁执行器，断开与 Admin 的心跳。
+
+<details>
+<summary>Bootstrap.java · 启动和关闭执行器</summary>
 
 ```java title="Bootstrap.java"
 package tech.smartboot.feat.xxljob;
@@ -239,6 +247,8 @@ public class Bootstrap {
     }
 }
 ```
+
+</details>
 
 这里用了 `XxlJobSimpleExecutor` 而不是 `XxlJobSpringExecutor`，因为后者依赖 Spring 的 `ApplicationContext` 做自动扫描，Feat Cloud 没有 Spring 容器，只能手动设置参数并启动。
 

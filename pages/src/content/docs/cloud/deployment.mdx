@@ -83,6 +83,9 @@ java -jar target/app.jar
 
 从应用模块根目录构建。以下假设应用在容器内监听 `0.0.0.0:8080`，编译目标不高于 Java 21。若沿用了配置教程中的 `127.0.0.1`，先调整绑定地址并重新打包。
 
+<details>
+<summary>JRE 容器 · Dockerfile 与启动命令</summary>
+
 ```dockerfile title="Dockerfile"
 FROM eclipse-temurin:21-jre
 WORKDIR /app
@@ -98,6 +101,8 @@ docker run -d --name cloud-jre -p 127.0.0.1:9080:8080 feat-cloud-demo:jre
 docker logs cloud-jre
 ```
 
+</details>
+
 等待服务启动后执行 `curl -i http://127.0.0.1:9080/hello`。结果应与 Jar 一致。若应用写入本地数据库或上传文件，挂载独立数据目录并授予 UID 10001 所需权限。
 
 ## Native 优化路线
@@ -105,6 +110,9 @@ docker logs cloud-jre
 ![JRE 与 Native Image 交付方式对比](./img/native_image_1.png)
 
 以下 Dockerfile 用 GraalVM 构建，运行镜像需与生成文件的 CPU 架构、动态链接库兼容。先在测试环境验证第三方依赖涉及的反射、动态代理、资源和 JNI 配置。
+
+<details>
+<summary>Native Image · 构建、运行与验证</summary>
 
 ```dockerfile title="Dockerfile.native"
 FROM container-registry.oracle.com/graalvm/native-image:21 AS builder
@@ -128,7 +136,9 @@ docker logs cloud-native
 
 启动后请求 `http://127.0.0.1:9081/hello`。对两种镜像运行相同的路由、Profile、Mapper、SQL 初始化、静态资源和 Session 测试。比较冷启动时间、稳定内存和构建成本，再决定是否采用 Native。
 
-验证结束后，对已启动的容器分别执行 `docker stop cloud-jre` 和 `docker rm cloud-jre`。Native 容器名为 `cloud-native`。
+</details>
+
+验证后执行 `docker stop cloud-jre` 和 `docker rm cloud-jre`。Native 容器名为 `cloud-native`。
 
 ## 常见问题
 

@@ -11,9 +11,7 @@ sidebar:
   order: 1
 ---
 
-本教程用一个任务管理 API 演示 Feat Cloud 的最小业务结构：HTTP 请求进入 Controller，由 Service 执行业务操作，再访问数据存储。先不引入数据库、缓存或权限系统。
-
-完成后，你将得到以下接口：
+沿用 [Cloud 快速开始](/feat/cloud/)的工程，新增三个文件，实现内存版任务管理。展开下方三个 Java 文件即可复制完整代码。
 
 | 方法 | 路径 | 作用 |
 |---|---|---|
@@ -25,11 +23,14 @@ sidebar:
 
 ## 在现有项目中新增三个文件
 
-先按 [Cloud 快速开始](/feat/cloud/)跑通 `/hello`。保留原有 POM 和 `Bootstrap.java`，在 `src/main/java/com/example/tasks/` 下新增 `model/Task.java`、`service/TaskService.java` 和 `controller/TaskController.java`。
+确认 `/hello` 可访问。保留 POM 和 `Bootstrap.java`，以下路径均相对于 `src/main/java/com/example/tasks/`。
 
 ## 定义任务数据
 
 先定义一个简单的任务对象。它包含任务编号、标题和完成状态。
+
+<details>
+<summary>model/Task.java · 任务字段、构造方法与访问器</summary>
 
 ```java title="model/Task.java"
 package com.example.tasks.model;
@@ -74,11 +75,16 @@ public class Task {
 }
 ```
 
+</details>
+
 保留无参构造方法和 getter/setter：请求体 JSON 需要创建对象，响应序列化则读取属性 getter。
 
 ## 把业务动作放进 Service
 
 Service 不依赖 HTTP 路径或 Controller，只提供业务方法。这里用 `ConcurrentHashMap` 暂存数据：
+
+<details>
+<summary>service/TaskService.java · 内存存储与增删改查</summary>
 
 ```java title="service/TaskService.java"
 package com.example.tasks.service;
@@ -123,11 +129,16 @@ public class TaskService {
 }
 ```
 
+</details>
+
 `@Bean` 将 Service 纳入 Feat Cloud 管理，创建和装配代码在编译期生成。内存 Map 仅用于入门：重启后数据丢失，多实例之间也不共享；持久化将在后续 MyBatis 教程中完成。
 
 ## 让 Controller 接收请求
 
-现在把 Service 暴露成 HTTP 接口。
+在字段上用 `@Autowired` 注入 `taskService`，为每个方法声明请求路径和 HTTP 方法。
+
+<details>
+<summary>controller/TaskController.java · 五个任务接口与标题校验</summary>
 
 ```java title="controller/TaskController.java"
 package com.example.tasks.controller;
@@ -193,6 +204,8 @@ public class TaskController {
 }
 ```
 
+</details>
+
 `@Autowired` 标在字段上，按字段名 `taskService` 查找 Bean；同名 setter 供编译期生成代码完成注入。详见 [Bean 与依赖注入](/feat/cloud/bean/)。
 
 Controller 只负责请求绑定和响应包装，业务操作留在 Service。路径参数通过 `@PathParam` 读取；请求体 POJO 可直接作为方法参数。详见 [HTTP 接口与响应](/feat/cloud/http/)。
@@ -202,6 +215,9 @@ Controller 只负责请求绑定和响应包装，业务操作留在 Service。�
 沿用快速开始时，保留已有的 `com.example.tasks.Bootstrap` 即可。这样 `/hello` 和 `/tasks` 可以共存，[CloudApiTest](/feat/practices/testing/) 仍能验证原来的路由。
 
 只有从空项目开始、无需 `/hello` 时，才创建下面的启动类。两个同名类不能同时放入工程。
+
+<details>
+<summary>Bootstrap.java · 仅新建独立工程时使用</summary>
 
 ```java title="Bootstrap.java"
 package com.example.tasks;
@@ -216,6 +232,8 @@ public class Bootstrap {
     }
 }
 ```
+
+</details>
 
 先停止占用 8080 的旧进程。使用 IDE 时，执行 `mvn clean compile` 后运行 `Bootstrap.main()`。使用 Bash 时，重新执行[快速开始](/feat/cloud/)中的编译和启动两条命令。修改注解或编译期配置后也要重新构建，才能更新生成的路由。
 
@@ -274,7 +292,6 @@ curl -i -X POST http://localhost:8080/tasks \
 
 ## 这个示例没有解决什么
 
-- **数据持久化**：Map 中的数据只存在于当前进程。需要重启后保留数据时，继续阅读 [使用 MyBatis 持久化业务数据](/feat/cloud/mybatis/)。
 - **并发与事务**：并发 Map 只保证单次 Map 操作的线程安全，不提供跨多步业务操作的事务语义。数据库写入和多表事务需要单独设计。
 - **输入校验**：示例只检查标题是否为空。真实应用还需要根据业务规则限制长度、字符和状态变化。
 - **身份认证与权限**：这里没有用户身份和访问控制。生产环境应结合安全实践设计认证、授权和会话边界。

@@ -27,16 +27,8 @@ sidebar:
 
 ## 按任务查找
 
-| 现在要做什么 | 对应文档 |
-|---|---|
-| 定义接口、绑定请求参数、组织响应 | [HTTP 接口与响应](/feat/cloud/http/) |
-| 注册业务对象、注入依赖 | [Bean 与依赖注入](/feat/cloud/bean/) |
-| 管理配置与运行环境 | [启动配置与环境配置](/feat/cloud/options/) |
-| 保存请求间状态 | [Session](/feat/cloud/session/) |
-| 访问数据库、管理事务 | [MyBatis 集成](/feat/cloud/mybatis/) |
-| 使用业务缓存 | [业务缓存](/feat/cloud/cache/) |
-| 抽取多个接口共用逻辑 | [方法拦截器](/feat/cloud/interceptor/) |
-| 部署和运维 | [部署与交付](/feat/cloud/deployment/) |
+- 接口开发：[参数绑定与响应](/feat/cloud/http/) · [依赖注入](/feat/cloud/bean/) · [方法拦截器](/feat/cloud/interceptor/)
+- 运行状态：[环境配置](/feat/cloud/options/) · [Session](/feat/cloud/session/) · [业务缓存](/feat/cloud/cache/)
 
 ## 使用 AI 开发
 
@@ -44,4 +36,4 @@ sidebar:
 
 ## 何时选择 Core
 
-本指南解决的是业务应用组织问题。如果你需要直接控制 HTTP Handler、Router 或请求生命周期，请从 [Feat Core 服务端](/feat/server/)开始，而不是套用 Cloud 的 Controller 编程模型。
+要直接控制 Handler、Router 或请求生命周期，从 [Core 服务端](/feat/server/)开始。

@@ -9,6 +9,9 @@ sidebar:
 
 按 [Core 快速开始](/feat/server/) 引入 `feat-core`。下面的本地示例接收 `POST /upload`，要求表单只包含一个名为 `file` 的非空文件。文件保存到工作目录下的 `uploads/`，响应返回服务端生成的文件名。
 
+<details>
+<summary>UploadDemo.java · 上传限制、文件校验与保存</summary>
+
 ```java title="UploadDemo.java"
 import tech.smartboot.feat.core.common.HeaderName;
 import tech.smartboot.feat.Feat;
@@ -59,6 +62,8 @@ public class UploadDemo {
     }
 }
 ```
+
+</details>
 
 ## 验证上传
 

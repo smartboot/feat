@@ -119,7 +119,7 @@ if (process.argv.includes('--dist')) {
   check(full.includes('hello Feat Cloud') && full.includes('DEMO_MODEL'), 'llms-full.txt: missing example content')
   for (const { source, path } of docs.values()) {
     for (const [, example] of source.matchAll(/<details[^>]*>([\s\S]*?)<\/details>/g)) {
-      for (const [, code] of example.matchAll(/```java[^\n]*\n([\s\S]*?)\n```/g)) {
+      for (const [, , code] of example.matchAll(/^(```|~~~)[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gm)) {
         check(exported.includes(compact(code)), path + ': collapsed example incomplete in llms-full.txt')
       }
     }
