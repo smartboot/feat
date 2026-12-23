@@ -68,6 +68,7 @@
 | 52 | Nacos 与 XXL-Job | 服务注册与可调用性混淆，示例配置文件名与仓库不一致 | Nacos 3.2.3 显式注销同组实例。对照 demo/xxljob 的 feat.yaml、Compose 回调地址和两个处理器 | `cloud/nacos.mdx`、`cloud/xxljob.mdx` | 已回写 |
 | 53 | 测试与日志 | 后台测试线程没有显式停服，日志采集遗漏标准错误流 | FeatCloud.cloudServer 返回 HttpServer，RunLogger 使用 ConsoleHandler，通过当前级别判断后才检查覆盖值 | `practices/testing.mdx`、`practices/logging.mdx` | 已回写 |
 | 54 | Spring 迁移与 AI 编程 | 返回包装改变响应结构，状态码和 Header 重载说明不完整 | 对照 RequestMapping、Autowired、HttpResponse、HttpRequest 和 Context，区分签名约束与编码建议 | `practices/from-spring.mdx`、`building/ai-coding-guide.mdx` | 已回写 |
+| 55 | AI 入口和跨页示例 | 框架指南重复维护旧版依赖并指向已移动页面，四个快速开始在全量文档同名 | 复用 Cloud 快速开始，按模块区分标题。构建前核对版本、示例和站内链接，构建后校验全量与专题覆盖及应用模板 | `AGENTS.md`、`pages/scripts/check-docs.mjs`、`astro.config.mjs` | 已回写 |
 
 ## 已确认「不补」的
 

@@ -20,11 +20,15 @@ npm run dev
 ## 构建与预览
 
 ```bash
+npm run check:docs
 npm run build
 npm run preview
 ```
 
-生产构建输出到 `dist/`。提交文档变更前，尽量完成一次生产构建，并检查新增页面、站内链接和控制台错误。
+- `npm run check:docs` 使用 Node 24 读取仓库中的文档与两份 AGENTS 文件，无需安装依赖。检查标题、站内页面链接、最新正式版与入门依赖、Cloud 示例和测试响应、AI 模型环境变量以及常见状态码误用。
+- `npm run build` 先执行上述检查，构建后再检查 `dist/llms.txt` 的专题链接、各专题及 `llms-full.txt` 的页面标题覆盖、应用模板与发布文件是否一致。任一检查失败都会阻止本次 Pages 部署。
+- 新页面使用唯一、单行的标题。新增目录时在 `astro.config.mjs` 的 `customSets` 中加入对应专题。发布新版时将版本历史首个正式版本与四个快速开始一起更新。
+- 这些检查针对文档结构和示例片段，不编译 Java，也不检查外站、锚点或运行时行为。示例变更仍需按对应章节执行验证。
 
 当前 `package.json` 与 `package-lock.json` 的依赖声明存在漂移。在锁文件重新生成并验证之前，不要把 `npm ci` 或构建视为已通过；具体问题和处理状态见 [DOCS_REVIEW.md](./DOCS_REVIEW.md)。
 

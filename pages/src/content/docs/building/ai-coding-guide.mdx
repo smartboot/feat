@@ -15,8 +15,8 @@ Feat Cloud 尤其需要注意这一点。它使用熟悉的 Java 注解组织业
 
 不要只对 AI 说“你会 Spring Boot，照着写就行”。开始任务前，先让它读取 Feat 的官方资料：
 
-- [Feat 文档索引 llms.txt](https://smartboot.tech/feat/llms.txt)：了解文档主题、模块和入口。
-- [Feat 全量文档 llms-full.txt](https://smartboot.tech/feat/llms-full.txt)：检索具体 API、配置、示例和限制。
+- [Feat 文档索引 llms.txt](https://smartboot.tech/feat/llms.txt)：先选与任务相关的专题文件，减少无关上下文。
+- [Feat 全量文档 llms-full.txt](https://smartboot.tech/feat/llms-full.txt)：跨模块排查时检索模块名与 API。版本历史中的旧示例仅用于升级对照。
 - [Feat Cloud 快速开始](/feat/cloud/)：确认项目依赖和最小启动方式。
 - [构建第一个业务应用](/feat/building/first-business-application/)：理解 Controller、Service 和 Bean 如何组成业务链路。
 - [编译期工作模型](/feat/cloud/runtime/)：理解代码生成、服务加载和重新构建要求。
@@ -30,7 +30,7 @@ llms 文件由文档站点构建时自动生成。维护文档时应修改对应
 
 可以先把下面这段发给 AI 编程助手：
 
-> 我要使用 Feat Cloud 开发 Java 业务应用。请先阅读 Feat 官方文档索引 https://smartboot.tech/feat/llms.txt，并根据任务继续读取 https://smartboot.tech/feat/llms-full.txt 中相关章节。
+> 我要使用 Feat Cloud 开发 Java 业务应用。请先阅读 Feat 官方文档索引 https://smartboot.tech/feat/llms.txt，选择与任务相关的专题，跨模块查证时再检索 https://smartboot.tech/feat/llms-full.txt 。
 >
 > 不要把 Feat Cloud 当成 Spring Boot。开始编码前，先确认当前项目使用的 Feat 版本、依赖和现有代码结构；所有注解、配置键和 API 都必须能在当前版本的官方文档或源码中找到依据。文档没有说明时，不要猜测，先查源码或提出需要确认的问题。
 >

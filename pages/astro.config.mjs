@@ -50,31 +50,38 @@ export default defineConfig({
             ],
             plugins: [
                 starlightLlmsTxt({
+                    description: 'Feat Java 开发文档。Core 与 AI 采用 Apache 2.0，企业使用 Cloud 需通过赞助获取 Feat Cloud License。',
+                    details: '先按任务选择下方专题。开发业务应用从 Feat Cloud 快速开始和应用模板入手。跨模块检索再读取 llms-full.txt，版本变更见版本历史。',
+                    optionalLinks: [
+                        { label: 'Cloud 应用 AGENTS.md 模板', url: 'https://smartboot.tech/feat/feat-cloud-AGENTS.md' },
+                        { label: '版本历史', url: 'https://smartboot.tech/feat/guides/version_history/' },
+                        { label: '授权说明', url: 'https://smartboot.tech/feat/sponsors/' },
+                    ],
                     customSets: [
                         {
                             label: '认识 Feat',
                             description: '理解 Feat 的设计目标、模块关系与适用边界',
-                            paths: ['guides/**'],
+                            paths: ['guides', 'guides/**', 'sponsors', 'sponsors.mdx'],
                         },
                         {
                             label: '开始使用 Feat Cloud',
                             description: '从 Cloud 快速开始，进入注解式业务应用开发',
-                            paths: ['cloud/index.mdx'],
+                            paths: ['cloud', 'cloud/index', 'cloud/index.mdx'],
                         },
                         {
                             label: 'AI 辅助开发 Feat Cloud',
                             description: '让 AI 编程助手依据官方知识生成、编译和验证 Feat Cloud 应用',
-                            paths: ['building/ai-coding-guide.mdx'],
+                            paths: ['building/ai-coding-guide', 'building/ai-coding-guide.mdx'],
                         },
                         {
                             label: '构建业务应用',
                             description: '从第一个接口到完整业务案例',
-                            paths: ['building/**'],
+                            paths: ['building', 'building/**'],
                         },
                         {
                             label: 'Feat Cloud 开发指南',
                             description: 'Controller、Bean、配置、数据库与 Cloud 运行模型',
-                            paths: ['cloud/**'],
+                            paths: ['cloud', 'cloud/**'],
                         },
                         {
                             label: '生产实践',
@@ -84,12 +91,12 @@ export default defineConfig({
                         {
                             label: 'Feat AI',
                             description: '模型、Embedding、Agent 与工具协作能力',
-                            paths: ['ai/**'],
+                            paths: ['ai', 'ai/**'],
                         },
                         {
                             label: 'Feat Core',
                             description: 'HTTP Server、HTTP Client 与底层网络能力',
-                            paths: ['server/**', 'client/**'],
+                            paths: ['server', 'server/**', 'client', 'client/**'],
                         },
                         {
                             label: '技术参考',

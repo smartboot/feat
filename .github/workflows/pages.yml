@@ -5,10 +5,14 @@ on:
     branches: [master]
     paths:
       - 'pages/**'
+      - 'AGENTS.md'
+      - '.github/workflows/pages.yml'
   pull_request:
     branches: [master]
     paths:
       - 'pages/**'
+      - 'AGENTS.md'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
