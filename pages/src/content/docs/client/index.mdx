@@ -5,7 +5,7 @@ sidebar:
   hidden: true
 ---
 
-先启动[服务端示例 HelloFeat](/feat/server/)，保持它运行。本例向 `http://localhost:8080/` 发送 GET 请求，预期控制台打印 `Hello Feat`。
+先启动[服务端示例 HelloFeat](/feat/server/)，保持它运行。这里使用 Core 的根路径，不要把请求发给 Cloud 的 `/hello`。本例向 `http://localhost:8080/` 发送 GET 请求，预期控制台打印 `Hello Feat`。
 
 ## 1. 添加依赖
 
@@ -30,6 +30,8 @@ dependencies {
 ```
 
 ## 2. 发送 GET 请求
+
+在 Maven 工程中创建 `src/main/java/HttpGetDemo.java`。
 
 ```java title="HttpGetDemo.java"
 import tech.smartboot.feat.Feat;

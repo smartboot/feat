@@ -1,60 +1,42 @@
 ---
 title: 认识 Feat
-description: 快速理解 Feat Core、AI、Cloud 的职责、依赖关系与选型入口
+description: 从一个 Java 接口出发，比较 Cloud、Core 和 AI 的使用场景，判断构建方式与迁移成本。
 sidebar:
   order: 0
 ---
 
-Feat 是一套面向 Java 应用的技术体系。先按开发目标选择入口，不必先读完所有模块介绍。
+Feat 可以让你在 Java 程序里直接启动 HTTP 服务。写业务接口时，用 Cloud 声明路由和依赖；想控制每次请求如何处理，用 Core；已有 Java 项目只想接入模型，可以直接使用 Feat AI。
 
-## 选择阅读方式
+## 选一个起点
 
-| 标识 | 适用内容 |
-|---|---|
-| 开发者 | 从快速开始进入教程，按步骤运行示例。未标注的常规章节也面向开发者，包括介绍模型与 Agent 的 Feat AI |
-| 人机共用 | [AI 编程指南](/feat/building/ai-coding-guide/)和[任务应用验收](/feat/building/task-app/)供开发者与编程助手共同核对交付结果 |
-| AI 专用 | [专题索引](https://smartboot.tech/feat/llms.txt)、[全量文本](https://smartboot.tech/feat/llms-full.txt)和[应用项目约定](/feat/feat-cloud-AGENTS.md)用于检索或加入助手上下文 |
+| 你要做什么 | 从这里开始 | 第一次运行能看到什么 |
+|---|---|---|
+| 写一个任务管理 API | [Cloud 快速开始](/feat/cloud/) | 访问 `/hello` 得到 `hello Feat Cloud` |
+| 在已有程序中提供 HTTP 服务 | [Core 服务端](/feat/server/) | 访问 `/` 得到 `Hello Feat` |
+| 调用其他 HTTP 服务 | [Core 客户端](/feat/client/) | 发出 GET 请求，在控制台读到响应正文 |
+| 在 Java 中调用模型 | [Feat AI](/feat/ai/) | 收到本地或云端模型的回答 |
+| 用编程助手开发应用 | [AI 编程指南](/feat/building/ai-coding-guide/) | 按项目约定生成代码并验证接口 |
 
-## 选择入口
+## 为什么选择 Feat Cloud
 
-| 你的目标 | 从这里开始 |
-|---|---|
-| 开发包含 Controller、Service、数据库的业务应用 | [Feat Cloud 快速开始](/feat/cloud/) |
-| 直接控制 HTTP 请求、Router 和响应处理 | [Feat Core 服务端](/feat/server/) |
-| 在 Java 中集成模型、Embedding、Agent 或工具 | [Feat AI 快速开始](/feat/ai/) |
-| 从 Spring Boot 项目迁移 | [迁移指南](/feat/practices/from-spring/) |
+以新增一个查询接口为例。你在 Controller 上声明路径，在方法参数中接收任务 ID，再调用注入的 Service。编译时，Cloud 将路由和常规依赖装配写成 Java 代码。应用通过 `main()` 启动，无需单独部署 Servlet 容器。
 
-## 模块关系
+这种方式的好处是**可以直接检查框架为应用生成了什么**。接口没有注册时，先看 `target/generated-sources/annotations/` 中的服务类，再核对启动日志。具体步骤见[编译期工作模型](/feat/cloud/runtime/)。
 
-```mermaid
-flowchart BT
-    Cloud["Feat Cloud：业务应用模型"]
-    AI["Feat AI：模型、Agent 与工具"]
-    Core["Feat Core：HTTP Server / Client"]
-    Socket["smart-socket：AIO 网络基础"]
-    AOT["Cloud AOT：编译期代码生成"]
-    Cloud --> AI
-    AI --> Core
-    Core --> Socket
-    AOT -. "构建期生成服务代码" .-> Cloud
-```
+代价是构建流程必须支持注解处理。修改路由、Bean 或编译期配置后要重新构建。若项目依赖运行时扫描、Servlet 过滤器或 Spring 专用扩展，先按[迁移指南](/feat/practices/from-spring/)评估替换成本。
 
-- **Core** 提供 HTTP Server、HTTP Client、Router 和请求处理能力。直接使用 Core 时，由应用组织请求处理流程。
-- **AI** 提供模型交互、流式输出、Embedding、Agent 和工具协作能力，建立在 Core 之上。
-- **Cloud** 在 AI 和 Core 之上提供 Controller、Bean、依赖注入和配置等业务应用模型。
-- **Cloud AOT** 是构建期工具链：解析注解与配置并生成服务代码，不是请求运行时的一层。
+## 用一个真实场景做选型
 
-## 使用 Cloud 前需要知道
+想先看结果，可以直接运行[双用户任务应用](/feat/building/task-app/)。它用 MyBatis 和 H2 保存数据，分别验证登录、跨用户访问和服务重启后的数据读取。
 
-Feat Cloud 不是 Spring Boot 的 API 兼容层。它采用编译期生成路由和常规装配代码的方式；修改相关注解或编译期配置后，需要重新构建。选型前请核对项目对 Spring 生态和扩展点的依赖。
+评估已有系统时，选一条包含鉴权和数据库查询的接口，使用同一组请求比较状态码、响应字段和异常分支。若关注启动时间或内存占用，保持 JDK、数据规模和运行参数一致，再测自己的应用。[性能测试](/feat/appendix/benchmark/)列出了官网基准的测试条件。
 
-## 授权
+## 模块依赖与授权
 
-**Feat Core 与 Feat AI 采用 Apache 2.0；Feat Cloud 采用赞助授权模式，企业使用 Feat Cloud 需通过项目赞助获取 Feat Cloud License。** 请在技术评估阶段确认授权安排，流程见[赞助支持](/feat/sponsors/)。
+Cloud 依赖 AI，AI 依赖 Core，Core 基于 smart-socket。普通 Cloud 接口无需配置模型服务。Cloud AOT 在构建时生成服务代码。
 
-## 下一步
+Feat Core 与 Feat AI 采用 Apache 2.0。**Feat Cloud 采用赞助授权模式，企业使用需通过项目赞助获取 Feat Cloud License。** 选型时请确认[授权范围与办理方式](/feat/sponsors/)。
 
-- 业务应用：[快速开始](/feat/cloud/) → [构建第一个业务应用](/feat/building/first-business-application/)
-- HTTP 服务：[Feat Core 服务端](/feat/server/)
-- AI 应用：[Feat AI 快速开始](/feat/ai/)
+## 如何阅读本站
 
+常规教程面向开发者。标有“人机共用”的页面提供开发者和编程助手都能核对的验收条件。“AI 专用”分组提供[专题索引](https://smartboot.tech/feat/llms.txt)、[全量文本](https://smartboot.tech/feat/llms-full.txt)和[应用项目约定](/feat/feat-cloud-AGENTS.md)。

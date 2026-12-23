@@ -17,26 +17,9 @@ sidebar:
 | PUT | `/tasks/:id` | 更新任务 |
 | DELETE | `/tasks/:id` | 删除任务 |
 
-这里使用 Feat Cloud。开始前，请确认本机已安装 JDK 8+ 和 Maven 3.6+，并按照 [Feat Cloud 快速开始](/feat/cloud/)创建 Maven 项目。项目需要同时保留 `feat-cloud` 运行期依赖和 `feat-cloud-starter` 编译期依赖，两个依赖必须使用相同的 Feat 版本。不要只添加运行期依赖：Controller 路由和 Bean 装配代码是在编译期生成的。
+## 在现有项目中新增三个文件
 
-本教程默认你已经有一个可以执行 `mvn clean compile` 的最小 Feat Cloud 工程。若还没有，请先完成快速开始中的依赖、启动类和配置步骤，再回来添加下面的业务代码。
-
-## 先把项目结构定下来
-
-我们把代码分成四个部分：
-
-```text
-src/main/java/com/example/tasks/
-├── Bootstrap.java
-├── controller/
-│   └── TaskController.java
-├── model/
-│   └── Task.java
-└── service/
-    └── TaskService.java
-```
-
-职责划分：Controller 处理 HTTP，Service 承载业务逻辑，Task 表示数据，Bootstrap 启动应用。目录结构只是示例，可以按项目规模调整。
+先按 [Cloud 快速开始](/feat/cloud/)跑通 `/hello`。保留原有 POM 和 `Bootstrap.java`，在 `src/main/java/com/example/tasks/` 下新增 `model/Task.java`、`service/TaskService.java` 和 `controller/TaskController.java`。
 
 ## 定义任务数据
 
@@ -236,7 +219,7 @@ mvn clean compile
 
 Feat Cloud 在编译期解析注解并生成服务代码。修改注解或编译期配置后，重新构建再启动。
 
-然后在 IDE 中运行 `Bootstrap.main()`。默认服务端口为 8080。
+然后运行 `Bootstrap.main()`，或复用[快速开始](/feat/cloud/)的 Bash 启动命令。默认服务端口为 8080。
 
 ## 验证这条业务链路
 
@@ -289,13 +272,9 @@ curl -i -X POST http://localhost:8080/tasks \
 - 删除成功后再次查询该 ID，结果应为任务不存在。
 - 空标题不会进入 Service，也不会写入 Map。
 
-如果这些请求都得到预期结果，说明一条完整的业务链路已经建立：
-
-这时，Feat Cloud 不再只是一个能返回 Hello World 的框架。你已经把请求入口、业务对象、依赖注入和数据操作组合成一个可以继续演进的应用。
+同时检查响应中的 `success` 和 `data`。标题为空时，即使 HTTP 状态为 200，业务结果也应为失败。
 
 ## 这个示例没有解决什么
-
-有意保持简单，不代表这些问题不重要。当前示例还有几个明确的边界：
 
 - **数据持久化**：Map 中的数据只存在于当前进程。需要重启后保留数据时，继续阅读 [使用 MyBatis 持久化业务数据](/feat/cloud/mybatis/)。
 - **并发与事务**：并发 Map 只保证单次 Map 操作的线程安全，不提供跨多步业务操作的事务语义。数据库写入和多表事务需要单独设计。

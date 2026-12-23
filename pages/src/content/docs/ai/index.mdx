@@ -5,11 +5,11 @@ sidebar:
     hidden: true
 ---
 
-## 编写第一个应用
+向模型发送一条消息，在控制台验证返回文本。已有 API 密钥时可直接使用云端服务，本地运行则需先准备 Ollama。
 
 使用 JDK 8+ 和 Maven 3.6+。下面的示例按 Feat AI 2.5.0 编写，本地和云端共用一份代码。
 
-### 1. 添加依赖
+## 1. 添加依赖
 
 将以下内容放入 `pom.xml` 的 `<dependencies>`。已有其他 Feat 模块时保持版本一致。
 
@@ -21,7 +21,7 @@ sidebar:
 </dependency>
 ```
 
-### 2. 选择模型服务
+## 2. 选择模型服务
 
 以下命令适用于 Bash。任选一组，在启动 Java 程序的同一环境中设置。使用 IDE 时，把变量填入运行配置。
 
@@ -46,7 +46,9 @@ export FEAT_AI_API_KEY
 
 `FEAT_AI_BASE_URL` 和 `FEAT_AI_API_KEY` 由 SDK 读取。未设置基础地址时默认连接 Gitee AI。`DEMO_MODEL` 是本系列示例自定义的变量，代码通过 `model(...)` 传入。
 
-### 3. 发起请求
+## 3. 发起请求
+
+在 Maven 工程中创建 `src/main/java/HelloFeatAI.java`。
 
 ```java title="HelloFeatAI.java"
 import tech.smartboot.feat.ai.FeatAI;
@@ -70,7 +72,7 @@ public class HelloFeatAI {
 }
 ```
 
-### 4. 运行并验证
+## 4. 运行并验证
 
 运行 `HelloFeatAI.main()`。预期打印 `OK`，实际措辞可能随模型变化。先确认请求成功且返回非空文本。
 

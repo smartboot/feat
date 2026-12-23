@@ -21,6 +21,8 @@ sidebar:
 
 ## 2. 启动并验证服务
 
+在 Maven 工程中创建 `src/main/java/HelloFeat.java`。
+
 ```java title="HelloFeat.java"
 import tech.smartboot.feat.Feat;
 
@@ -41,7 +43,7 @@ curl -fsS http://localhost:8080/
 
 ## 3. 自定义响应
 
-注册 `httpHandler` 后，处理器负责写入响应正文。下面的服务监听 8081，可以与上例同时运行。
+注册 `httpHandler` 后，处理器负责写入响应正文。另建 `src/main/java/HelloWorld.java`，监听 8081，可以与上例同时运行。
 
 ```java title="HelloWorld.java"
 import tech.smartboot.feat.Feat;

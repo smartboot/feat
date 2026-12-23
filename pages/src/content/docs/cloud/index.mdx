@@ -5,17 +5,13 @@ sidebar:
   hidden: true
 ---
 
-Feat Cloud 用 Controller 和 Bean 组织 Java 业务应用。它基于 Feat Core 的 HTTP Server，不依赖 Servlet 容器；路由和常规 Bean 装配由编译期生成代码完成。
+本页只创建两个文件。运行后，浏览器访问 [http://localhost:8080/hello](http://localhost:8080/hello) 会看到 `hello Feat Cloud`。无需数据库、模型密钥或外置 Web 容器。
 
-## 前置条件
-
-- JDK 8+
-- Maven 3.6+
-- 已了解 Feat Cloud 的[模块定位与授权方式](/feat/guides/)
+准备 [JDK 8+ 和 Maven 3.6+](/feat/guides/system-requirements/)，确认 8080 端口空闲。企业使用前请确认[Cloud 授权](/feat/sponsors/)。
 
 ## 1. 添加依赖
 
-新项目可直接使用下面的 `pom.xml`。已有项目只需合并属性和依赖，保持两个 Feat 模块版本一致。
+在空目录中创建 `pom.xml`。后续命令都在该目录执行。已有项目只需合并属性和依赖，保持两个 Feat 模块版本一致。
 
 ```xml title="pom.xml"
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -73,54 +69,33 @@ public class Bootstrap {
 }
 ```
 
-为了让第一个示例保持最短，启动入口和 Controller 暂时放在同一个类中。实际项目可以拆分。
-
 ## 3. 编译并启动
 
-执行：
+任选一种启动方式。服务运行期间保持进程开启。
+
+**使用 IDE**：以 Maven 工程打开项目，执行 `mvn clean compile`，再运行 `com.example.tasks.Bootstrap.main()`。
+
+**使用 Bash**：在项目根目录依次执行以下命令。
 
 ```bash
-mvn clean compile
-```
-
-先检查 `target/generated-sources/annotations/` 是否包含生成的服务类。目录为空时，检查 `feat-cloud-starter` 是否参与编译、注解处理是否开启。然后在 IDE 中运行 `com.example.tasks.Bootstrap.main()`。默认 HTTP 端口为 8080。编译期处理器生成代码后，启动日志中应能看到类似的路由注册信息：
-
-```text
-Feat Router:
- |-> /hello ==> Bootstrap@helloWorld
-http://0.0.0.0:8080/
-```
-
-### 不使用 IDE 时启动
-
-在应用目录执行下列 Bash 命令。先完成上面的编译，再生成运行期依赖路径。保持进程运行，另开终端验证，结束时按 Ctrl+C。
-
-```bash
-mvn dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
+mvn clean compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
 java -cp "target/classes:$(cat target/cp.txt)" com.example.tasks.Bootstrap
 ```
 
 ## 4. 验证响应
 
-执行：
+另开终端发起请求，预期状态为 `200`，正文为 `hello Feat Cloud`。
 
 ```bash
 curl -i http://localhost:8080/hello
 ```
 
-预期响应正文：
-
-```text
-hello Feat Cloud
-```
-
-到这里，最小服务已经运行。修改 Controller、Bean 或编译期配置后，重新执行 `mvn clean compile`，再启动应用；仅重启旧进程不会更新生成代码。
+| 遇到的问题 | 先检查 |
+|---|---|
+| 连接被拒绝 | 启动进程是否退出，8080 是否被其他服务占用 |
+| 返回 404 | 启动日志中查找 `/hello`。未注册时检查 `target/generated-sources/annotations/` 下的服务类、注解处理设置和 starter 依赖 |
+| 修改后仍返回旧内容 | 停止旧进程，重新执行第 3 步。只重启旧产物不会更新生成代码 |
 
 ## 接下来
 
-- [构建第一个业务应用](/feat/building/first-business-application/)：把 Controller、Service、Bean 组合成一条业务链路。
-- [HTTP 接口与响应](/feat/cloud/http/)：了解请求参数绑定和响应序列化。
-- [编译期工作模型](/feat/cloud/runtime/)：理解注解和配置如何变成运行时服务。
-- [使用 AI 开发 Feat Cloud 应用](/feat/building/ai-coding-guide/)：让 AI 按照官方知识生成并验证代码。
-
-Feat Cloud 不是 Spring Boot 的 API 兼容层。若要从 Spring Boot 迁移，请先阅读[迁移指南](/feat/practices/from-spring/)并核对项目依赖。
+保留这两个文件，继续[构建任务管理接口](/feat/building/first-business-application/)。新接口与 `/hello` 可以共用一个启动类。若只想修改入参和返回值，直接查[HTTP 接口与响应](/feat/cloud/http/)。
