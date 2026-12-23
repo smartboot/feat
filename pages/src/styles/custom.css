@@ -25,7 +25,7 @@
   --sl-color-hairline: #e9e3db;
   --sl-color-hairline-light: #f0ece6;
   --sl-color-text: #393732;
-  --sl-color-text-accent: #c95d1b;
+  --sl-color-text-accent: #a84912;
 }
 
 :root[data-theme='dark'] {
@@ -51,14 +51,14 @@
   letter-spacing: -0.025em;
   font-weight: 700;
 }
-.sl-markdown-content h2 { margin-top: 2.35em; padding-bottom: 0.45em; border-bottom: 1px solid var(--sl-color-hairline-light); }
+.sl-markdown-content h2 { margin-top: 1.9em; padding-bottom: 0.45em; border-bottom: 1px solid var(--sl-color-hairline-light); }
 .sl-markdown-content a:not([class]) { text-decoration-color: color-mix(in srgb, var(--sl-color-accent) 45%, transparent); text-underline-offset: 0.2em; }
 .sl-markdown-content a:not([class]):hover { text-decoration-color: currentColor; }
 .sl-markdown-content strong { color: var(--sl-color-text); }
 
 /* Warm, restrained surfaces for callouts and tables; code remains high-contrast. */
 .sl-markdown-content .expressive-code { margin-block: 1.5rem; }
-.sl-markdown-content :not(pre) > code { border: 1px solid var(--sl-color-hairline); border-radius: 0.35rem; padding: 0.12em 0.35em; }
+.sl-markdown-content :not(pre, .ec-line, .code) > code:not(.expressive-code *) { border: 1px solid var(--sl-color-hairline); border-radius: 0.35rem; padding: 0.12em 0.35em; }
 .sl-markdown-content blockquote { border-inline-start-color: var(--sl-color-accent); }
 .sl-markdown-content table { font-size: 0.94em; }
 .sl-markdown-content th { background: var(--sl-color-bg-sidebar); }
@@ -71,4 +71,133 @@
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+/* Shared reading surfaces, derived from the active Starlight theme. */
+.sl-markdown-content {
+  --reading-edge: color-mix(in srgb, var(--sl-color-text) 17%, var(--sl-color-bg));
+  --reading-tint: color-mix(in srgb, var(--sl-color-text) 4%, var(--sl-color-bg));
+  --reading-radius: .65rem;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content :is(h2,h3,h4) {
+  text-wrap: balance;
+  scroll-margin-block-start: calc(var(--sl-nav-height) + 3rem);
+}
+.sl-markdown-content :is(h2,h3,h4):target {
+  text-decoration: underline var(--sl-color-accent) .1em;
+  text-underline-offset: .24em;
+}
+.sl-markdown-content :not(pre) > code:not(.expressive-code *) {
+  font-size: .9em;
+  background: var(--reading-tint);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.sl-markdown-content .expressive-code {
+  --ec-brdRad: var(--reading-radius);
+  --ec-codeFontSize: .91rem;
+  --ec-codeLineHeight: 1.65;
+  --ec-frm-frameBoxShdCssVal: none;
+  max-inline-size: 100%;
+  overflow-wrap: normal;
+}
+.sl-markdown-content .expressive-code pre {
+  tab-size: 4;
+  overscroll-behavior-inline: contain;
+}
+.sl-markdown-content .expressive-code .frame .header .title {
+  font-weight: 600;
+  letter-spacing: normal;
+}
+
+/* Keep long identifiers readable without widening the article. */
+.sl-markdown-content table {
+  display: block;
+  overflow-x: auto;
+  max-inline-size: 100%;
+  border: 1px solid var(--reading-edge);
+  border-radius: var(--reading-radius);
+  border-spacing: 0;
+  line-height: 1.65;
+  margin-block: 1.25rem;
+  background: var(--sl-color-bg);
+}
+.sl-markdown-content table :is(th,td) {
+  vertical-align: top;
+  padding: .7rem .9rem;
+  border: 0;
+  min-inline-size: 7rem;
+  overflow-wrap: anywhere;
+}
+.sl-markdown-content table th {
+  color: var(--sl-color-white);
+  font-size: .94em;
+  background: var(--sl-color-bg-sidebar);
+}
+.sl-markdown-content table td { border-block-start: 1px solid var(--reading-edge); }
+.sl-markdown-content table tbody tr:nth-child(even) { background: var(--reading-tint); }
+.sl-markdown-content table td:first-child { font-weight: 550; }
+.sl-markdown-content table td code { padding: 0; border: 0; background: none; }
+@media (hover: hover) {
+  .sl-markdown-content table tbody tr:hover {
+    background: color-mix(in srgb, var(--sl-color-accent) 9%, var(--sl-color-bg));
+  }
+}
+
+/* Keep native disclosure, focus and per-kind aside colors. */
+.sl-markdown-content .starlight-aside,
+.sl-markdown-content blockquote {
+  border-inline-start-width: .22rem;
+  border-radius: 0 var(--reading-radius) var(--reading-radius) 0;
+  padding: .9rem 1.1rem;
+  line-height: 1.72;
+}
+.sl-markdown-content blockquote { background: var(--reading-tint); }
+.sl-markdown-content .starlight-aside__title { font-size: 1rem; }
+.sl-markdown-content details {
+  padding: 0 1rem;
+  border: 1px solid var(--reading-edge);
+  border-radius: var(--reading-radius);
+  margin-block: 1.2rem;
+  min-width: 0;
+}
+.sl-markdown-content details > summary {
+  cursor: pointer;
+  margin: 0 -1rem;
+  padding: .85rem 1rem;
+  border-radius: inherit;
+  background: var(--reading-tint);
+  font-weight: 600;
+  line-height: 1.55;
+}
+.sl-markdown-content details > summary:hover,
+.sl-markdown-content details[open] > summary { color: var(--sl-color-text-accent); }
+.sl-markdown-content details[open] { padding-bottom: 1rem; }
+.sl-markdown-content details > summary:focus-visible { outline: 2px solid var(--sl-color-text-accent); }
+
+.sidebar-content a[aria-current="page"],
+.right-sidebar a[aria-current="true"] {
+  color: var(--sl-color-accent-high);
+  background: var(--sl-color-accent-low);
+  box-shadow: inset 3px 0 var(--sl-color-accent);
+  border-radius: .35rem;
+  font-weight: 650;
+}
+.right-sidebar a { line-height: 1.5; padding-block: .32rem; }
+.pagination-links a { padding: 1rem 1.15rem; min-width: 0; }
+.pagination-links .link-title { font-size: 1.05rem; line-height: 1.5; }
+@media (max-width: 40rem) {
+  .sl-markdown-content { line-height: 1.75; }
+  .sl-markdown-content .expressive-code { --ec-codeFontSize: .83rem; margin-block: 1rem; }
+  .sl-markdown-content table :is(th,td) { padding: .6rem; min-inline-size: 6rem; }
+  .sl-markdown-content table :is(th,td):last-child { min-inline-size: 11rem; }
+  .sl-markdown-content :is(.starlight-aside,blockquote) { padding: .8rem; }
+  .pagination-links { grid-template-columns: 1fr; }
+}
+@media print {
+  .sl-markdown-content details::details-content { content-visibility: visible; }
+  .sl-markdown-content table { display: table; width: 100%; }
+  .sl-markdown-content table :is(th,td) { min-inline-size: 0; }
+  .sl-markdown-content tr { break-inside: avoid; }
 }

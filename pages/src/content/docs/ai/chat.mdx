@@ -33,6 +33,9 @@ ChatModel model = FeatAI.chatModel(opts -> opts
 
 服务端提供 Responses API 时，显式选择对应实现。确认基础地址、密钥和模型 ID 均属于该服务。
 
+<details>
+<summary>可选示例 · 切换到 Responses API</summary>
+
 ```java
 import tech.smartboot.feat.ai.chat.provider.openai.OpenAiResponsesProvider;
 
@@ -40,6 +43,8 @@ ChatModel responses = FeatAI.chatModel(opts -> opts
         .model(System.getenv("DEMO_MODEL"))
         .specProvider(OpenAiResponsesProvider::new));
 ```
+
+</details>
 
 ## 同步调用：chat(...)
 
@@ -145,3 +150,4 @@ System.out.println(next.getContent());
 ```
 
 第二轮应能回答“青松”。多轮流式调用使用 `model.chatStream(history, null, listener)`。要由模型选择并执行工具，继续阅读 [Agent 与工具](/feat/ai/agent/)。
+

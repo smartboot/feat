@@ -5,6 +5,7 @@ sidebar:
     order: 11
 ---
 
+import { Aside } from '@astrojs/starlight/components';
 import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
@@ -276,9 +277,14 @@ public class TaskTransactionService {
 
 `false` 表示关闭自动提交。只有显式调用 `commit()` 才会提交这组操作；如果执行过程中抛出异常，关闭未提交的会话会结束这次事务。
 
-注意：事务体内的所有数据库操作都必须使用 `session.getMapper(...)` 得到的 Mapper。不要一部分使用这个 Mapper，另一部分又调用注入的自动提交 Mapper，否则它们不在同一个事务里。
+<Aside type="caution" title="同一事务必须共用一个 SqlSession">
+所有数据库操作都要使用 `session.getMapper(...)` 得到的 Mapper。混用注入的自动提交 Mapper 时，已经提交的写入无法随当前事务回滚。
+</Aside>
 
 ### 把事务边界收敛成模板
+
+<details>
+<summary>进阶示例 · 用 TxTemplate 复用事务逻辑</summary>
 
 如果多个业务方法都需要手动事务，可以把会话创建、提交和关闭集中起来：
 
@@ -311,6 +317,8 @@ public class TxTemplate {
     }
 }
 ```
+
+</details>
 
 业务代码通过传入的 `SqlSession` 获取 Mapper，并在同一会话内完成所有 SQL。模板没有自动传播事务：如果一个 Service 在事务回调之外调用另一个注入 Mapper 的 Service，后者仍会使用自己的自动提交会话。
 

@@ -284,12 +284,17 @@ router.setSessionManager(sessionManager);
 
 `SessionManager` 是抽象类，不是接口。它负责统一编排 Cookie 解析、Session 查找、创建和 Cookie 下发；具体存储由子类实现。
 
+<details>
+<summary>扩展存储 · 查看需要实现的两个方法</summary>
+
 继承 `tech.smartboot.feat.router.session.SessionManager` 并实现两个方法：
 
 | 方法 | 存储职责 |
 | --- | --- |
 | `protected Session getSession(String sessionId)` | 按 ID 查找有效会话 |
 | `protected Session createSession()` | 创建并保存新会话，返回 `Session` 对象 |
+
+</details>
 
 存储层需要处理并发访问、过期和失效。通过 `router.setSessionManager(customSessionManager)` 替换默认管理器。Feat Cloud 的 Redis 集群 Session 属于 Cloud 层集成，不要与 Core 默认的本地 Session 混为一谈。
 
@@ -302,3 +307,4 @@ router.setSessionManager(sessionManager);
 | 查看路径如何注册和匹配 | `Router.route`、`NodePath.add`、`NodePath.match` |
 | 核对 HTTP 方法和参数 | `RouterHandlerImpl.getRouterUnit`、`getContext` |
 | 跟踪拦截器和会话 | `Chain.proceed`、`Context.session` |
+

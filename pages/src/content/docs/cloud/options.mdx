@@ -131,6 +131,9 @@ FeatCloud.cloudServer(options -> {
 
 数据源、第三方客户端等对象如果已经由应用创建，可以在启动时交给容器：
 
+<details>
+<summary>进阶示例 · 注册已有的数据源</summary>
+
 ```java
 import tech.smartboot.feat.cloud.FeatCloud;
 
@@ -139,6 +142,8 @@ FeatCloud.cloudServer(options -> {
     options.registerBean("dataSource", dataSource);
 }).listen();
 ```
+
+</details>
 
 Bean 名称不能重复，也不能与 Feat Cloud 生成的 Bean 重名，否则启动会失败。
 
@@ -153,4 +158,5 @@ FeatCloud.cloudServer(options -> {
 ```
 
 也支持文件系统路径，例如 `./public` 或 `/var/www/static`。该方法会创建用于静态资源处理的 Router；如果应用还要自定义 Router，需要留意最终使用的是哪个实例。
+
 

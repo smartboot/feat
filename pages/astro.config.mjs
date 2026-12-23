@@ -15,6 +15,8 @@ export default defineConfig({
         mermaid({ theme: 'forest', autoTheme: true }),
         starlight({
             title: 'FEAT',
+            tableOfContents: { minHeadingLevel: 2, maxHeadingLevel: 3 },
+            expressiveCode: { defaultProps: { wrap: false } },
             logo: { src: './src/assets/feat_logo_v2.svg' },
             customCss: ['./src/styles/custom.css'],
             head: [
