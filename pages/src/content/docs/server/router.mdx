@@ -1,4 +1,10 @@
 ---
+prev:
+  label: Core 服务端快速开始
+  link: /feat/server/
+next:
+  label: 跟踪请求处理管线
+  link: /feat/server/request-pipeline/
 title: Router 与请求处理
 description: 注册 Feat Core 路由，排查路径和方法不匹配，控制拦截器、异步请求和 Session。
 toc: true
@@ -308,3 +314,6 @@ router.setSessionManager(sessionManager);
 | 核对 HTTP 方法和参数 | `RouterHandlerImpl.getRouterUnit`、`getContext` |
 | 跟踪拦截器和会话 | `Chain.proceed`、`Context.session` |
 
+## 下一步：同一路径为什么返回 404？
+
+保持本页开头的 `RouterQuickStart` 运行，对 `/users/42` 分别发送 GET 和 POST。对照[请求处理管线](/feat/server/request-pipeline/)，找出路径匹配后选择方法处理器的位置。POST 没有注册，排查时先核对方法，再检查路径参数。

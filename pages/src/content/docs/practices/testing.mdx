@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 接入 MyBatis
+  link: /feat/cloud/mybatis/
+next:
+  label: 打包 Cloud 应用
+  link: /feat/cloud/deployment/
 title: 测试实践
 description: 用 JUnit 5 在真实端口验证 Core 和 Cloud，设置请求超时、检查路由响应并关闭服务。
 sidebar:
@@ -101,3 +107,7 @@ public class CloudApiTest {
 | 5 秒后超时 | 检查[异步处理](/feat/server/async/)的成功和异常分支。限时等待不会自动取消请求 |
 | HTTP 200 但业务失败 | 同时断言响应中的业务码、数据和错误信息。为缺参、非法路径参数、鉴权短路分别添加用例 |
 
+## 下一步：验证打包后的服务
+
+- **Cloud**：`CloudApiTest` 只验证 `/hello`。做过[任务持久化](/feat/cloud/mybatis/)的读者，再添加一条用例，依次创建、按返回的 ID 查询、删除、再次查询。最后一次应断言业务失败。按 [Cloud 部署](/feat/cloud/deployment/)启动 Jar 后，重复这组请求。
+- **Core**：按 [Core 部署](/feat/practices/deploy-core/)使用示例启动类。它提供的是 `/health`，访问后应收到 200 和 `ok`。

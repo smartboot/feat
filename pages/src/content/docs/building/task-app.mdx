@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 业务应用路线图
+  link: /feat/building/
+next:
+  label: 验证用户身份与会话
+  link: /feat/cloud/session/
 title: 任务管理应用验收
 description: 用一个独立 Maven 工程验证 Feat Cloud 登录、任务增删改查、用户隔离与 H2 重启持久化。
 sidebar:
@@ -56,3 +62,7 @@ python3 verify.py
 > 仅查阅 Feat 官网教程，从空 Maven 工程创建双用户任务 API。实现登录、退出、任务增删改查和按用户隔离。使用 H2 文件库。写一个无需 IDE 的测试，在同一工作目录重启进程后验证数据。分别报告编译、HTTP 断言和持久化验证结果。
 
 [查看自动验收记录](https://github.com/smartboot/feat/actions/workflows/docs-task-app.yml)
+
+## 把验收用例带回自己的项目
+
+回到[自己的任务工程](/feat/building/)时，先按 [Session 教程](/feat/cloud/session/)确定当前用户，再给每条任务补充归属字段。把上表中的跨用户修改和删除加入[自动化测试](/feat/practices/testing/)，最后用原用户重新查询，确认任务仍在且内容未变。

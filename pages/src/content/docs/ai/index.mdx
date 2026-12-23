@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 选择学习路线
+  link: /feat/guides/
+next:
+  label: 验证流式对话
+  link: /feat/ai/chat/
 title: Feat AI 快速开始
 description: 用同一个 Java 示例连接本地 Ollama 或兼容 OpenAI Chat Completions 的模型服务，验证首条文本响应。
 sidebar:
@@ -84,6 +90,8 @@ public class HelloFeatAI {
 | 等待超时 | 本地首次加载耗时、网络和服务负载。限时 `get` 只限制调用线程等待时间 |
 
 ## 接下来学什么
+
+保留运行 `HelloFeatAI` 时的环境变量，先运行 `StreamDemo`，确认收到文本且 Future 正常完成。要让模型调用工具，先通过这一步，避免把流式接口故障误判为工具调用失败。
 
 | 目标 | 教程 |
 | --- | --- |

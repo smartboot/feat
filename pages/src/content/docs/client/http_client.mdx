@@ -1,4 +1,8 @@
 ---
+prev:
+  label: Core 客户端快速开始
+  link: /feat/client/
+next: false
 title: HTTP 客户端
 description: 用 Feat HttpClient 发送 GET、POST、PUT 和 DELETE，区分 HTTP 错误与请求异常，处理上传和流式下载。
 sidebar:
@@ -234,3 +238,7 @@ try (OutputStream out = Files.newOutputStream(
 ### 动态路径构造
 
 使用 `new HttpClient("localhost", 8080)` 时，构造参数中没有路径。请调用 `get("/users")`、`post("/users")` 或 `rest("DELETE", "/users/1")`。省略路径会抛出 `UnsupportedOperationException`。
+
+## 下一步：区分 HTTP 错误与连接失败
+
+启动 [Router 示例](/feat/server/router/)，用同一个客户端请求 `GET /users/42` 和 `POST /users/42`，分别检查 200 和 404。随后停掉服务端，用新客户端再次请求，观察连接异常。前两次都收到了 HTTP 响应，最后一次没有。

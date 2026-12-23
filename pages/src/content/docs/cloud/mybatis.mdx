@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 构建任务接口
+  link: /feat/building/first-business-application/
+next:
+  label: 验证 HTTP 接口
+  link: /feat/practices/testing/
 title: 使用 MyBatis 访问数据库
 description: 在第一个任务管理应用上接入 MyBatis，用数据库替换内存存储，并理解 Mapper、Service 与事务边界
 sidebar:
@@ -332,5 +338,6 @@ public class TxTemplate {
 
 在本地测试中，用新 ID 调用 `createAndUpdate`，在 `insert` 后、`commit` 前模拟异常。让异常离开事务方法，再通过独立会话按 ID 查询，预期查不到该记录。撤销模拟异常后重试，预期读到已完成的任务。回滚数据库不会自动恢复 Java 对象字段，重试时重新创建任务对象。
 
-接下来可以阅读[业务缓存](/feat/cloud/cache/)、[Session 与请求状态](/feat/cloud/session/)和[部署与交付](/feat/cloud/deployment/)。
+## 下一步：把手工验证改成测试
 
+先停止占用同一 H2 文件的应用。按[测试实践](/feat/practices/testing/)运行 Cloud 路由测试，再用测试创建的 ID 验证查询和删除。需要区分用户时，先看 [Session 如何保存身份](/feat/cloud/session/)，再运行[独立的双用户验收工程](/feat/building/task-app/)。

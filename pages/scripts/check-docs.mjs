@@ -40,6 +40,22 @@ function visit(items) {
 visit(sidebar)
 for (const route of docs.keys()) check(listed.has(route), 'Missing sidebar route: ' + route)
 
+// Custom lesson links override sidebar order. Verify both source and rendered destinations.
+for (const [route, { source, path }] of docs) {
+  const meta = source.split('\n---')[0]
+  const links = meta.matchAll(/^(prev|next):\n  label: .+\n  link: (\S+)/gm)
+  for (const [, direction, href] of links) {
+    const target = href.match(/^\/feat\/(.+)\/$/)?.[1]
+    check(target !== route && docs.has(target), path + ': invalid ' + direction + ' link ' + href)
+    if (process.argv.includes('--dist')) {
+      const html = read(join('dist', route, 'index.html'))
+      const anchors = html.match(/<a\b[^>]*>/g) ?? []
+      check(anchors.some(tag => tag.includes('rel="' + direction + '"') && tag.includes('href="' + href + '"')),
+        path + ': missing rendered ' + direction + ' link ' + href)
+    }
+  }
+}
+
 const page = route => docs.get(route)?.source ?? ''
 const agents = ['../AGENTS.md', 'public/feat-cloud-AGENTS.md']
 const inputs = [...docs.values(), ...agents.map(path => ({ path, source: read(path) }))]

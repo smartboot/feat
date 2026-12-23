@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 选择学习路线
+  link: /feat/guides/
+next:
+  label: 验证路由匹配
+  link: /feat/server/router/
 title: Feat Core 服务端快速开始
 description: 用 Feat Core 启动 HTTP 服务，通过 curl 验证默认响应，再自定义端口和响应正文。
 sidebar:
@@ -63,10 +69,11 @@ public class HelloWorld {
 curl -fsS http://localhost:8081/
 ```
 
-## 下一步
+## 下一步：选一个实验
 
-- [ServerOptions](/feat/server/serveroptions/) 配置端口、线程和调试选项。
-- [Router 与请求处理](/feat/server/router/) 按路径分发请求，添加拦截器。
-- [HTTP 请求处理管线](/feat/server/request-pipeline/) 追踪解码、WAF 和请求体读取顺序。
-- [HTTPS 配置](/feat/server/https/) 启用 TLS。
-- [协议升级](/feat/server/upgrade/) 接入 WebSocket、SSE 或 HTTP/2。
+| 目标 | 先处理端口 | 如何验证 |
+|---|---|---|
+| [按路径和方法分发请求](/feat/server/router/) | 停掉 8080 上的 `HelloFeat`，启动 `RouterQuickStart` | GET 请求访问 `/users/42` 返回 `User ID: 42`，换成 POST 返回 404 |
+| [用 Java 发请求](/feat/client/) | 保持 8080 上的 `HelloFeat` 运行 | 客户端打印 `Hello Feat`。改连 8081 上的 `HelloWorld` 则打印 `Hello World` |
+
+要调整监听参数，查 [ServerOptions](/feat/server/serveroptions/)。需要加密连接或实时通信，分别看 [HTTPS](/feat/server/https/) 和[协议升级](/feat/server/upgrade/)。

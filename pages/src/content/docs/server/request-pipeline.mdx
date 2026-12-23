@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 验证路由匹配
+  link: /feat/server/router/
+next:
+  label: 处理异步请求
+  link: /feat/server/async/
 title: HTTP 请求处理管线
 description: 跟踪 Feat Core HTTP/1.x 的解码、WAF、路由选择和异步完成，定位请求在进入业务处理器前后发生的错误。
 sidebar:
@@ -61,3 +67,7 @@ flowchart TD
 | 客户端一直等待 | 检查异步操作的成功、异常、超时和拒绝分支是否都完成了请求 Future |
 
 进入 `HttpMessageProcessor.responseError` 的 `HttpException` 会沿用异常携带的状态码，无法识别的异常通常按 500 处理。连接已经关闭时，客户端可能收不到错误页。
+
+## 下一步：跟踪一次异步响应
+
+停止 8080 上的 Router 示例，运行[异步处理](/feat/server/async/)中的 `AsyncDemo`。访问 `/report`，应收到 `Report ready`。再对照代码找出正常写入、执行异常和任务被拒绝时分别由谁结束请求。

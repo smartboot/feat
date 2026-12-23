@@ -1,4 +1,10 @@
 ---
+prev:
+  label: Cloud 快速开始
+  link: /feat/cloud/
+next:
+  label: 接入 MyBatis
+  link: /feat/cloud/mybatis/
 title: 构建第一个业务应用
 description: 使用 Feat Cloud 从零实现一个任务管理 API，串起 Controller、Bean 注入、业务服务和 HTTP 请求
 sidebar:
@@ -281,15 +287,8 @@ curl -i -X POST http://localhost:8080/tasks \
 - **输入校验**：示例只检查标题是否为空。真实应用还需要根据业务规则限制长度、字符和状态变化。
 - **身份认证与权限**：这里没有用户身份和访问控制。生产环境应结合安全实践设计认证、授权和会话边界。
 
-## 下一步
+## 下一步：让任务在重启后仍可查询
 
-你可以沿着下面的顺序继续完善应用：
+先创建一条任务，重启应用后用原 ID 查询，观察内存数据丢失。接着按 [MyBatis 教程](/feat/cloud/mybatis/)保留启动类、`Task` 和 `TaskController`，替换 `TaskService` 的存储实现。**接入数据库后重新创建任务**，从相同工作目录重启，用新 ID 重复查询。
 
-1. 用 [使用 MyBatis 持久化业务数据](/feat/cloud/mybatis/)替换内存存储，增加持久化和事务处理。
-2. 用 [启动配置与环境配置](/feat/cloud/options/)管理数据库地址、端口和不同环境的参数。
-3. 阅读 [方法拦截器](/feat/cloud/interceptor/)，把日志、鉴权等公共逻辑从业务方法中分离。
-4. 根据应用需要增加 [Session](/feat/cloud/session/) 和 [业务缓存](/feat/cloud/cache/)。
-5. 最后阅读 [部署与交付](/feat/cloud/deployment/)和[安全实践](/feat/practices/security/)，准备交付。
-
-如果你希望先理解刚才这些注解为什么能在运行时直接工作，可以回到[编译期工作模型](/feat/cloud/runtime/)。它解释了编译期如何把注解和配置转成运行时服务。
-
+想先了解注解如何生效，参见 [AOT 工作模型](/feat/cloud/runtime/)。需要登录和权限隔离，可直接运行[双用户验收工程](/feat/building/task-app/)。

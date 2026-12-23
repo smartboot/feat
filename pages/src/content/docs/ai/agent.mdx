@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 验证流式对话
+  link: /feat/ai/chat/
+next:
+  label: 验证 Agent 记忆
+  link: /feat/ai/memory/
 title: Agent 与工具
 description: 先独立验证 AgentTool，再交给 FeatAgent 调用，检查工具参数、执行记录、迭代上限和取消行为。
 sidebar:
@@ -113,3 +119,8 @@ public class AgentDemo {
 - **没有工具日志**。先运行工具自身的测试，再检查流式接口、工具名称、任务描述和模型能否按 ReAct 格式输出动作。
 - **参数总是报错**。核对 Schema、描述和执行代码的字段类型。例如字符串 `"42"` 与数字 `42` 在本例中行为不同。
 - **反复调用直到达到上限**。检查返回内容是否明确区分“找到”“未找到”和“失败”，以及任务是否定义了结束条件。
+
+## 下一步：记住任务，还是接入远程工具？
+
+- **记住任务编号**。先运行 [Memory 存取示例](/feat/ai/memory/)，确认依次打印 `1`、`0`。再用 `MemoryDemo` 验证同一会话能否回忆编号 42。
+- **查询远程数据**。准备好可信的 MCP 端点后，按 [MCP 工具接入](/feat/ai/mcp-tools/)先列出工具，核对名称和参数，再向 Agent 注册一个只读工具。

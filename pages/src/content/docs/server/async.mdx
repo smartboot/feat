@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 跟踪请求处理管线
+  link: /feat/server/request-pipeline/
+next:
+  label: 打包 Core 应用
+  link: /feat/practices/deploy-core/
 title: 异步处理
 description: 在 Feat Core 中隔离阻塞任务、组合 HTTP 客户端 Future，并处理请求成功、异常和线程池拒绝。
 toc: true
@@ -114,3 +120,7 @@ try {
 - **客户端一直等待**。检查提交被拒绝、回调异常和依赖超时等分支，确保每条路径都能结束请求。
 
 以上针对普通 HTTP/1.x 请求。Router 拦截器必须同步决定是否放行，见 [Router 与请求处理](/feat/server/router/)。升级连接的生命周期见 [协议升级](/feat/server/upgrade/)。
+
+## 下一步：把服务打成 Jar
+
+先停掉 `AsyncDemo`，再按 [Core 部署](/feat/practices/deploy-core/)打包。使用部署教程的 `Application` 时验证 `/health`。保留自己的异步入口时，同步修改 Jar 的主类并用 `/report` 验证响应。

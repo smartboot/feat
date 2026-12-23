@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 验证 HTTP 接口
+  link: /feat/practices/testing/
+next:
+  label: 生产架构与运维
+  link: /feat/cloud/production-architecture/
 title: 部署与交付
 description: 打包并核对 CloudService 服务清单，验证 Fat Jar、JRE 容器和 Native Image 运行结果。
 sidebar:
@@ -133,3 +139,7 @@ docker logs cloud-native
 | 仅 Native 失败 | 用同一 Jar 复现，排查资源收录、反射配置和运行库 |
 
 更多问题见[故障排查](/feat/practices/faq/)。
+
+## 下一步：演练一次回滚
+
+按[生产架构与运维](/feat/cloud/production-architecture/)在测试环境保留旧 Jar 和对应配置，发布新版本，再切回旧版本。每次切换都检查就绪状态并请求同一业务接口。涉及表结构变更时，先确认旧版本仍能读写。

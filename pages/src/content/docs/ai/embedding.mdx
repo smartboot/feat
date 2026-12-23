@@ -1,4 +1,10 @@
 ---
+prev:
+  label: Feat AI 快速开始
+  link: /feat/ai/
+next:
+  label: 验证 Agent 记忆
+  link: /feat/ai/memory/
 title: Embedding
 description: 用 Ollama 或兼容服务验证单条和批量向量，核对结果顺序、实际维度和向量库配置。
 sidebar:
@@ -58,3 +64,7 @@ public class EmbeddingDemo {
 | 写入集合时报维度错误 | 核对实际数组长度、集合维度与 [VectorMemory](/feat/ai/memory/) 的 `vectorDimension`，后者默认 1024 |
 | 更换模型后检索质量下降 | 即使维度相同，不同模型的向量空间也可能不同。用新模型重建索引并重新验证 |
 | HTTP 请求处理变慢 | `embed` 同步等待 HTTP 结果，批量调用同样阻塞。将耗时操作移到业务线程池或后台任务 |
+
+## 下一步：验证会话隔离
+
+记录模型 ID 和实测维度，准备支持按 `sessionId` 过滤的向量库，再接入[向量记忆](/feat/ai/memory/)。用两个会话写入不同内容，确认检索结果只来自当前会话。

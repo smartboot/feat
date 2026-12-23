@@ -1,4 +1,10 @@
 ---
+prev:
+  label: Feat AI 快速开始
+  link: /feat/ai/
+next:
+  label: 调用本地工具
+  link: /feat/ai/agent/
 title: 对话模型
 description: 区分 chat 与 chatStream 的完成语义，处理流式片段、取消、错误和多轮历史。
 sidebar:
@@ -149,5 +155,8 @@ if (!next.isSuccess()) {
 System.out.println(next.getContent());
 ```
 
-第二轮应能回答“青松”。多轮流式调用使用 `model.chatStream(history, null, listener)`。要由模型选择并执行工具，继续阅读 [Agent 与工具](/feat/ai/agent/)。
+第二轮应能回答“青松”。多轮流式调用使用 `model.chatStream(history, null, listener)`。只做多轮问答时，到这里即可。
 
+## 下一步：让模型查询任务
+
+确认流式请求能正常完成后，按 [Agent 与工具](/feat/ai/agent/)先运行 `TaskStatusTool.main()`，再运行 `AgentDemo`。两次都查询字符串 ID `42`，用工具日志核对模型是否实际调用了它。示例使用本地数据，无需启动 Cloud。

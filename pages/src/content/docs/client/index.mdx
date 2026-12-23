@@ -1,4 +1,10 @@
 ---
+prev:
+  label: 选择学习路线
+  link: /feat/guides/
+next:
+  label: 发送 HTTP 请求
+  link: /feat/client/http_client/
 title: Feat Core 客户端快速开始
 description: 用 Feat HttpClient 请求本地 HTTP 服务，验证响应正文，了解 submit() 和异步回调。
 sidebar:
@@ -70,6 +76,8 @@ client.get("/")
 ```
 
 ## 按通信方式选择客户端
+
+继续练习 GET 时，保留 `HelloFeat`，将请求路径设为 `/`。切换到 SSE 或 WebSocket 时，先停掉它，再启动对应章节的服务端。三个示例默认都使用 8080。
 
 | 需求 | 教程 |
 | --- | --- |
