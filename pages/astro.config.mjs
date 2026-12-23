@@ -62,8 +62,13 @@ export default defineConfig({
                     ],
                     customSets: [
                         {
+                            label: '理解 Feat',
+                            description: '架构分层、请求生命周期、线程模型、AOT 与技术选型',
+                            paths: ['architecture/**'],
+                        },
+                        {
                             label: '认识 Feat',
-                            description: '理解 Feat 的设计目标、模块关系与适用边界',
+                            description: '入门路线、系统要求、版本与授权',
                             paths: ['guides', 'guides/**', 'sponsors', 'sponsors.mdx'],
                         },
                         {

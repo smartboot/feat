@@ -1,0 +1,43 @@
+---
+title: 线程模型与异步编程
+description: 区分处理器返回、工作线程完成和响应收尾，检查阻塞调用、异常和拒绝分支。
+sidebar:
+  order: 3
+---
+
+在 Core 中，给 `handle` 增加一个 Future 参数，JDBC 查询仍会在调用它的线程上执行。**谁执行耗时工作，谁通知请求完成，是两个独立的问题。**
+
+## 把阻塞工作移出 I/O 回调
+
+单参数 `HttpHandler` 适合很快完成的工作。默认双参数实现会直接调用它，并在 `finally` 中完成 Future。如果只在单参数方法里提交任务就返回，后台任务可能还没写响应，请求就已经结束。
+
+[AsyncDemo](/feat/server/async/) 重写双参数方法。下面展示工作任务晚于处理器返回的情况。
+
+```mermaid
+sequenceDiagram
+    participant I as I/O 回调
+    participant W as 业务线程池
+    participant F as 请求 Future
+    I->>W: 提交任务
+    I->>F: 返回后注册完成回调
+    W->>W: 执行查询并写响应
+    W->>F: 通知完成
+    F->>F: 触发响应收尾
+```
+
+若任务很快，框架发现 Future 已完成，就直接收尾。未完成时使用 `thenRun` 注册回调，不能假定回调一定切回原 I/O 线程。完成后不要再访问请求或响应对象。
+
+## 沿每条出口检查一次
+
+| 发生了什么 | 由谁结束请求 |
+|---|---|
+| 查询成功 | 工作线程写入结果，再调用 `done.complete(null)` |
+| 提交被拒绝 | 提交方设置 503，再正常完成 |
+| 任务抛出未处理异常 | 工作线程调用 `done.completeExceptionally(e)` |
+| 超时和上游结果同时到达 | 先选出唯一结果，再由同一个回调写响应并结束请求 |
+
+最后一种情况只靠两次 `complete` 的返回值来防重已经太晚，两个分支可能都写过响应。使用异步 HTTP 客户端时，可直接组合其 Future，避免在 I/O 回调中调用 `get()`。
+
+**验证**：在本地分别记录提交前、工作任务内和完成回调中的线程名，访问 `/report`。再让查询抛出异常，确认客户端能结束等待。
+
+**源码 · v2.5.0**　[默认处理器](https://github.com/smartboot/feat/blob/v2.5.0/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpHandler.java#L94-L100) · [完成回调](https://github.com/smartboot/feat/blob/v2.5.0/feat-core/src/main/java/tech/smartboot/feat/core/server/impl/HttpMessageProcessor.java#L233-L305)

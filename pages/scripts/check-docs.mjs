@@ -134,7 +134,7 @@ if (process.argv.includes('--dist')) {
   check(read('dist/feat-cloud-AGENTS.md') === read(agents[1]), 'published application template differs')
   const covered = new Set()
   const sets = [...index.matchAll(/\[([^\]]+)\]\(([^)]*\/_llms-txt\/[^)]+\.txt)\)/g)]
-  for (const label of ['开始使用 Feat Cloud', 'AI 辅助开发 Feat Cloud', '技术参考']) {
+  for (const label of ['开始使用 Feat Cloud', 'AI 辅助开发 Feat Cloud', '技术参考', '理解 Feat']) {
     check(sets.some(([_, name]) => name === label), 'llms.txt: missing ' + label)
   }
   for (const [, label, href] of sets) {
@@ -144,6 +144,11 @@ if (process.argv.includes('--dist')) {
     const content = read(file)
     const names = content.split('\n').filter(line => line.startsWith('# ')).map(line => line.slice(2))
     check(names.some(name => titles.has(name)), label + ': empty topic')
+    if (label === '理解 Feat') {
+      for (const [route, doc] of docs) {
+        if (route.startsWith('architecture/')) check(names.includes(doc.title), label + ': missing ' + route)
+      }
+    }
     if (label === '技术参考') {
       for (const key of ['@RequestMapping', 'server.session.store-type', 'setHttpStatus']) {
         check(content.includes(key) && full.includes(key), 'Missing reference content: ' + key)

@@ -1,0 +1,29 @@
+---
+title: 技术选型与适用边界
+description: 用一条带身份、数据库和失败分支的接口评估迁移成本与交付风险。
+sidebar:
+  order: 5
+---
+
+评估 Feat，建议先选一条团队熟悉的写接口，例如“用户修改自己的任务”。它能同时暴露参数绑定、用户隔离、事务和部署差异。单独跑通 `/hello` 只验证了服务可以启动和响应。
+
+## 先决定要替换哪一层
+
+| 现有约束 | 建议先验证 |
+|---|---|
+| 已有 Java 应用，只需接入模型 | 单独引入 [Feat AI](/feat/ai/)，验证流式取消和超时，不必改造 Web 层 |
+| 需要直接控制请求体、协议升级或响应完成 | 用 [Core](/feat/server/) 实现一条真实协议路径，测试断连和慢请求 |
+| 新建注解式业务接口，构建能运行注解处理器 | 用 [Cloud](/feat/building/) 完成接口、数据库和独立 Jar 验收 |
+| 大量依赖 Servlet 过滤器、Spring 动态代理或专用扩展 | 按[迁移指南](/feat/practices/from-spring/)列出替换点。关键语义无法复现时，保留现有模块 |
+
+Core 与 AI 采用 Apache 2.0。企业使用 Cloud 需先确认[赞助授权](/feat/sponsors/)及交付范围。
+
+## 用相同输入对照新旧实现
+
+1. **身份隔离**。从[双用户任务应用](/feat/building/task-app/)开始。A 创建任务，B 持同一 ID 更新，A 再查询。B 应失败，A 读到的内容应保持不变。检查业务结果和数据，不能只看 HTTP 200。
+2. **事务边界**。如果更新任务还要写审计记录，在两次写入之间模拟异常。Cloud 注入的 Mapper 每次调用都打开自动提交会话。需要原子性时改用[同一手动事务](/feat/cloud/mybatis/)，用另一会话确认两笔都未写入。
+3. **交付与恢复**。在相同 JDK、数据量和并发下比较错误率、P95 延迟和内存占用。按[生产实践](/feat/cloud/production-architecture/)演练依赖故障、恢复和版本回滚。
+
+先约定哪些行为必须一致、性能预算是多少。把失败用例、需要重写的扩展和运维成本写进选型结论，再决定扩大迁移范围。
+
+**源码 · v2.5.0**　[Mapper 会话生成](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/MapperSerializer.java#L83-L103) · [Cloud 启动入口](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud/src/main/java/tech/smartboot/feat/cloud/FeatCloud.java#L54-L89)

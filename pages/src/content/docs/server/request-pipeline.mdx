@@ -11,6 +11,8 @@ sidebar:
   order: 1
 ---
 
+想先跟踪一个具体请求，见[同一路径的 GET 和 POST 对照实验](/feat/architecture/request/)。
+
 ## 全景图
 
 以 [Router 示例](/feat/server/router/) 中的普通 HTTP/1.x 请求为例，**请求头完成时已经选择处理器**，随后才调用业务代码。HTTP/2 在 `Router.handle` 中选择处理器。下面的图只描述 HTTP/1.x。

@@ -1,0 +1,36 @@
+---
+title: Feat 整体架构与设计理念
+description: 沿着 /hello 看 Cloud 如何复用 Core，区分 Maven 依赖、编译期生成和运行时调用。
+sidebar:
+  order: 1
+---
+
+在 [Cloud 快速开始](/feat/cloud/)中，`Bootstrap` 只声明了一个 `/hello` 方法。谁把它接到网络上？**Cloud 生成并注册路由，Core 接收请求并执行路由。** 如果直接使用 Core，你可以自己注册同样的路径。
+
+## 构建时写好路由，启动时接到服务器
+
+```mermaid
+flowchart TD
+    A["Controller 注解"] --> B["编译期处理器"]
+    B --> C["生成的 CloudService"]
+    C -->|启动时注册| R["Router"]
+    H["客户端请求"] --> S["Core HTTP 服务"]
+    S -->|分发| R
+    R --> M["调用 Controller 方法"]
+```
+
+`FeatCloud.cloudServer()` 先启动 `ApplicationContext`，让各服务把路由注册到同一个 Router。随后创建 Core 服务器，把这个 Router 设为 HTTP 处理器。应用调用 `listen()` 才开始监听。
+
+这也解释了两类故障的区别。端口无法连接，先看启动和监听。能收到 404，则先查当前进程注册了哪些路径和方法。
+
+## 为什么没有调用模型，也能看到 feat-ai？
+
+在快速开始工程运行 `mvn dependency:tree`。2.5.0 的运行期依赖中，`feat-cloud` 引入 `feat-ai`，后者引入 `feat-core`。普通的 `/hello` 请求无需配置模型。示例将 `feat-cloud-starter` 设为 `provided`，通过它引入编译期处理器。
+
+| 想控制的部分 | 从哪里开始 |
+|---|---|
+| 路径匹配、请求体读取、响应完成时机 | [Core Router](/feat/server/router/) |
+| 业务对象、依赖注入和参数绑定 | [Cloud 接口](/feat/cloud/http/) |
+| 已有 Java 程序中的模型请求 | [Feat AI](/feat/ai/) |
+
+**源码 · v2.5.0**　[FeatCloud.cloudServer](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud/src/main/java/tech/smartboot/feat/cloud/FeatCloud.java#L54-L89) · [Cloud 依赖](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud/pom.xml#L30-L39) · [AI 依赖](https://github.com/smartboot/feat/blob/v2.5.0/feat-ai/pom.xml#L24-L32)

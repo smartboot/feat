@@ -27,6 +27,17 @@ export const sidebar = [
     ],
   },
   {
+    label: '理解 Feat',
+    collapsed: true,
+    items: [
+      page('architecture/overview', 'Feat 整体架构与设计理念'),
+      page('architecture/request', '一次 HTTP 请求的生命周期'),
+      page('architecture/threads', '线程模型与异步编程'),
+      page('architecture/aot', 'AOT 编译期工作原理'),
+      page('architecture/selection', '技术选型与适用边界'),
+    ],
+  },
+  {
     label: 'Feat Cloud',
     collapsed: true,
     items: [

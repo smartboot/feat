@@ -21,19 +21,22 @@
 
 ## 按任务找文档
 
+- 理解 Feat 架构：https://smartboot.tech/feat/architecture/overview/
+- 评估技术选型：https://smartboot.tech/feat/architecture/selection/
+
 - 开始构建业务应用：https://smartboot.tech/feat/cloud/
 - 完成第一个业务应用：https://smartboot.tech/feat/building/first-business-application/
 - 验证双用户任务应用：https://smartboot.tech/feat/building/task-app/
-- 写 HTTP 接口：https://smartboot.tech/feat/cloud/controller/
+- 写 HTTP 接口：https://smartboot.tech/feat/cloud/http/
 - 依赖注入与生命周期：https://smartboot.tech/feat/cloud/bean/
 - 数据库与事务：https://smartboot.tech/feat/cloud/mybatis/
 - 配置与环境：https://smartboot.tech/feat/cloud/options/
 - 部署与交付：https://smartboot.tech/feat/cloud/deployment/
 - 从 Spring Boot 迁移：https://smartboot.tech/feat/practices/from-spring/
-- 报错排查：https://smartboot.tech/feat/cloud/troubleshooting/
+- 报错排查：https://smartboot.tech/feat/practices/faq/
 - 直接控制 HTTP 请求处理：https://smartboot.tech/feat/server/
 - 在 Java 应用中使用模型与 Agent：https://smartboot.tech/feat/ai/
-- AOT 与编译期生成原理：https://smartboot.tech/feat/appendix/aot/
+- AOT 与编译期生成原理：https://smartboot.tech/feat/architecture/aot/
 
 ## 版本
 

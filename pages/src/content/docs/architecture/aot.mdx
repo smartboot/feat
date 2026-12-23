@@ -1,0 +1,41 @@
+---
+title: AOT 编译期工作原理
+description: 通过修改 /hello 观察生成类、服务清单和运行时装配如何协作。
+sidebar:
+  order: 4
+---
+
+把 [Bootstrap](/feat/cloud/) 中的路径从 `/hello` 改为 `/greet`，要让新路径生效，需要重新编译并启动新产物。Cloud 2.5.0 在编译期把路由注册逻辑写进 Java 类，启动时再创建业务对象。
+
+## 一次编译留下两份证据
+
+```mermaid
+flowchart TD
+    P["FeatAnnotationProcessor"] --> J["生成 Java 装配代码"]
+    P --> S["写入 SPI 服务清单"]
+    J --> C["编译为实现类"]
+    S --> L["启动时 ServiceLoader 读取类名"]
+    C --> A["加载 CloudService 实现"]
+    L --> A
+    A --> R["装配 Bean 并注册路由"]
+```
+
+在练习工程根目录执行以下命令。
+
+```bash
+mvn clean compile
+grep -rnF '/greet' target/generated-sources/annotations
+cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
+```
+
+第一处查注册了什么，第二处查启动时能发现哪些实现。重新启动后验证 `GET /greet`，再把路径改回 `/hello` 并重新构建，以便继续运行[路由测试](/feat/practices/testing/)。
+
+若生成代码里有路径，IDE 中也能访问，只有 Jar 返回 404，优先检查[打包后的服务清单](/feat/cloud/deployment/)。多个模块写入同名文件时，打包插件需要合并内容。
+
+## 为什么工厂方法读到的字段可能为空？
+
+`ApplicationContext.start()` 按阶段遍历所有服务。先创建类级 Bean，再执行工厂方法，之后才注入字段、调用初始化方法并注册路由。工厂执行时，所在对象的 `@Autowired` 字段还没注入。需要已有 Bean 时，用[工厂方法参数](/feat/cloud/bean/)声明依赖并核对参数名。
+
+这套 AOT 生成的代码可以直接在 JVM 运行。构建原生可执行文件还需要单独的 Native Image 工具链。
+
+**源码 · v2.5.0**　[服务清单](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/FeatAnnotationProcessor.java#L87-L110) · [路由生成](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/ControllerSerializer.java#L175-L189) · [启动顺序](https://github.com/smartboot/feat/blob/v2.5.0/feat-cloud/src/main/java/tech/smartboot/feat/cloud/ApplicationContext.java#L94-L127)

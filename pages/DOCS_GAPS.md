@@ -73,6 +73,7 @@
 | 57 | 业务案例下线 | 旧案例同时出现在首页、教程及 AI 入口 | 移除案例页和专属缓存配置，保留通用事务与缓存实践 | 首页、业务应用、架构、缓存与仓库索引 | 已回写 |
 | 58 | 技术速查 | 同名注解、配置初值和重载分散 | 从注解定义、配置读取点和方法声明生成清单，人工维护使用限制 | `reference/` | 已回写 |
 | 59 | 版本差异与动态配置 | 正则漏掉复杂重载，旧教程误称裸路径可注入字面量 | 对照 v2.5.0 与 master，AbstractSerializer.serializerValueSetter 拒绝非空裸路径。增加语法树抽取与正式版基线 | 技术参考、Bean、迁移、FAQ 和 AI 约定 | 已回写 |
+| 60 | 架构原理 | 难以串联编译期路由、请求完成和事务边界 | v2.5.0 的 FeatCloud、HttpMessageProcessor、ApplicationContext 和 MapperSerializer | `architecture/` 五篇 | 已回写 |
 
 ## 已确认「不补」的
 
