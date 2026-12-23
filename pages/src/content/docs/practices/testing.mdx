@@ -17,7 +17,7 @@ sidebar:
 
 ## 准备 JUnit 5
 
-在 [Core](/feat/server/) 或 [Cloud](/feat/cloud/) 工程中，把下面的依赖加入 `pom.xml` 的 `dependencies`。若项目尚未配置支持 JUnit 5 的测试插件，在 `build/plugins` 中加入第二段。
+在 [Core](/feat/server/) 或 [Cloud](/feat/cloud/) 工程中，把下面的依赖加入 `pom.xml` 的 `dependencies`。若尚未配置支持 JUnit 5 的测试插件，将第二段放进 `build/plugins`。空项目在 `project` 下新增与 `dependencies` 同级的 `build`，再在其中创建 `plugins`。
 
 ```xml
 <dependency>
@@ -68,7 +68,7 @@ public class HelloApiTest {
 
 ## Cloud 路由测试
 
-保留[快速开始](/feat/cloud/)的 `com.example.tasks.Bootstrap` 和 `/hello` 接口。将下例放进 `src/test/java/CloudApiTest.java`，无需提前启动应用。把 Controller 路径改错时，这个测试应失败。
+保留[快速开始](/feat/cloud/)的 `com.example.tasks.Bootstrap` 和 `/hello` 接口。将下例放进 `src/test/java/CloudApiTest.java`，无需提前启动应用。测试会自行监听 18081。接入文件版 H2 后，先停掉使用同一数据库的开发进程，即使两者端口不同也可能争用 `feat-demo.mv.db`。
 
 ```java title="CloudApiTest.java"
 import org.junit.jupiter.api.Test;
@@ -98,7 +98,7 @@ public class CloudApiTest {
 
 ## 运行与排查
 
-在工程根目录执行 `mvn clean test`，确认 Surefire 实际运行了对应测试，失败和错误均为 0。多个测试共用服务时可把启动和关闭移到 `@BeforeAll` 和 `@AfterAll`，并行任务应分配不同端口。
+在工程根目录执行 `mvn clean test -DfailIfNoTests=true`，确认 Surefire 实际运行了对应测试，失败和错误均为 0。多个测试共用服务时可把启动和关闭移到 `@BeforeAll` 和 `@AfterAll`，并行任务应分配不同端口。
 
 | 现象 | 先检查 |
 |---|---|

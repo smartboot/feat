@@ -217,15 +217,7 @@ public class Bootstrap {
 }
 ```
 
-执行：
-
-```bash
-mvn clean compile
-```
-
-Feat Cloud 在编译期解析注解并生成服务代码。修改注解或编译期配置后，重新构建再启动。
-
-然后运行 `Bootstrap.main()`，或复用[快速开始](/feat/cloud/)的 Bash 启动命令。默认服务端口为 8080。
+先停止占用 8080 的旧进程。使用 IDE 时，执行 `mvn clean compile` 后运行 `Bootstrap.main()`。使用 Bash 时，重新执行[快速开始](/feat/cloud/)中的编译和启动两条命令。修改注解或编译期配置后也要重新构建，才能更新生成的路由。
 
 ## 验证这条业务链路
 

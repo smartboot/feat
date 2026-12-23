@@ -23,6 +23,8 @@ sidebar:
 | 4. [自动化测试](/feat/practices/testing/) | 保留原路由测试，增加任务成功和失败用例 | `mvn clean test` 实际执行测试且全部通过 |
 | 5. [打包交付](/feat/cloud/deployment/) | 打包并保留生成服务清单 | 脱离 IDE 启动 Jar，重复接口验证 |
 
+[查看这条路线的自动验收记录](https://github.com/smartboot/feat/actions/workflows/cloud-tutorial.yml)。验收将教程代码提取到空目录，使用 JDK 17 和 Maven 构建。JUnit 验证 `/hello`，独立 HTTP 请求验证任务增删改查、空标题和删除后查询失败，以及 H2 和独立 Jar 的重启持久化。
+
 ## 按任务查找
 
 | 现在要做什么 | 对应文档 |

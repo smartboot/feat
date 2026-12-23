@@ -15,6 +15,8 @@ sidebar:
 
 准备 [JDK 8+ 和 Maven 3.6+](/feat/guides/system-requirements/)，确认 8080 端口空闲。企业使用前请确认[Cloud 授权](/feat/sponsors/)。
 
+如果准备跟完[任务应用路线](/feat/building/)，建议直接使用验收环境的 JDK 17。先运行 `javac -version` 和 `mvn -v`，确认编译器可用，Maven 使用预期的 JDK。只安装 Java 运行时无法完成编译。
+
 ## 1. 添加依赖
 
 在空目录中创建 `pom.xml`。后续命令都在该目录执行。已有项目只需合并属性和依赖，保持两个 Feat 模块版本一致。
@@ -87,6 +89,8 @@ public class Bootstrap {
 mvn clean compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
 java -cp "target/classes:$(cat target/cp.txt)" com.example.tasks.Bootstrap
 ```
+
+修改依赖或执行 `mvn clean` 后，重新执行上面两条命令。`clean` 会删除 `target/cp.txt`，单独执行 `mvn compile` 不会重建它。
 
 ## 4. 验证响应
 

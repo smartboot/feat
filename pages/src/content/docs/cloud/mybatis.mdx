@@ -47,7 +47,7 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 ## 配置 MyBatis
 
-将下列配置合并到现有的 `src/main/resources/feat.yml`。若项目只有 `feat.yaml`，直接修改该文件。两者同时存在时优先读取 `feat.yml`。以下 XML 和 SQL 路径均相对于 `src/main/resources/`。
+在 `src/main/resources/` 下创建 `feat.yml`。文件已存在时合并配置。若项目只有 `feat.yaml`，直接修改该文件。两者同时存在时优先读取 `feat.yml`。以下 XML 和 SQL 路径均相对于 `src/main/resources/`。
 
 ```yaml title="feat.yml"
 feat:
@@ -202,15 +202,21 @@ public class TaskService {
 
 ## 重新编译并验证
 
-1. 执行 `mvn clean compile`，重新运行 `Bootstrap.main()`。如果上一步使用了自定义端口，调整下面的地址。
-2. 创建任务，从返回的 `data.id` 复制 ID。
+1. 停掉内存版服务。IDE 用户刷新 Maven 依赖，执行 `mvn clean compile` 后运行 `Bootstrap.main()`。Bash 用户在项目根目录执行以下两条命令，确保运行时包含新增的 MyBatis 和 H2。
+
+```bash
+mvn clean compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
+java -cp "target/classes:$(cat target/cp.txt)" com.example.tasks.Bootstrap
+```
+
+2. 另开终端创建任务，复制响应中的 `data.id`。这里返回 UUID，不能沿用内存版的 `1`。自定义端口时同步修改请求地址。
 
 ```bash
 curl -sS http://localhost:8080/tasks \
   -H 'Content-Type: application/json' -d '{"title":"验证持久化"}'
 ```
 
-3. 停止应用，从**相同工作目录**重启，再按 ID 查询。预期标题仍是“验证持久化”。
+3. 停止应用，从**相同工作目录**重启（Bash 用户只需重跑 `java` 命令），再按 ID 查询。预期标题仍是“验证持久化”。
 
 ```bash
 TASK_ID="替换为刚才的任务 ID"
