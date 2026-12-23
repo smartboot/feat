@@ -21,7 +21,7 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 ### 打包前先确认服务发现文件
 
-以下示例沿用[快速开始](/feat/cloud/)的 `/hello`。将启动类放在 `src/main/java/com/example/Bootstrap.java`，文件首行声明 `package com.example;`。使用已有项目时，请把下方 `mainClass` 换成实际启动类的全限定名。
+以下示例沿用[快速开始](/feat/cloud/)的 `/hello`。保留 `src/main/java/com/example/tasks/Bootstrap.java` 和 `package com.example.tasks;`，无需移动或重建启动类。使用已有项目时，请把下方 `mainClass` 换成实际启动类的全限定名。
 
 运行 `mvn clean compile`。在应用模块中检查 [AOT 生成结果](/feat/cloud/runtime/)：
 
@@ -55,7 +55,7 @@ cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
                                 <resource>META-INF/services/tech.smartboot.feat.cloud.CloudService</resource>
                             </transformer>
                             <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
-                                <mainClass>com.example.Bootstrap</mainClass>
+                                <mainClass>com.example.tasks.Bootstrap</mainClass>
                             </transformer>
                         </transformers>
                     </configuration>
@@ -66,7 +66,7 @@ cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
 </build>
 ```
 
-`AppendingTransformer` 合并各模块的 CloudService 清单，`ManifestResourceTransformer` 写入启动类。执行以下命令，确认打包后的清单仍包含上一步记录的实现类，且 Manifest 中有 `Main-Class: com.example.Bootstrap`。
+`AppendingTransformer` 合并各模块的 CloudService 清单，`ManifestResourceTransformer` 写入启动类。执行以下命令，确认打包后的清单仍包含上一步记录的实现类，且 Manifest 中有 `Main-Class: com.example.tasks.Bootstrap`。
 
 ```sh
 mvn clean package

@@ -1,0 +1,32 @@
+name: Cloud 教程从零验收
+on:
+  push:
+    branches: [master]
+    paths:
+      - pages/src/content/docs/cloud/index.mdx
+      - pages/src/content/docs/building/first-business-application.mdx
+      - pages/src/content/docs/cloud/mybatis.mdx
+      - pages/src/content/docs/practices/testing.mdx
+      - pages/src/content/docs/cloud/deployment.mdx
+      - pages/scripts/verify-cloud.py
+      - .github/workflows/cloud-tutorial.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            pages/scripts/verify-cloud.py
+            pages/src/content/docs
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python3 pages/scripts/verify-cloud.py
