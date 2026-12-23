@@ -70,6 +70,7 @@
 | 54 | Spring 迁移与 AI 编程 | 返回包装改变响应结构，状态码和 Header 重载说明不完整 | 对照 RequestMapping、Autowired、HttpResponse、HttpRequest 和 Context，区分签名约束与编码建议 | `practices/from-spring.mdx`、`building/ai-coding-guide.mdx` | 已回写 |
 | 55 | AI 入口和跨页示例 | 框架指南重复维护旧版依赖并指向已移动页面，四个快速开始在全量文档同名 | 复用 Cloud 快速开始，按模块区分标题。构建前核对版本、示例和站内链接，构建后校验全量与专题覆盖及应用模板 | `AGENTS.md`、`pages/scripts/check-docs.mjs`、`astro.config.mjs` | 已回写 |
 | 56 | 双用户任务实战 | 从快速开始继续开发时同名 Bootstrap 可能覆盖原路由，缺少无 IDE 启动与双用户授权验收 | 仅参考官网，用已发布依赖在 JDK 17 下编译，两个独立 Cookie 容器和 20 次 HTTP 请求覆盖退出、越权与重启 | `building/task-app.mdx`、`examples/task-app`、Cloud 与测试教程 | 已回写 |
+| 57 | 业务案例下线 | 旧案例同时出现在首页、教程及 AI 入口 | 移除案例页和专属缓存配置，保留通用事务与缓存实践 | 首页、业务应用、架构、缓存与仓库索引 | 已回写 |
 
 ## 已确认「不补」的
 

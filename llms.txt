@@ -16,14 +16,14 @@
 - [pages/DOCS_GAPS.md](./pages/DOCS_GAPS.md): 文档缺口台账。动工前先查，收工前回写
 - [demo/helloworld](./demo/helloworld): 最小 Feat Cloud 工程
 - [demo/mybatis](./demo/mybatis): 数据库访问示例
-- [demo/feat-plus](./demo/feat-plus): 前后端一体的完整示例
+- [双用户任务应用](./pages/examples/task-app): 登录、持久化和自动验收
 - [pages/src/content/docs](./pages/src/content/docs): 文档源文件（Astro MDX）
 
 ## 按任务找文档
 
 - 开始构建业务应用：https://smartboot.tech/feat/cloud/
 - 完成第一个业务应用：https://smartboot.tech/feat/building/first-business-application/
-- 阅读完整后台案例（Feat Plus）：https://smartboot.tech/feat/building/feat-plus-case/
+- 验证双用户任务应用：https://smartboot.tech/feat/building/task-app/
 - 写 HTTP 接口：https://smartboot.tech/feat/cloud/controller/
 - 依赖注入与生命周期：https://smartboot.tech/feat/cloud/bean/
 - 数据库与事务：https://smartboot.tech/feat/cloud/mybatis/

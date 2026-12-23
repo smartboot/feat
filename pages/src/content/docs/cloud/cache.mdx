@@ -1,6 +1,6 @@
 ---
 title: 业务缓存
-description: 用 Feat Plus 验证内存缓存的命中、删除和过期，配置 Redis 后端，处理事务提交后的失效。
+description: 结合任务查询设计用户隔离、缓存失效与事务提交后的验证。
 sidebar:
   order: 7.5
 ---
@@ -11,77 +11,32 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 缓存适合重复读取、允许短暂过期且能从数据库重建的数据。库存扣减、权限判断和写入前的存在性检查应读取权威数据。
 
-**以下 `CacheStore` 和 `feat-plus.cache.*` 属于 [Feat Plus 示例项目](https://github.com/smartboot/feat/tree/master/demo/feat-plus/src/main/java/tech/smartboot/feat/demo/plus/cache)。** Feat Cloud 没有内置 `@Cacheable`。在自己的项目中使用这套配置前，需要引入相应的示例类。
+Feat Cloud 没有内置 `@Cacheable`。下面以[双用户任务应用](/feat/building/task-app/)为例，说明在业务层增加缓存时需要验证的行为。示例工程本身直接查询数据库。
 
-## 验证内存缓存
+## 设计缓存键
 
-将 `CacheCheck.java` 放在示例的 `MemoryCacheStore.java` 同一目录，运行 `main`。这个测试只需要 `CacheStore`、`CacheStats` 和 `MemoryCacheStore`，无需启动 Cloud 或 Redis。
+任务详情按用户和任务 ID 查询。先从 Session 取得当前用户，再构造类似 `prod:tasks:alice:42` 的键。若按租户隔离，还需加入租户标识。未登录请求应在读取缓存前拒绝。
 
-```java title="CacheCheck.java"
-package tech.smartboot.feat.demo.plus.cache;
-
-public class CacheCheck {
-    public static void main(String[] args) throws InterruptedException {
-        CacheStore cache = new MemoryCacheStore(300);
-        String key = "task:42";
-        cache.put(key, "draft", 0);
-        System.out.println(cache.get(key));
-        cache.evict(key);
-        System.out.println(cache.get(key));
-        cache.put(key, "done", 1);
-        Thread.sleep(1200);
-        System.out.println(cache.get(key));
-    }
-}
-```
-
-预期依次打印 `draft`、`null`、`null`。第一次读取命中，第二次在主动删除后读取，第三次在 1 秒有效期结束后读取。这里的等待只用于测试，避免在请求处理线程中休眠。
+缓存未命中时，仍按 `owner_id` 和 `id` 一起查询数据库。避免直接按客户端提交的用户标识取值。
 
 ## 读写与失效
 
 | 场景 | 建议操作 |
 | --- | --- |
-| 按 ID 查询 | `get(key)` 命中时返回，否则查库并用 `put` 回填。接口统一存字符串，复杂对象由调用方序列化 |
-| 更新或删除 | 数据库事务提交成功后再 `evict(key)`，同时清理受影响的列表和汇总键 |
+| 按 ID 查询 | 命中时返回，否则查库并回填，写入时设置有效期 |
+| 更新或删除 | 数据库事务提交成功后再删除对应缓存，同时清理受影响的列表和汇总键 |
 | 批量导入或重置 | 即使绕过 Service，也要处理受影响的缓存键，或切换键前缀版本 |
 | 删除失败 | 记录失败并安排重试。按业务能容忍的最长陈旧时间设置 TTL |
 | 并发读写 | 旧查询可能在删除后回填旧值。需要强一致时绕过缓存，或在回填前校验数据版本 |
 
 使用 [MyBatis 手动事务](/feat/cloud/mybatis/) 时，把删除动作放在事务成功返回之后。若使用[方法拦截器](/feat/cloud/interceptor/)统一失效，确认执行位置在提交之后，避免仅凭业务方法返回就判断事务成功。
 
-## 配置化切换
+## 验证缓存行为
 
-将配置合并到示例的 `src/main/resources/feat.yml`。修改后执行 `mvn clean compile` 并重新启动。先以 `memory` 验证，再把 `provider` 改为 `redis`。
-
-```yaml title="feat.yml"
-feat-plus:
-  cache:
-    provider: memory
-    default-ttl-seconds: 300
-    key-prefix: "demo:cache:"
-    redis:
-      address: 127.0.0.1:6379
-      database: 0
-```
-
-`CacheStoreProvider` 注册为 `@Bean("cacheStore")`。在业务 Bean 上声明 `@Autowired private CacheStore cacheStore;`，并提供匹配的 setter。提供方通过 `@Value` 读取配置，在 `@PostConstruct` 选择后端，启动日志应出现 `cache provider=memory` 或 `cache provider=redis`。
-
-| 后端 | 实现与验证 |
-| --- | --- |
-| 内存 | 读取时检查过期，每累计约 256 次写入扫描过期条目。清扫不限制最大容量，键空间较大时还要设置容量策略 |
-| Redis | 写入时同时设置过期时间。启动探活执行 `DBSIZE`，连接、认证或命令权限失败时启动报错。关闭时由 `@PreDestroy` 释放客户端 |
-
-Redisun 在 `feat-cloud` 中为可选依赖。复制包含 Redis 实现的示例代码时，在应用的 Maven 依赖中显式加入：
-
-```xml
-<dependency>
-    <groupId>tech.smartboot</groupId>
-    <artifactId>redisun</artifactId>
-    <version>1.4.0</version>
-</dependency>
-```
-
-使用独立的环境和租户前缀。配置为 Redis 时不要静默切回各实例的本地缓存。启动探活通过后，还要实际验证写入、读取、删除和过期。输出诊断信息时保留异常原因，避免记录密码。
+1. Alice 连续查询同一任务两次，检查数据库查询次数，确认第二次命中缓存。
+2. Bob 使用相同任务 ID 查询，预期无法读取 Alice 的数据。
+3. Alice 更新并提交后再次查询，预期读到新值。多实例部署时从另一实例复查。
+4. 模拟更新回滚，确认缓存没有发布未提交的值。等待有效期结束后再次查询，确认能够从数据库重建。
 
 ## 与 Session 的区别
 
@@ -89,4 +44,4 @@ Redisun 在 `feat-cloud` 中为可选依赖。复制包含 Redis 实现的示例
 
 ## 命中率排查
 
-`CacheStats` 将 `hitRate` 保存为实际字段。使用 Cloud 的[编译期序列化](/feat/cloud/http/)时，只有计算型 getter 而没有对应字段，可能导致响应中缺少这个属性。验证时同时检查命中次数、未命中次数和 HTTP 响应中的字段。
+使用 Cloud 的[编译期序列化](/feat/cloud/http/)时，只有计算型 getter 而没有对应字段，可能导致响应中缺少这个属性。验证时同时检查命中次数、未命中次数和 HTTP 响应中的字段。

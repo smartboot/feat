@@ -41,7 +41,7 @@ flowchart TD
 | [业务缓存](/feat/cloud/cache/) | B 预热，A 修改并提交，B 再读 | 缓存后端、键前缀、提交后失效及并发回填 |
 | 上传文件 | A 上传，B 读取 | 本机目录是否需要替换为共享存储，读取权限是否一致 |
 
-Feat Plus 中的进程内 `TokenStore` 不会随 Redis Session 配置迁移。需要跨节点注销时，单独设计令牌撤销机制。不要让不同应用或环境共用未隔离的缓存键。
+启用 Redis Session 不会自动共享应用自行保存的令牌。需要跨节点注销时，单独设计令牌撤销机制。不要让不同应用或环境共用未隔离的缓存键。
 
 ## 数据库连接与事务边界
 
@@ -63,7 +63,7 @@ Feat Plus 中的进程内 `TokenStore` 不会随 Redis Session 配置迁移。�
 
 ## 健康检查：存活不等于就绪
 
-以下路径来自 [Feat Plus 的 HealthController](https://github.com/smartboot/feat/blob/master/demo/feat-plus/src/main/java/tech/smartboot/feat/demo/plus/controller/HealthController.java)，普通 Cloud 应用需自行提供探针。
+下表路径仅作示例，Cloud 应用需自行实现探针。
 
 | 探针 | 示例路径 | 数据库短暂不可用时 |
 | --- | --- | --- |
