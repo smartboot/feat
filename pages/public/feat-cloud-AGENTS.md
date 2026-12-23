@@ -34,7 +34,7 @@
 - Controller 使用 `@Controller`，类级前缀写在 `@Controller("users")`。`@RequestMapping` 只标在方法上，省略 `method` 不限制 HTTP 方法，按接口契约指定 `RequestMethod`。
 - 不要使用不存在的 Spring 注解：`@RestController`、`@GetMapping`、`@PostMapping`、`@PathVariable`、`@RequestParam`、`@Service`、`@Component`、`@Repository`、`@Configuration`。
 - 路径参数使用 `@PathParam("id")`，路径写 `/:id` 或 `/{id}`。类型限 `String`、`int/Integer`、`long/Long`，数值转换失败可能得到 0。
-- 查询、表单或 JSON 字段使用 `@Param("name")`。
+- Controller 的查询、表单和 JSON 字段用 `tech.smartboot.feat.cloud.annotation.Param`。同一方法可声明 `tech.smartboot.feat.core.server.Session`。Mapper 的同名注解来自 `org.apache.ibatis.annotations.Param`。
 - Bean 使用 `@Bean`。依赖注入使用字段 `@Autowired`，注解放字段上，不放 setter 或构造方法上。
 - 为 `@Autowired` 字段提供同名、同类型 setter，便于生成代码直接调用；字段名按 Bean 名称匹配，不是按类型自动匹配。
 - `@Value("${app.name}")` 读取合并后的 YAML 路径，提供匹配的 setter。`@Value("app.name")` 会被 AOT 处理器拒绝。默认文件在 `feat.yml` 与 `feat.yaml` 中选一份，前者优先。
@@ -49,6 +49,12 @@
 - 不要假设存在 `@ControllerAdvice`、`@ExceptionHandler`、`ResponseEntity`、Spring Security 或 Spring Boot Starter。
 - Controller 处理 HTTP 输入输出，业务规则放在 Service；按项目实际复杂度组织包，不要为了形式增加无意义的抽象层。
 - 不硬编码密码、Token、数据库凭据或生产密钥。
+
+## 涉及登录和数据归属时
+
+- 先约定 HTTP 状态、`success`、失败时 `data` 的类型，以及已登录后再次认证失败对旧会话的影响。
+- 认证通过后写入 Session，读写数据时从会话取用户标识。列表按用户过滤，详情、更新、删除同时限定用户和记录 ID，检查影响行数。
+- 使用两个独立 Cookie 容器。让 B 拿 A 的真实 ID 查、删，再由 A 复查。退出后重放旧 Cookie，重启后重新登录验证持久化。
 
 ## 编译期生成与验证
 

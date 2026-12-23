@@ -353,7 +353,21 @@ public class TxTemplate {
 
 ## 从单用户迁移到多用户
 
-本页的 SQL 只按任务 ID 定位记录。接入登录后，列表、详情、更新和删除都需要限定用户。更新语句可使用 `WHERE owner_id = #{owner} AND id = #{id}`，用户标识由服务端从会话取得。更新行数为 0 时返回业务失败。新增列时，`CREATE TABLE IF NOT EXISTS` 不会修改已有表。详见[双用户任务示例](/feat/building/task-app/)。
+先迁移表结构并为存量任务补齐 `owner_id`。`CREATE TABLE IF NOT EXISTS` 不会修改已有表。新增和列表操作使用[会话](/feat/cloud/session/)中的用户标识，详情、更新和删除都要同时匹配用户与 ID。
+
+<details>
+<summary>多参数 Mapper · 删除时校验任务归属</summary>
+
+在 `TaskMapper` 中用下面的方法替换单参数删除，并同步修改调用方。这里的 `@Param` 来自 `org.apache.ibatis.annotations.Param`，与 Controller 的同名注解不同。
+
+```java
+@Delete("DELETE FROM task_info WHERE owner_id = #{owner} AND id = #{id}")
+int deleteById(@Param("owner") String owner, @Param("id") String id);
+```
+
+调用 `taskMapper.deleteById(owner, id)` 时，仅影响一行才算成功。返回 0 时统一按业务失败处理。用[双用户示例](/feat/building/task-app/)验证越权删除后原数据仍在。
+
+</details>
 
 ## 验证回滚
 

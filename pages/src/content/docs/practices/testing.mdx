@@ -17,7 +17,7 @@ sidebar:
 
 ## 准备 JUnit 5
 
-在 [Core](/feat/server/) 或 [Cloud](/feat/cloud/) 工程中，把下面的依赖加入 `pom.xml` 的 `dependencies`。若尚未配置支持 JUnit 5 的测试插件，将第二段放进 `build/plugins`。空项目在 `project` 下新增与 `dependencies` 同级的 `build`，再在其中创建 `plugins`。
+在 [Core](/feat/server/) 或 [Cloud](/feat/cloud/) 工程中，把下面的依赖加入 `pom.xml` 的 `dependencies`。若尚未配置支持 JUnit 5 的测试插件，将第二段放进 `build/plugins`。空项目在 `project` 下新增与 `dependencies` 同级的 `build`，再在其中创建 `plugins`。合并到[打包配置](/feat/cloud/deployment/)时，JUnit 放在 `project/dependencies`，Surefire 与 Shade 各占一个 `plugin`，共用 `project/build/plugins`。先用 `mvn validate` 检查 POM 结构，再执行测试。
 
 ```xml
 <dependency>
@@ -116,6 +116,8 @@ public class CloudApiTest {
 | Cloud 路由缺失 | 检查 [AOT 生成文件](/feat/cloud/runtime/)。使用测试环境时，先把 `feat-test.yml` 放入主工程的 `src/main/resources`，再执行 `mvn clean test -Dfeat.profiles.active=test` |
 | 5 秒后超时 | 检查[异步处理](/feat/server/async/)的成功和异常分支。限时等待不会自动取消请求 |
 | HTTP 200 但业务失败 | 同时断言响应中的业务码、数据和错误信息。为缺参、非法路径参数、鉴权短路分别添加用例 |
+
+直接调用 Service 或 Mapper 的测试不会经过 Cloud 的参数绑定、Cookie 或 JSON 序列化。对打包后的 Jar 再发一次请求，分别断言 HTTP 状态、`success` 和 `data` 的类型与内容。
 
 ## 下一步：验证打包后的服务
 

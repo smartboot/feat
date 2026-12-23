@@ -100,6 +100,19 @@ curl -sS http://localhost:8080/users/create \
 
 预期正文为 `created user: Bob`。绑定失败时先检查请求类型、字段拼写和 setter。
 
+<details>
+<summary>同一方法怎样接收 Session 和多个 JSON 字段？</summary>
+
+例如登录请求发送 `Content-Type: application/json`，正文为 `{"user":"alice","password":"示例值"}`。下面是登录方法的形参列表，放入 Controller 方法的圆括号内。
+
+```java
+Session session, @Param("user") String user, @Param("password") String password
+```
+
+`Session` 来自 `tech.smartboot.feat.core.server`，由框架提供。两个 `@Param` 使用 `tech.smartboot.feat.cloud.annotation.Param`，分别读取同一个 JSON 对象的字段。验证凭据后再写入[会话身份](/feat/cloud/session/)，不要保存密码。
+
+</details>
+
 ### HTTP 方法
 
 `RequestMethod` 支持 GET、HEAD、POST、PUT、PATCH、DELETE、OPTIONS 和 TRACE。省略 `method` 时不限制请求方法。允许多种方法时可写 `method = {RequestMethod.GET, RequestMethod.POST}`。

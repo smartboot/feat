@@ -75,6 +75,7 @@
 | 59 | 版本差异与动态配置 | 正则漏掉复杂重载，旧教程误称裸路径可注入字面量 | 对照 v2.5.0 与 master，AbstractSerializer.serializerValueSetter 拒绝非空裸路径。增加语法树抽取与正式版基线 | 技术参考、Bean、迁移、FAQ 和 AI 约定 | 已回写 |
 | 60 | 架构原理 | 难以串联编译期路由、请求完成和事务边界 | v2.5.0 的 FeatCloud、HttpMessageProcessor、ApplicationContext 和 MapperSerializer | `architecture/` 五篇 | 已回写 |
 | 61 | 教程阅读量 | 完整代码和历史记录遮挡操作步骤，导航与专题重复 | 保留页面与标题，按任务收敛为七组；校验折叠区所有语言的代码进入全量文本 | `sidebar.mjs`、各教程、`scripts/check-docs.mjs` | 已回写 |
+| 62 | 双用户便签盲测 | 两份实现都需自行推断 Session 与多个 JSON 字段绑定、Mapper 参数及失败响应约定 | [Feat 2.5.0 实测](https://github.com/smartboot/feat/actions/runs/51413162608)，两份首版各通过 24 次请求；已登录后再次认证失败的行为需单独约定 | HTTP、Session、MyBatis、测试及 AI 指南与模板 | 已回写 |
 
 ## 已确认「不补」的
 
