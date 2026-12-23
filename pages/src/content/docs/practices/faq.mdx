@@ -53,7 +53,7 @@ Controller 方法接收自定义 POJO 时，调用方需要发送 JSON 请求体
 
 `@Value("${key}")` 从配置解析，同时兼容 JVM 参数和环境变量；优先级、默认值语法和特殊配置边界见[启动配置与环境配置](/feat/cloud/options/)。
 
-注意：`@Value("key")` 不带 `${}` 注入的是字面量字符串。字段注入写法见[Bean 与依赖注入](/feat/cloud/bean/)。
+注意：`@Value("key")` 不带 `${}` 会被 AOT 处理器拒绝。字段注入写法见[Bean 与依赖注入](/feat/cloud/bean/)。
 
 ## 打包与部署问题
 
@@ -114,3 +114,4 @@ options.proxyProtocolSupport() 启用的是 PROXY protocol，不是对 X-Forward
 ### 静态资源会被路径穿越攻击吗？
 
 内置静态资源处理器会检查 URL 解码后的路径穿越片段；文件目录模式还会解析 canonical path，确认目标仍位于资源根目录内。自研文件下载接口不受这层保护，需自行校验，见[静态资源服务](/feat/practices/static-files/)。
+

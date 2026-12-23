@@ -59,7 +59,7 @@ Feat Cloud 的注解设计有意保持直观，但不能据此推断 Spring API 
 | 读取查询 / 表单 / JSON 字段 | `@Param("name")` | `@RequestParam` |
 | 声明受管理对象 | 类或工厂方法使用 `@Bean` | `@Service`、`@Component`、`@Repository` |
 | 注入 Bean | 字段上使用 `@Autowired` | 构造器注入或把注解放在 setter 上 |
-| 注入配置 | `@Value("${app.name}")` | `@Value("app.name")` 会注入字面量 |
+| 注入配置 | `@Value("${app.name}")` | `@Value("app.name")` 会被 AOT 处理器拒绝 |
 | 配置文件 | `feat.yml`、`feat-dev.yml` 等 | `application.yml` |
 | 请求上下文 | `tech.smartboot.feat.router.Context` | `HttpServletRequest`、`HttpServletResponse` |
 | 启动入口 | `FeatCloud.cloudServer().listen()` | Spring Application 启动方式 |

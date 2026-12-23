@@ -18,7 +18,7 @@ sidebar:
 | `@RequestParam` | `@Param` | 根据请求 Content-Type，从查询参数、表单参数或 JSON 对象中取值 |
 | `@Autowired` | `@Autowired` | 字段注入；按字段名匹配 Bean 名称，建议提供同名、同类型 setter，避免回退到字段反射写入 |
 | `@Component` / `@Service` | `@Bean` | 一个注解覆盖组件分层；见 [Bean 与依赖注入](/feat/cloud/bean/) |
-| `@Value("${key}")` | `@Value("${key}")` | 读取合并后的 YAML 路径，字段需有匹配的 setter。不带 `${}` 会注入字面量 |
+| `@Value("${key}")` | `@Value("${key}")` | 读取合并后的 YAML 路径，字段需有匹配的 setter。不带 `${}` 会被 AOT 处理器拒绝 |
 | `@PostConstruct` / `@PreDestroy` | `@PostConstruct` / `@PreDestroy` | 用法一致 |
 | `@CrossOrigin` 等 CORS | 无内置 | 见[安全实践](/feat/practices/security/)的自定义方案 |
 
@@ -137,3 +137,4 @@ Spring 的"全家桶"在 Feat 里没有一一对应物，按现状规划：
 - 团队没有意愿维护"非全家桶"的生态组合
 
 Feat 的甜点区是：接口服务、高性能网关类应用、资源敏感的容器化部署、需要把 AI 能力直接嵌入 Java 后端的场景。
+

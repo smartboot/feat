@@ -9,13 +9,19 @@ description: 按 Java 包查找注解、允许的标注位置、必填成员和�
 |---|---|
 | [映射 HTTP 接口](/feat/cloud/http/) | 类上用 `@Controller("tasks")`，方法上用 `@RequestMapping(value = "/:id", method = RequestMethod.GET)`。省略 method 不限制请求方法 |
 | [装配依赖](/feat/cloud/bean/) | `@Autowired` 放在字段上，按 Bean 名称匹配。提供同名、同类型 setter |
-| [读取配置](/feat/reference/configuration/) | `@Value("${app.name}")` 读取 YAML 路径，`@Value("app.name")` 注入字面量 |
+| [读取配置](/feat/reference/configuration/) | `@Value("${app.name}")` 读取 YAML 路径，`@Value("app.name")` 会被 AOT 处理器拒绝 |
 | [拦截方法](/feat/cloud/interceptor/) | 直接绑定用 `@Interceptors`，定义自有触发注解用 `@InterceptorBinding` |
 | [发布 MCP 工具](/feat/cloud/mcp/) | 参数使用 `annotation.mcp.Param`，避免误导入 HTTP 的同名注解或 MyBatis 的 `Param` |
 
 以下清单随官网构建从 master 源码提取。使用已发布版本时，请核对[版本历史](/feat/guides/version_history/)和项目实际依赖。
 
 {/* generated:start */}
+
+## 正式版 [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) 与 master
+
+本页提取的声明与读取项一致。
+
+下文按 master 展示。变更前后分别列出，仅比较本页收录项，不判断方法体行为或二进制兼容性。
 
 ## 应用与 HTTP
 

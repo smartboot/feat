@@ -115,7 +115,7 @@ public class AppConfig {
 }
 ```
 
-注意不要省略 `${}`：`@Value("app.name")` 注入的是字面量字符串 `"app.name"`，而不是从配置解析出的值。这里的 `${app.name}` 是读取合并后 `feat.yml` 中的 `app.name` 路径，不是直接用环境变量名查找 `app.name`。如果该配置项的值本身又写成 `${DB_PASSWORD}`，才会在运行时按系统属性 / 环境变量规则解析，详见[启动配置与环境配置](/feat/cloud/options/)。
+注意不要省略 `${}`：`@Value("app.name")` 会被 AOT 处理器拒绝。这里的 `${app.name}` 是读取合并后 `feat.yml` 中的 `app.name` 路径，不是直接用环境变量名查找 `app.name`。如果该配置项的值本身又写成 `${DB_PASSWORD}`，才会在运行时按系统属性 / 环境变量规则解析，详见[启动配置与环境配置](/feat/cloud/options/)。
 
 `@Value` 在实际生成赋值代码时，必须存在字段对应的 setter（名称和参数类型都要匹配），否则编译期会报错。与 `@Autowired` 不同，它不会回退到反射写字段。如果配置项不存在且没有提供默认值，生成器会直接跳过这次赋值，也不会检查 setter，字段保留 Java 默认值。
 
@@ -189,3 +189,4 @@ public class ClientFactory {
 方法级 Bean 会在类级 Bean 创建完成后执行，方法参数按**参数名**从容器中查找对应 Bean；返回对象以方法名注册，例如上例注册为 `paymentClient`。当前实现不会读取方法上 `@Bean` 的 `value` 属性，因此不要依赖 `@Bean("自定义名称")` 为方法级 Bean 改名。
 
 还要注意，方法返回对象只是被注册到容器，并不会像类级 `@Bean` 一样自动生成它自己的字段注入、`@PostConstruct` 或 `@PreDestroy` 处理逻辑。如果对象需要完整的 Feat Cloud 生命周期，优先把它声明为类级 `@Bean`；如果对象必须在 Feat Cloud 容器启动前由外部代码准备好，则可使用 `CloudOptions.registerBean(...)`。
+

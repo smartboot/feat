@@ -6,7 +6,7 @@
 
 ## 本地开发
 
-需要 Node.js 24（与 GitHub Pages 工作流保持一致）及 npm。
+文档源码解析需要 JDK 21，应用本身的 Java 版本要求不变。另需 Node.js 24（与 GitHub Pages 工作流保持一致）及 npm。
 
 在本目录执行：
 
@@ -19,7 +19,19 @@ npm run dev
 
 ## 技术参考维护
 
-在完整仓库的 pages 目录运行 `npm run reference`。开发启动和生产构建都会刷新 reference 下三个页面的 generated 标记区，人工说明写在标记外。修改相关 Java 声明后一起提交生成差异。提取器按当前 Java 声明、固定 JSONPath 和 ServerOptions 字段模式匹配，新增配置读取方式或复杂签名需调整脚本并复核。版本初值与方法声明来自当前检出代码，业务限制由维护者验证。
+在完整仓库的 pages 目录执行 `npm run reference`。构建会刷新三个速查页的 generated 标记区。方法与配置调用使用 JDK 语法树，只解析源码，不加载框架或运行注解处理器。注解成员和服务端可用类型列表仍按声明模式提取。运行 `node scripts/test-reference.mjs` 验证复杂签名和动态键。
+
+正式版基线保存在 `scripts/release-reference.json`。升级时先更新版本历史，获取对应发布标签，然后在 pages 目录执行以下命令（替换版本号）。必须使用干净的正式版工作树。修改提取规则时也要用同一规则重新生成基线。
+
+```bash
+git worktree add --detach ../../feat-release v2.5.0
+node scripts/reference.mjs ../../feat-release
+npm run reference
+npm run check:docs
+git worktree remove ../../feat-release
+```
+
+核对基线与生成页差异后一起提交。清单比较包含参数名、声明文本与读取位置，不能代替兼容性测试。
 
 ## 构建与预览
 

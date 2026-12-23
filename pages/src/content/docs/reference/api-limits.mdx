@@ -15,21 +15,47 @@ description: 按常见编译错误和运行时行为检查 Cloud、Core 与 AI �
 | [多轮对话](/feat/ai/chat/) | 历史消息列表使用 `model.chat(history, null)`。文本加工具有多个重载，无工具的单条文本用 `model.chat(text)` |
 | [流式响应](/feat/ai/chat/) | 限时等待不会自动取消底层请求。超时后对原始 Future 调用 `cancel(true)`，收到部分文本不代表完整结束 |
 
-下方按类列出选定方法的返回类型和参数，省略修饰符与方法体。
+下方列出六个类型直接声明的公开方法，保留泛型、参数和异常声明，不展开继承方法或构造器。接口未显式标注 public 的方法也可调用。
 
 以下清单随官网构建从 master 源码提取。使用已发布版本时，请核对[版本历史](/feat/guides/version_history/)和项目实际依赖。
 
 {/* generated:start */}
+
+## 正式版 [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) 与 master
+
+- **仅 master** `Interceptor · default void onHeaderComplete(HttpEndpoint request) throws IOException;`
+
+下文按 master 展示。变更前后分别列出，仅比较本页收录项，不判断方法体行为或二进制兼容性。
 
 ## HttpResponse
 
 [tech.smartboot.feat.core.server](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpResponse.java)
 
 ```java
+FeatOutputStream getOutputStream();
+HttpStatus getHttpStatus();
 void setHttpStatus(HttpStatus httpStatus);
 void setHttpStatus(int httpStatus, String reasonPhrase);
 void setHeader(String name, String value);
-void setHeader(HeaderName name, String value);
+default void setHeader(HeaderName name, String value);
+void addHeader(String name, String value);
+default void addHeader(HeaderName name, String value);
+default String getHeader(HeaderName name);
+String getHeader(String name);
+Collection<String> getHeaders(String name);
+default Collection<String> getHeaders(HeaderName name);
+Collection<String> getHeaderNames();
+void setContentLength(long contentLength);
+long getContentLength();
+void setContentType(String contentType);
+String getContentType();
+default void write(String data) throws IOException;
+void write(byte[] data, int offset, int length) throws IOException;
+void write(byte[] data) throws IOException;
+void close();
+void addCookie(Cookie cookie);
+default void setTrailerFields(Supplier<Map<String, String>> supplier);
+default Supplier<Map<String, String>> getTrailerFields();
 ```
 
 ## HttpRequest
@@ -37,8 +63,40 @@ void setHeader(HeaderName name, String value);
 [tech.smartboot.feat.core.server](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpRequest.java)
 
 ```java
+HttpResponse getResponse();
 String getHeader(String headName);
-String getHeader(HeaderName headName);
+default String getHeader(HeaderName headName);
+Collection<String> getHeaders(String name);
+Collection<String> getHeaderNames();
+BodyInputStream getInputStream() throws IOException;
+String getRequestURI();
+HttpProtocol getProtocol();
+String getMethod();
+boolean isSecure();
+String getScheme();
+String getRequestURL();
+String getQueryString();
+String getContentType();
+long getContentLength();
+String getParameter(String name);
+String[] getParameterValues(String name);
+Map<String, String[]> getParameters();
+default Collection<Part> getParts() throws IOException;
+Collection<Part> getParts(MultipartConfig configElement) throws IOException;
+default Part getPart(String name) throws IOException;
+default Map<String, String> getTrailerFields();
+default boolean isTrailerFieldsReady();
+String getRemoteAddr();
+InetSocketAddress getRemoteAddress();
+InetSocketAddress getLocalAddress();
+String getRemoteHost();
+Locale getLocale();
+Enumeration<Locale> getLocales();
+String getCharacterEncoding();
+Cookie[] getCookies();
+SSLEngine getSslEngine();
+default PushBuilder newPushBuilder();
+void upgrade(Upgrade upgrade) throws IOException;
 ```
 
 ## HttpClient
@@ -46,10 +104,40 @@ String getHeader(HeaderName headName);
 [tech.smartboot.feat.core.client](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/client/HttpClient.java)
 
 ```java
-HttpRest rest(String method);
-HttpRest rest(String method, String uri);
-HttpPost post(String uri);
-HttpPost post();
+public HttpGet get();
+public HttpGet get(String uri);
+public HttpRest rest(String method);
+public HttpRest rest(String method, String uri);
+public HttpPost post(String uri);
+public HttpPost post();
+public HttpOptions options();
+public void close();
+```
+
+## Router
+
+[tech.smartboot.feat.router](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/router/Router.java)
+
+```java
+@Override public void onHeaderComplete(HttpEndpoint request) throws IOException;
+@Override public void onClose(HttpEndpoint request);
+@Override public void handle(HttpRequest request, CompletableFuture<Void> completableFuture) throws Throwable;
+@Override public void handle(HttpRequest request) throws Throwable;
+public Router route(String urlPattern, RouterHandler handler);
+public Router route(String urlPattern, String method, RouterHandler handler);
+public Router route(String urlPattern, String[] methods, RouterHandler handler);
+public Router addInterceptor(String urlPattern, Interceptor interceptor);
+public Router addInterceptors(List<String> urlPatterns, Interceptor interceptor);
+public void setSessionManager(SessionManager sessionManager);
+```
+
+## Interceptor
+
+[tech.smartboot.feat.router](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/router/Interceptor.java)
+
+```java
+default void onHeaderComplete(HttpEndpoint request) throws IOException;
+void intercept(Context context, CompletableFuture<Void> completableFuture, Chain chain) throws Throwable;
 ```
 
 ## ChatModel
@@ -57,15 +145,15 @@ HttpPost post();
 [tech.smartboot.feat.ai.chat](https://github.com/smartboot/feat/blob/master/feat-ai/src/main/java/tech/smartboot/feat/ai/chat/ChatModel.java)
 
 ```java
-CompletableFuture<ChatResponse> chat(String content);
-CompletableFuture<ChatResponse> chat(Message message);
-CompletableFuture<ChatResponse> chat(String content, List<Tool> tools);
-CompletableFuture<ChatResponse> chat(String content, Tool tool);
-CompletableFuture<ChatResponse> chat(List<Message> messages, List<Tool> tools);
-CompletableFuture<ChatResponse> chatStream(String content, ChatStreamListener consumer);
-CompletableFuture<ChatResponse> chatStream(String content, Tool tool, ChatStreamListener consumer);
-CompletableFuture<ChatResponse> chatStream(String content, List<Tool> tools, ChatStreamListener consumer);
-CompletableFuture<ChatResponse> chatStream(List<Message> messages, List<Tool> tools, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(String content, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(String content, Tool tool, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(String content, List<Tool> tools, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(List<Message> messages, List<Tool> tools, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chat(String content);
+public CompletableFuture<ChatResponse> chat(Message message);
+public CompletableFuture<ChatResponse> chat(String content, List<Tool> tools);
+public CompletableFuture<ChatResponse> chat(String content, Tool tool);
+public CompletableFuture<ChatResponse> chat(List<Message> messages, List<Tool> tools);
 ```
 
 {/* generated:end */}

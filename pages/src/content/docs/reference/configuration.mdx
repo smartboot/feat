@@ -23,28 +23,32 @@ server:
 | [MCP 服务](/feat/cloud/mcp/) | `server.mcp.server.enable` 控制默认服务，显式端点由注解声明 |
 | [授权](/feat/sponsors/) | 按授权说明配置，避免把授权内容提交到公共仓库 |
 
-表格覆盖直接读取的固定路径和常用服务端字段，不包含业务自定义 `@Value` 路径、动态拼接键和全部 Java 启动选项。
+表格覆盖直接读取的固定路径和常用服务端字段，可解析同类字符串常量拼接。运行时决定的路径保留表达式，不推断业务配置。空的 `@Value` 按字段名查找，`@Value("${app.name}")` 按嵌套路径读取。
 
 以下清单随官网构建从 master 源码提取。使用已发布版本时，请核对[版本历史](/feat/guides/version_history/)和项目实际依赖。
 
 {/* generated:start */}
 
+## 正式版 [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) 与 master
+
+本页提取的声明与读取项一致。
+
+下文按 master 展示。变更前后分别列出，仅比较本页收录项，不判断方法体行为或二进制兼容性。
+
 ## 服务端字段
 
-[ServerOptions](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/ServerOptions.java) 中由 Cloud 按字段名读取的 int 和 String 初值。
+[ServerOptions](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/ServerOptions.java) 的初值。可映射类型取自 CloudOptionsSerializer 的 availableTypes，数组按元素类型判断。
 
 | YAML 路径 | 类型 | Java 初值 |
 |---|---|---|
-| `server.port` | int | `8080` |
-| `server.host` | String | `"0.0.0.0"` |
-| `server.readBufferSize` | int | `8 * 1024` |
-| `server.writeBufferSize` | int | `8 * 1024` |
-| `server.threadNum` | int | `Math.max(Runtime.getRuntime().availableProcessors(), 2)` |
-| `server.headerLimiter` | int | `100` |
+| `server.port` | `int` | `8080` |
+| `server.host` | `String` | `"0.0.0.0"` |
+| `server.readBufferSize` | `int` | `8 * 1024` |
+| `server.writeBufferSize` | `int` | `8 * 1024` |
+| `server.threadNum` | `int` | `Math.max(Runtime.getRuntime().availableProcessors(), 2)` |
+| `server.headerLimiter` | `int` | `100` |
 
 ## 处理器显式读取的键
-
-包含配置块以及叶子字段。点击读取类查看配置如何生效。
 
 | YAML 路径 | 读取位置 |
 |---|---|
@@ -68,5 +72,13 @@ server:
 | `server.mcp.server.enable` | [ControllerSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/ControllerSerializer.java) |
 | `server.session.store-type` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
 | `server.session.timeout` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
+
+## 动态读取点
+
+下列是源码表达式，不能直接当作 YAML 键。服务端字段已在上表展开。paramName 来自业务字段或 @Value 路径，name 是读取函数的形参，固定调用参数已在上表列出。
+
+- [AbstractSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/AbstractSerializer.java) → `name`
+- [AbstractSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/AbstractSerializer.java) → `paramName`
+- [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) → `"$.server." + field.getName()`
 
 {/* generated:end */}
