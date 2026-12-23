@@ -173,6 +173,9 @@ public class DataSourceHolder {
 
 `@Bean` 也可以标在方法上，用来把一个返回对象交给容器管理。方法级 Bean 的名称来自方法名。它适合创建第三方客户端、配置对象或已经封装好的外部资源。
 
+<details>
+<summary>进阶示例 · 用工厂方法注册 PaymentClient</summary>
+
 ```java title="ClientFactory.java"
 import tech.smartboot.feat.cloud.annotation.Bean;
 
@@ -186,7 +189,8 @@ public class ClientFactory {
 }
 ```
 
-方法级 Bean 会在类级 Bean 创建完成后执行，方法参数按**参数名**从容器中查找对应 Bean；返回对象以方法名注册，例如上例注册为 `paymentClient`。当前实现不会读取方法上 `@Bean` 的 `value` 属性，因此不要依赖 `@Bean("自定义名称")` 为方法级 Bean 改名。
+</details>
+
+方法级 Bean 会在类级 Bean 创建完成后执行，方法参数按**参数名**从容器中查找对应 Bean；返回对象以方法名注册，例如 `paymentClient()` 注册为 `paymentClient`。当前实现不会读取方法上 `@Bean` 的 `value` 属性，因此不要依赖 `@Bean("自定义名称")` 为方法级 Bean 改名。
 
 还要注意，方法返回对象只是被注册到容器，并不会像类级 `@Bean` 一样自动生成它自己的字段注入、`@PostConstruct` 或 `@PreDestroy` 处理逻辑。如果对象需要完整的 Feat Cloud 生命周期，优先把它声明为类级 `@Bean`；如果对象必须在 Feat Cloud 容器启动前由外部代码准备好，则可使用 `CloudOptions.registerBean(...)`。
-

@@ -81,6 +81,11 @@ curl -i --cacert localhost.pem https://127.0.0.1:8443/
 
 ### 启用 SSLEngine 访问
 
+业务代码通过 `req.getSslEngine()` 读取关联的引擎。未设置回调时可能返回 `null`，先判空再读取 TLS 版本和密码套件。
+
+<details>
+<summary>进阶示例 · 在 HttpsDemo 中读取 TLS 版本和密码套件</summary>
+
 在 `HttpsDemo` 中补充以下导入，用回调构造方式替换原来的 `SslPlugin plugin = ...`。
 
 ```java
@@ -95,7 +100,7 @@ SslPlugin plugin = new SslPlugin(factory, (Consumer<SSLEngine>) engine -> {
 });
 ```
 
-Feat 创建连接端点时取出并移除线程局部值。业务代码通过 `req.getSslEngine()` 读取关联的引擎。未设置回调时可能返回 `null`，先判空再读取 TLS 版本和密码套件。
+Feat 创建连接端点时取出并移除线程局部值。
 
 ```java
 SSLEngine engine = req.getSslEngine();
@@ -104,6 +109,8 @@ if (engine != null) {
     System.out.println(engine.getSession().getCipherSuite());
 }
 ```
+
+</details>
 
 ### 客户端认证（mTLS）
 

@@ -75,7 +75,10 @@ public class OrderController {
 
 ## 注解绑定拦截器
 
-将前面的日志拦截器绑定到自定义注解：
+用 `@InterceptorBinding` 将前面的日志拦截器绑定到自定义注解 `@Timed`。
+
+<details>
+<summary>进阶示例 · 定义计时注解 @Timed</summary>
 
 ```java title="Timed.java"
 package com.example.interceptor;
@@ -91,6 +94,8 @@ import java.lang.annotation.*;
 public @interface Timed {
 }
 ```
+
+</details>
 
 在 `OrderController` 中导入 `com.example.interceptor.Timed`，将 `@Interceptors(LoggingInterceptor.class)` **替换为** `@Timed`。重新编译、启动并请求同一地址，应仍然只记录一次耗时。
 

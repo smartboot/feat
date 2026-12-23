@@ -199,6 +199,9 @@ client.post("/upload")
 
 以下示例放在声明了 `throws Exception` 的命令行测试方法中。它只写入 HTTP 200 的正文，用 `try` 自动关闭输出流。失败时可能留下部分文件，重试前请清理。高并发场景应避免在 I/O 回调里执行慢磁盘操作。
 
+<details>
+<summary>进阶示例 · 分块写入 download.zip</summary>
+
 ```java
 import java.io.IOException;
 import java.io.OutputStream;
@@ -221,6 +224,8 @@ try (OutputStream out = Files.newOutputStream(
     }
 }
 ```
+
+</details>
 
 ### SSE 客户端
 

@@ -80,6 +80,9 @@ curl -i http://localhost:8080/report
 
 [Feat HTTP 客户端](/feat/client/http_client/) 的 `submit()` 已经返回 Future。复用应用管理的 `client`，把下面的代码放在双参数 `handle` 中。示例将上游非 2xx 响应和请求异常统一映射为 502。
 
+<details>
+<summary>进阶示例 · 异步转发上游响应并处理 502</summary>
+
 ```java
 try {
     client.get("/report").submit().whenComplete((upstream, error) -> {
@@ -98,6 +101,8 @@ try {
     done.completeExceptionally(e);
 }
 ```
+
+</details>
 
 不要在 I/O 线程里调用阻塞式 `get()` 或 `join()`。这个片段只演示结果转发。线上调用还要设置业务截止时间，让超时和上游回调先竞争同一个结果，再由唯一的完成回调写响应，防止迟到的结果重复写入。
 

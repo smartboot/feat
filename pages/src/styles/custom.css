@@ -36,9 +36,15 @@
   --sl-color-text-accent: #f0a15c;
 }
 
+/* Separate adjacent rows and disclosure headers on dark surfaces. */
+:root[data-theme='dark'] .sl-markdown-content {
+  --reading-tint: color-mix(in srgb, var(--sl-color-text) 8%, var(--sl-color-bg));
+  --reading-edge: color-mix(in srgb, var(--sl-color-text) 25%, var(--sl-color-bg));
+}
+
 /* Header and navigation use the same warm neutral palette as the homepage. */
-.header { border-bottom: 1px solid var(--sl-color-hairline); }
-:root[data-theme='light'] .header { background: #fbf8f4; }
+header.header { border-bottom: 1px solid var(--sl-color-hairline); }
+:root[data-theme='light'] header.header { background: #fbf8f4; }
 .site-title { gap: 0.65rem; font-weight: 750; letter-spacing: -0.045em; }
 .site-title img { width: 1.8rem; height: 1.8rem; }
 .sidebar-pane { border-inline-end: 1px solid var(--sl-color-hairline-light); }
@@ -187,7 +193,21 @@
 .right-sidebar a { line-height: 1.5; padding-block: .32rem; }
 .pagination-links a { padding: 1rem 1.15rem; min-width: 0; }
 .pagination-links .link-title { font-size: 1.05rem; line-height: 1.5; }
+/* Touch devices keep the copy button visible even without hover. */
+@media (hover: none), (max-width: 40rem) {
+  .sl-markdown-content .expressive-code .frame:has(.copy) pre { padding-block-start: 3.25rem; }
+}
 @media (max-width: 40rem) {
+  .sl-markdown-content details { padding-inline: .5rem; }
+  .sl-markdown-content details > summary {
+    margin-inline: -.5rem;
+    padding: .8rem .75rem;
+    overflow-wrap: anywhere;
+    min-block-size: 2.75rem;
+  }
+  .sl-markdown-content details .expressive-code { margin-inline: -.5rem; }
+  .sl-markdown-content details .expressive-code:last-child { margin-bottom: 0; }
+  .sl-markdown-content details[open]:has(> .expressive-code:last-child) { padding-bottom: 0; }
   .sl-markdown-content { line-height: 1.75; }
   .sl-markdown-content .expressive-code { --ec-codeFontSize: .83rem; margin-block: 1rem; }
   .sl-markdown-content table :is(th,td) { padding: .6rem; min-inline-size: 6rem; }

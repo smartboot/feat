@@ -97,11 +97,15 @@ for (const route of ['ai', 'ai/chat', 'ai/agent', 'ai/memory', 'ai/mcp-tools']) 
 if (process.argv.includes('--dist')) {
   const index = read('dist/llms.txt')
   const full = read('dist/llms-full.txt')
+  // The Markdown exporter may repeat blank lines inside code fences.
+  const compact = text => text.replace(/\n+/g, '\n')
+  const exported = compact(full)
   check(full.includes('hello Feat Cloud') && full.includes('DEMO_MODEL'), 'llms-full.txt: missing example content')
   for (const { source, path } of docs.values()) {
     for (const [, example] of source.matchAll(/<details[^>]*>([\s\S]*?)<\/details>/g)) {
-      const sample = example.match(/```java[^\n]*\n([^\n]+)/)?.[1].trim()
-      if (sample) check(full.includes(sample), path + ': collapsed example missing from llms-full.txt')
+      for (const [, code] of example.matchAll(/```java[^\n]*\n([\s\S]*?)\n```/g)) {
+        check(exported.includes(compact(code)), path + ': collapsed example incomplete in llms-full.txt')
+      }
     }
   }
   const headings = new Set(full.split('\n').filter(line => line.startsWith('# ')))

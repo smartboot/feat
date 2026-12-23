@@ -80,6 +80,9 @@ public class MemoryDemo {
 
 先按 [Embedding](/feat/ai/embedding/) 实测维度。下面的工厂方法接收已配置好集合的 `VectorStore`、同一个向量模型和非空会话 ID。集合需支持按 `sessionId` 过滤。将上例的 `opts.memory(...)` 换成 `opts.memory(VectorConfig.create(store, model, session))`，并让 `opts.sessionId(session)` 使用相同的值。
 
+<details>
+<summary>进阶示例 · 按会话创建向量记忆</summary>
+
 ```java title="VectorConfig.java"
 import tech.smartboot.feat.ai.agent.memory.Memory;
 import tech.smartboot.feat.ai.embedding.EmbeddingModel;
@@ -98,6 +101,8 @@ public class VectorConfig {
     }
 }
 ```
+
+</details>
 
 **当前 Chroma 适配器有限制。** `ChromaVectorStore` 构造器接收配置回调，要求设置 `collectionName`。当前 `similaritySearch(SearchRequest)` 发起查询后返回空列表，`delete(Expression)` 也未实现。不能用它验证完整的召回和按会话删除流程。
 
