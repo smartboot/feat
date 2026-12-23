@@ -1,4 +1,5 @@
 // @ts-check
+import { sidebar } from "./sidebar.mjs";
 import {defineConfig} from 'astro/config';
 import starlight from '@astrojs/starlight';
 import starlightImageZoomPlugin from "starlight-image-zoom";
@@ -123,64 +124,7 @@ export default defineConfig({
             editLink: {
                 baseUrl: 'https://github.com/smartboot/feat/edit/master/pages/',
             },
-            sidebar: [
-                {
-                    label: '认识 Feat',
-                    items: [{autogenerate: {directory: 'guides'}}],
-                },
-                {
-                    label: '开始使用',
-                    badge: '开发者',
-                    items: [
-                        {label: 'Feat Cloud 快速开始', link: '/cloud/'},
-                        {label: 'Feat Core 服务端', link: '/server/'},
-                        {label: 'Feat AI', link: '/ai/'},
-                    ],
-                },
-                {
-                    label: 'AI 编程资料',
-                    badge: 'AI 专用',
-                    collapsed: true,
-                    items: [
-                        {label: '按专题检索 · llms.txt', link: 'https://smartboot.tech/feat/llms.txt'},
-                        {label: '全量文档 · llms-full.txt', link: 'https://smartboot.tech/feat/llms-full.txt'},
-                        {label: '应用约定 · AGENTS.md', link: 'https://smartboot.tech/feat/feat-cloud-AGENTS.md'},
-                    ],
-                },
-                {
-                    label: '构建业务应用',
-                    items: [{autogenerate: {directory: 'building'}}],
-                },
-                {
-                    label: 'Feat Cloud 开发指南',
-                    items: [{autogenerate: {directory: 'cloud'}}, 'sponsors'],
-                },
-                {
-                    label: '生产实践',
-                    items: [{autogenerate: {directory: 'practices'}}],
-                },
-                {
-                    label: 'Feat AI',
-                    items: [{autogenerate: {directory: 'ai'}}],
-                },
-                {
-                    label: 'Feat Core',
-                    items: [{
-                        label: '服务端',
-                        items: [{autogenerate: {directory: 'server'}}],
-                    },{
-                        label: '客户端',
-                        items: [
-                            {label: '客户端快速开始', link: '/client/'},
-                            {autogenerate: {directory: 'client'}},
-                        ],
-                    }],
-                },
-                {
-                    label: '技术参考',
-                    items: [{autogenerate: {directory: 'appendix'}}],
-                },
-            ],
+            sidebar,
         }),
     ],
 });

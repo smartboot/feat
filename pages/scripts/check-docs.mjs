@@ -1,3 +1,4 @@
+import { sidebar } from '../sidebar.mjs'
 // Run from pages/ with Node 24. No network or installed packages required.
 import { globSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -22,6 +23,23 @@ for (const path of globSync('**/*.{md,mdx}', { cwd: 'src/content/docs' }).sort()
   titles.add(title)
   docs.set(route, { source, title, path })
 }
+const listed = new Set()
+function visit(items) {
+  for (const item of items) {
+    if (item.items) {
+      visit(item.items)
+      continue
+    }
+    if (item.link.startsWith('https://')) continue
+    const route = item.link.replace(/^\/|\/$/g, '')
+    check(docs.has(route), 'Unknown sidebar route: ' + route)
+    check(!listed.has(route), 'Duplicate sidebar route: ' + route)
+    listed.add(route)
+  }
+}
+visit(sidebar)
+for (const route of docs.keys()) check(listed.has(route), 'Missing sidebar route: ' + route)
+
 const page = route => docs.get(route)?.source ?? ''
 const agents = ['../AGENTS.md', 'public/feat-cloud-AGENTS.md']
 const inputs = [...docs.values(), ...agents.map(path => ({ path, source: read(path) }))]

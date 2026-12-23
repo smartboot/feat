@@ -42,12 +42,13 @@ pages/
 │   ├── content/
 │   │   └── docs/            # 正式文档（MDX）
 │   └── styles/              # 站点样式
-├── astro.config.mjs         # Starlight 导航、插件与站点配置
+├── astro.config.mjs         # Starlight 插件与站点配置
+├── sidebar.mjs              # 文档导航与阅读顺序
 ├── package.json
 └── package-lock.json
 ```
 
-文档页面按目录自动生成侧边栏：
+源文件按以下目录组织，侧边栏由 `sidebar.mjs` 独立编排：
 
 - `guides/`：认识 Feat 与设计原理
 - `building/`：从第一个接口到完整业务应用
@@ -58,7 +59,7 @@ pages/
 - `client/`：Feat Core 客户端
 - `appendix/`：附录
 
-新增页面时，按同目录页面的写法添加 frontmatter，至少包含 `title`、`description`，并设置合适的 `sidebar.order`。
+新增页面时，按同目录页面的写法添加 frontmatter，至少包含 `title`、`description`，并在 `sidebar.mjs` 中为该页面设置唯一的导航入口。阅读顺序由该文件决定，其他学习路径通过正文链接复用页面。运行 `npm run check:docs` 检查遗漏、重复和无效路径。
 
 ## 文档维护约定
 
