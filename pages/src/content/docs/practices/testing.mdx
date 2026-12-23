@@ -7,6 +7,8 @@ sidebar:
 
 纯业务逻辑用普通单元测试。路由、参数绑定、拦截器和 AOT 装配用真实 HTTP 请求验证。先选一个目标，两个示例可以独立运行。
 
+验证完整业务流程时，参见[任务应用黑盒测试](/feat/building/task-app/)。它使用两个独立的 Cookie 容器检查越权操作，并在进程重启后再次读取数据库。
+
 ## 准备 JUnit 5
 
 在 [Core](/feat/server/) 或 [Cloud](/feat/cloud/) 工程中，把下面的依赖加入 `pom.xml` 的 `dependencies`。若项目尚未配置支持 JUnit 5 的测试插件，在 `build/plugins` 中加入第二段。
@@ -98,3 +100,4 @@ public class CloudApiTest {
 | Cloud 路由缺失 | 检查 [AOT 生成文件](/feat/cloud/runtime/)。使用测试环境时，先把 `feat-test.yml` 放入主工程的 `src/main/resources`，再执行 `mvn clean test -Dfeat.profiles.active=test` |
 | 5 秒后超时 | 检查[异步处理](/feat/server/async/)的成功和异常分支。限时等待不会自动取消请求 |
 | HTTP 200 但业务失败 | 同时断言响应中的业务码、数据和错误信息。为缺参、非法路径参数、鉴权短路分别添加用例 |
+

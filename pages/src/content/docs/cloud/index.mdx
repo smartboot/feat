@@ -91,6 +91,15 @@ Feat Router:
 http://0.0.0.0:8080/
 ```
 
+### 不使用 IDE 时启动
+
+在应用目录执行下列 Bash 命令。先完成上面的编译，再生成运行期依赖路径。保持进程运行，另开终端验证，结束时按 Ctrl+C。
+
+```bash
+mvn dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/cp.txt
+java -cp "target/classes:$(cat target/cp.txt)" com.example.tasks.Bootstrap
+```
+
 ## 4. 验证响应
 
 执行：

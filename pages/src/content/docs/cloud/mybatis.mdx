@@ -316,8 +316,13 @@ public class TxTemplate {
 
 也不要在事务回调内部捕获异常、打印后返回一个普通失败值。异常被吞掉后，模板无法知道业务操作失败，代码仍可能走到 `commit()`。需要转换业务错误时，应让异常穿出事务边界，再在更外层处理。
 
+## 从单用户迁移到多用户
+
+本页的 SQL 只按任务 ID 定位记录。接入登录后，列表、详情、更新和删除都需要限定用户。更新语句可使用 `WHERE owner_id = #{owner} AND id = #{id}`，用户标识由服务端从会话取得。更新行数为 0 时返回业务失败。新增列时，`CREATE TABLE IF NOT EXISTS` 不会修改已有表。详见[双用户任务示例](/feat/building/task-app/)。
+
 ## 验证回滚
 
 在本地测试中，用新 ID 调用 `createAndUpdate`，在 `insert` 后、`commit` 前模拟异常。让异常离开事务方法，再通过独立会话按 ID 查询，预期查不到该记录。撤销模拟异常后重试，预期读到已完成的任务。回滚数据库不会自动恢复 Java 对象字段，重试时重新创建任务对象。
 
 接下来可以阅读[业务缓存](/feat/cloud/cache/)、[Session 与请求状态](/feat/cloud/session/)和[部署与交付](/feat/cloud/deployment/)。
+

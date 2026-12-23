@@ -52,6 +52,8 @@ for (const [route, artifact] of Object.entries({server: 'feat-core', client: 'fe
   check(pom.includes('<artifactId>' + artifact + '</artifactId><version>' + version + '</version>'),
     route + ': expected ' + artifact + ' ' + version)
 }
+const sample = read('examples/task-app/pom.xml')
+check(sample.includes('<feat.version>' + version + '</feat.version>'), 'task-app: check published Feat version')
 const cloud = page('cloud')
 check(cloud.includes('<feat.version>' + version + '</feat.version>'), 'cloud: expected ' + version)
 for (const artifact of ['feat-cloud', 'feat-cloud-starter']) {

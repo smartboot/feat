@@ -210,7 +210,9 @@ Controller 只负责请求绑定和响应包装，业务操作留在 Service。�
 
 ## 启动应用
 
-最后创建启动类：
+沿用快速开始时，保留已有的 `com.example.tasks.Bootstrap` 即可。这样 `/hello` 和 `/tasks` 可以共存，[CloudApiTest](/feat/practices/testing/) 仍能验证原来的路由。
+
+只有从空项目开始、无需 `/hello` 时，才创建下面的启动类。两个同名类不能同时放入工程。
 
 ```java title="Bootstrap.java"
 package com.example.tasks;
@@ -311,3 +313,4 @@ curl -i -X POST http://localhost:8080/tasks \
 5. 最后阅读 [部署与交付](/feat/cloud/deployment/)和[安全实践](/feat/practices/security/)，准备交付。
 
 如果你希望先理解刚才这些注解为什么能在运行时直接工作，可以回到[编译期工作模型](/feat/cloud/runtime/)。它解释了编译期如何把注解和配置转成运行时服务。
+

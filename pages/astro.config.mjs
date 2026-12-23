@@ -130,10 +130,21 @@ export default defineConfig({
                 },
                 {
                     label: '开始使用',
+                    badge: '开发者',
                     items: [
                         {label: 'Feat Cloud 快速开始', link: '/cloud/'},
                         {label: 'Feat Core 服务端', link: '/server/'},
                         {label: 'Feat AI', link: '/ai/'},
+                    ],
+                },
+                {
+                    label: 'AI 编程资料',
+                    badge: 'AI 专用',
+                    collapsed: true,
+                    items: [
+                        {label: '按专题检索 · llms.txt', link: 'https://smartboot.tech/feat/llms.txt'},
+                        {label: '全量文档 · llms-full.txt', link: 'https://smartboot.tech/feat/llms-full.txt'},
+                        {label: '应用约定 · AGENTS.md', link: 'https://smartboot.tech/feat/feat-cloud-AGENTS.md'},
                     ],
                 },
                 {

@@ -11,6 +11,10 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 Session 适合保存用户标识、向导进度等少量可重建的字符串状态。订单和审计记录应持久化。共享 Session 不会自动共享应用自定义的 Token 或[业务缓存](/feat/cloud/cache/)。
 
+## 登录后如何验证任务归属
+
+[任务应用验收](/feat/building/task-app/)使用两个独立的 Cookie 容器。登录后把用户标识写入会话，每次访问任务时从会话读取。测试时让另一个用户拿着同一任务 ID 发起修改和删除，再由原用户检查数据未变。只检查登录成功或列表为空会漏掉按 ID 越权的情况。
+
 ## 基本用法
 
 ### 在 Controller 中读写会话
@@ -109,3 +113,4 @@ rm -f "$jar"
 ### 会话 API 的边界
 
 `put` 和 `get` 读写字符串，`getSessionId()` 返回会话标识，`setTimeout(1800)` 设置当前会话超时。Redis 会话的读写会刷新服务端过期时间。浏览器 Cookie 有独立的有效期，排查掉线时需要同时检查两端。
+

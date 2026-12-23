@@ -1,0 +1,58 @@
+---
+title: 任务管理应用验收
+description: 用一个独立 Maven 工程验证 Feat Cloud 登录、任务增删改查、用户隔离与 H2 重启持久化。
+sidebar:
+  order: 1.5
+  badge: 人机共用
+---
+
+在[独立示例工程](https://github.com/smartboot/feat/tree/master/pages/examples/task-app)中运行一条命令，即可用两个账号测试同一个任务。工程使用已发布的 Feat Cloud、MyBatis 和 H2，不需要构建框架、启动 IDE 或安装数据库服务。
+
+## 运行自动验收
+
+准备 JDK 17、Maven、Python 3.9+ 和空闲端口 `18089`。首次运行需要从 Maven 仓库下载依赖。已下载示例目录时直接执行最后一条命令。
+
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/smartboot/feat.git feat-example
+cd feat-example
+git sparse-checkout set pages/examples/task-app
+cd pages/examples/task-app
+python3 verify.py
+```
+
+脚本执行 Maven 编译，生成运行期 classpath，使用临时目录启动 Java 进程。测试中途重启一次，结束时关闭服务并删除临时数据库。先确认 Maven 输出 `BUILD SUCCESS`，再确认 Python 输出 `OK`。任一请求超时或断言失败都会导致非零退出。
+
+## 读懂 20 次 HTTP 请求
+
+每行依次输出方法、路径、HTTP 状态和业务结果。例如 `GET /tasks 401 False` 表示未登录请求被拒绝，符合本例预期。
+
+| 场景 | 预期结果 |
+|---|---|
+| 匿名访问、密码错误、退出后再次访问 | HTTP 401，`success=false` |
+| Alice 和 Bob 分别登录 | 使用独立 Cookie 容器，两人都能建立会话 |
+| Alice 提交空白标题 | HTTP 200，`success=false`，后续列表不含该任务 |
+| Alice 创建任务并在正文伪造 Bob 的归属 | Alice 列表只有这条任务，Bob 列表为空 |
+| Bob 知道任务 ID，尝试查询、修改和删除 | 三次均为 HTTP 200、`success=false`，Alice 再查时原记录不变 |
+| Alice 更新后退出，重启服务并重新登录 | 用返回的 ID 查到标题 `done` 和 `completed=true` |
+| Alice 删除后再查 | 详情查询失败，列表为空 |
+
+状态码与响应体是本例的接口约定。只断言 HTTP 200 会把业务拒绝误判为成功。详见 [RestResult 与响应](/feat/cloud/http/)。
+
+## 对照工程阅读
+
+| 文件 | 需要确认的行为 |
+|---|---|
+| `TaskController.java` | 登录后把用户名写入 [Session](/feat/cloud/session/)，每个任务接口从会话获取用户，退出时调用 `invalidate()` |
+| `mapper/TaskMapper.java` | 插入时单独传入归属；列表按用户筛选；查询、更新和删除同时限定 `owner_id` 与 `id` |
+| `mybatis/ddl/schema.sql` | 建表保留已有数据。与[单用户教程](/feat/cloud/mybatis/)相比多了必填列 `owner_id`，旧表需要单独迁移 |
+| `verify.py` | 两个 Cookie 容器模拟两个用户，两次启动共享同一工作目录。重启后重新登录，区分任务持久化与会话持久化 |
+
+本例为本地 API 练习，使用 `alice`、`bob` 两个固定身份，测试脚本通过环境变量提供临时随机密码。数据库只保存任务。账号注册、密码存储、浏览器安全策略和生产部署不在验收范围内。
+
+## 让 AI 复现
+
+把下面的任务交给编程助手，先不给示例实现。完成后用上表对照验收，记录第一次失败的命令和原因。
+
+> 仅查阅 Feat 官网教程，从空 Maven 工程创建双用户任务 API。实现登录、退出、任务增删改查和按用户隔离。使用 H2 文件库。写一个无需 IDE 的测试，在同一工作目录重启进程后验证数据。分别报告编译、HTTP 断言和持久化验证结果。
+
+[查看自动验收记录](https://github.com/smartboot/feat/actions/workflows/docs-task-app.yml)
