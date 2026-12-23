@@ -1,0 +1,28 @@
+name: Notes blind evaluation
+on:
+  push:
+    branches: [docs/notes-blind-d43efb7]
+permissions:
+  contents: read
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [alpha, beta]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            blind/${{ matrix.app }}
+            blind/check.py
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: python3 ../check.py
+        working-directory: blind/${{ matrix.app }}

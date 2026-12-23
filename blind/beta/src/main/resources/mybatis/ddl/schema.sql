@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS personal_note (
+    id VARCHAR(36) PRIMARY KEY,
+    owner_id VARCHAR(32) NOT NULL,
+    title VARCHAR NOT NULL
+);

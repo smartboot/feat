@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS notes (
+    id VARCHAR(36) PRIMARY KEY,
+    owner_name VARCHAR(16) NOT NULL,
+    title VARCHAR NOT NULL
+);
