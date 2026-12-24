@@ -42,7 +42,7 @@ npm run preview
 ```
 
 - `npm run check:docs` 使用 Node 24 读取仓库中的文档与两份 AGENTS 文件，无需安装依赖。检查标题、站内页面链接、最新正式版与入门依赖、Cloud 示例和测试响应、AI 模型环境变量以及常见状态码误用。
-- `npm run build` 先执行上述检查，构建后再检查 `dist/llms.txt` 的专题链接、各专题及 `llms-full.txt` 的页面标题覆盖、应用模板与发布文件是否一致。任一检查失败都会阻止本次 Pages 部署。
+- `npm run build` 构建后执行 `node scripts/check-docs.mjs --dist`。检查专题覆盖、原始代码块、标题、页面噪声、精简版和应用模板。任一检查失败都会阻止 Pages 部署。
 - 新页面使用唯一、单行的标题。新增目录时在 `astro.config.mjs` 的 `customSets` 中加入对应专题。发布新版时将版本历史首个正式版本与四个快速开始一起更新。
 - 这些检查针对文档结构和示例片段，不编译 Java，也不检查外站、锚点或运行时行为。示例变更仍需按对应章节执行验证。
 
@@ -90,7 +90,9 @@ pages/
 - 解释行为时，区分 Feat Core 与 Feat Cloud，不要把两套编程模型混为一谈。
 - 新发现的文档缺口登记到仓库根目录的 `pages/DOCS_GAPS.md`；全量审查结论记录在 `pages/DOCS_REVIEW.md`。
 - 页面内容尽量保持 Markdown/PDF 友好，避免为了网页交互而引入不必要的复杂组件。
-- `starlight-llms-txt` 会从文档内容生成面向 AI 工具的索引文件；新增、移动或重命名页面后，应检查构建产物中的 `llms.txt` 与 `llms-full.txt`。
+- AI 文本路由直接读取 Astro docs 集合，专题规则和精简版选材见 `scripts/ai-docs.mjs`。不从页面 HTML 反推代码。新增 MDX 组件时保留有意义的正文，展示标签只在代码围栏外清理。
+- 每个专题和 `llms-full.txt` 按来源 URL 逐页对照 MDX。围栏的语言、文件名、顺序、内容和重复次数均须一致，包括折叠、缩进及波浪线围栏。
+- `llms-small.txt` 选取 Cloud、Core 服务端和 AI 三份完整快速开始及常见约束。默认上限 32 KiB，超出时先检查选材，禁止截断代码。新专题上线时保留旧链接，检查 `llms.txt` 指向的实际文件。
 - 面向 Feat Cloud 业务项目的 AI 编程指南位于 `building/ai-coding-guide.mdx`；可复制的项目级 `AGENTS.md` 模板位于 `public/feat-cloud-AGENTS.md`。注意它与仓库根目录供框架贡献者使用的 `AGENTS.md` 不是同一份文件。
 
 ## 部署

@@ -5,13 +5,24 @@ import starlight from '@astrojs/starlight';
 import starlightImageZoomPlugin from "starlight-image-zoom";
 import starlightScrollToTop from 'starlight-scroll-to-top';
 import mermaid from 'astro-mermaid';
-import starlightLlmsTxt from 'starlight-llms-txt';
+import { fileURLToPath } from 'node:url';
 
 export default defineConfig({
     site: 'https://smartboot.tech/',
     base: '/feat',
     trailingSlash: "always",
     integrations: [
+        {
+            name: 'feat-ai-docs',
+            hooks: {
+                'astro:config:setup'({ injectRoute }) {
+                    for (const file of ['llms', 'llms-small', 'llms-full']) {
+                        injectRoute({ pattern: '/' + file + '.txt', entrypoint: fileURLToPath(new URL('./src/ai-docs.js', import.meta.url)) });
+                    }
+                    injectRoute({ pattern: '/_llms-txt/[slug].txt', entrypoint: fileURLToPath(new URL('./src/ai-topic.js', import.meta.url)) });
+                }
+            }
+        },
         mermaid({ theme: 'forest', autoTheme: true }),
         starlight({
             title: 'FEAT',
@@ -52,67 +63,6 @@ export default defineConfig({
                 {icon: 'seti:git', label: 'Gitee', href: 'https://gitee.com/smartboot/feat'}
             ],
             plugins: [
-                starlightLlmsTxt({
-                    description: 'Feat Java 开发文档。Core 与 AI 采用 Apache 2.0，企业使用 Cloud 需通过赞助获取 Feat Cloud License。',
-                    details: '先按任务选择下方专题。开发业务应用从 Feat Cloud 快速开始和应用模板入手。跨模块检索再读取 llms-full.txt，版本变更见版本历史。',
-                    optionalLinks: [
-                        { label: 'Cloud 应用 AGENTS.md 模板', url: 'https://smartboot.tech/feat/feat-cloud-AGENTS.md' },
-                        { label: '版本历史', url: 'https://smartboot.tech/feat/guides/version_history/' },
-                        { label: '授权说明', url: 'https://smartboot.tech/feat/sponsors/' },
-                    ],
-                    customSets: [
-                        {
-                            label: '理解 Feat',
-                            description: '架构分层、请求生命周期、线程模型、AOT 与技术选型',
-                            paths: ['architecture/**'],
-                        },
-                        {
-                            label: '认识 Feat',
-                            description: '入门路线、系统要求、版本与授权',
-                            paths: ['guides', 'guides/**', 'sponsors', 'sponsors.mdx'],
-                        },
-                        {
-                            label: '开始使用 Feat Cloud',
-                            description: '从 Cloud 快速开始，进入注解式业务应用开发',
-                            paths: ['cloud', 'cloud/index', 'cloud/index.mdx'],
-                        },
-                        {
-                            label: 'AI 辅助开发 Feat Cloud',
-                            description: '让 AI 编程助手依据官方知识生成、编译和验证 Feat Cloud 应用',
-                            paths: ['building/ai-coding-guide', 'building/ai-coding-guide.mdx'],
-                        },
-                        {
-                            label: '构建业务应用',
-                            description: '从第一个接口到完整业务案例',
-                            paths: ['building', 'building/**'],
-                        },
-                        {
-                            label: 'Feat Cloud 开发指南',
-                            description: 'Controller、Bean、配置、数据库与 Cloud 运行模型',
-                            paths: ['cloud', 'cloud/**'],
-                        },
-                        {
-                            label: '生产实践',
-                            description: '迁移、安全、部署、性能、测试与故障排查',
-                            paths: ['practices/**'],
-                        },
-                        {
-                            label: 'Feat AI',
-                            description: '模型、Embedding、Agent 与工具协作能力',
-                            paths: ['ai', 'ai/**'],
-                        },
-                        {
-                            label: 'Feat Core',
-                            description: 'HTTP Server、HTTP Client 与底层网络能力',
-                            paths: ['server', 'server/**', 'client', 'client/**'],
-                        },
-                        {
-                            label: '技术参考',
-                            description: '注解、配置项、API 使用限制、HTTP 常量与性能测试',
-                            paths: ['reference/**', 'appendix/**', 'server/http-constants', 'server/http-constants.mdx'],
-                        },
-                    ],
-                }),
                 starlightImageZoomPlugin(),
                 starlightScrollToTop({
                     tooltipText: '回到顶部',

@@ -1,3 +1,4 @@
+import { checkExports } from './check-ai-docs.mjs'
 import { sidebar } from '../sidebar.mjs'
 // Run from pages/ with Node 24. No network or installed packages required.
 import { globSync, readFileSync } from 'node:fs'
@@ -119,55 +120,8 @@ for (const route of ['ai', 'ai/chat', 'ai/agent', 'ai/memory', 'ai/mcp-tools']) 
 }
 
 if (process.argv.includes('--dist')) {
-  const index = read('dist/llms.txt')
-  const full = read('dist/llms-full.txt')
-  // The Markdown exporter may repeat blank lines inside code fences.
-  const compact = text => text.replace(/\n+/g, '\n')
-  const exported = compact(full)
-  check(full.includes('hello Feat Cloud') && full.includes('DEMO_MODEL'), 'llms-full.txt: missing example content')
-  for (const { source, path } of docs.values()) {
-    for (const [, example] of source.matchAll(/<details[^>]*>([\s\S]*?)<\/details>/g)) {
-      for (const [, , code] of example.matchAll(/^(```|~~~)[^\n]*\n([\s\S]*?)\n\1[ \t]*$/gm)) {
-        check(exported.includes(compact(code)), path + ': collapsed example incomplete in llms-full.txt')
-      }
-    }
-  }
-  const headings = new Set(full.split('\n').filter(line => line.startsWith('# ')))
-  for (const { title, path } of docs.values()) {
-    check(headings.has('# ' + title), path + ': missing from llms-full.txt')
-  }
-  for (const token of ['llms-full.txt', 'feat-cloud-AGENTS.md', 'Feat Cloud License']) {
-    check(index.includes(token), 'llms.txt: missing ' + token)
-  }
+  checkExports(docs, read, check)
   check(read('dist/feat-cloud-AGENTS.md') === read(agents[1]), 'published application template differs')
-  const covered = new Set()
-  const sets = [...index.matchAll(/\[([^\]]+)\]\(([^)]*\/_llms-txt\/[^)]+\.txt)\)/g)]
-  for (const label of ['开始使用 Feat Cloud', 'AI 辅助开发 Feat Cloud', '技术参考', '理解 Feat']) {
-    check(sets.some(([_, name]) => name === label), 'llms.txt: missing ' + label)
-  }
-  for (const [, label, href] of sets) {
-    const url = new URL(href)
-    check(url.href.startsWith('https://smartboot.tech/feat/_llms-txt/'), 'unexpected set URL: ' + href)
-    const file = decodeURIComponent(url.pathname).replace(/^\/feat\//, 'dist/')
-    const content = read(file)
-    const names = content.split('\n').filter(line => line.startsWith('# ')).map(line => line.slice(2))
-    check(names.some(name => titles.has(name)), label + ': empty topic')
-    if (label === '理解 Feat') {
-      for (const [route, doc] of docs) {
-        if (route.startsWith('architecture/')) check(names.includes(doc.title), label + ': missing ' + route)
-      }
-    }
-    if (label === '技术参考') {
-      for (const key of ['@RequestMapping', 'server.session.store-type', 'setHttpStatus']) {
-        check(content.includes(key) && full.includes(key), 'Missing reference content: ' + key)
-      }
-    }
-    for (const name of names) covered.add(name)
-    if (label === '开始使用 Feat Cloud') check(names.includes(docs.get('cloud').title), label + ': missing Cloud')
-    if (label === 'AI 辅助开发 Feat Cloud') check(names.includes(docs.get('building/ai-coding-guide').title), label + ': missing AI guide')
-  }
-  for (const title of titles) check(covered.has(title), 'No topic includes ' + title)
-  console.log('Checked ' + sets.length + ' topic files')
 }
 if (failures.length) {
   console.error(failures.join('\n'))
