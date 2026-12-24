@@ -21,10 +21,7 @@ export DEMO_MCP_URL='http://127.0.0.1:8080/mcp'
 
 ## 工具发现与分页
 
-下面的程序有两种用法。无参数时打印协议版本和所有工具名；传入工具名与任务时，只向模型开放选中的工具。
-
-<details>
-<summary>McpAgentDemo.java · 分页发现和按需注册工具</summary>
+先不传参数，核对协议版本和完整工具列表。再传入工具名与任务，只向模型开放选中的工具。
 
 ```java title="McpAgentDemo.java"
 import tech.smartboot.feat.ai.FeatAI;
@@ -97,8 +94,6 @@ public class McpAgentDemo {
     }
 }
 ```
-
-</details>
 
 运行 `McpAgentDemo.main()`。如果只看到协商版本，检查服务端是否暴露工具和当前身份的可见范围。`initialize()` 和 `listTools(...)` 会同步等待结果，避免在 I/O 线程上执行。
 

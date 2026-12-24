@@ -6,16 +6,13 @@ sidebar:
     order: 3
 ---
 
-需要双向收发消息时使用 WebSocket。只接收服务端推送可用 [SSE](/feat/client/sse_client/)。
+用 WebSocket 验证双向收发。只需服务端推送时可选 [SSE](/feat/client/sse_client/)。
 
 ## 本地验证
 
 按[快速开始](/feat/client/)引入 `feat-core`。启动回声服务端，再单独运行客户端。若 8080 已被其他示例占用，先停止对应服务，或同时修改两端端口。
 
 ### 回声服务端
-
-<details>
-<summary>EchoWebSocketServer.java · 本地回声服务端</summary>
 
 ```java title="EchoWebSocketServer.java"
 import tech.smartboot.feat.Feat;
@@ -39,14 +36,9 @@ public class EchoWebSocketServer {
 }
 ```
 
-</details>
-
 ### 客户端
 
 **等 `onOpen` 触发后再发送消息。** `connect()` 返回时，HTTP 协议升级可能仍在进行。
-
-<details>
-<summary>EchoClient.java · 握手、发送和接收消息</summary>
 
 ```java title="EchoClient.java"
 import tech.smartboot.feat.core.client.WebSocketClient;
@@ -94,8 +86,6 @@ public class EchoClient {
     }
 }
 ```
-
-</details>
 
 客户端应打印 `Echo: hello` 并关闭连接。主线程最多等待首条回声 5 秒。若超时，检查服务端是否收到 `hello`，以及响应是否调用了 `sendTextMessage`。
 

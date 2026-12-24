@@ -14,7 +14,7 @@ sidebar:
 
 ## 创建 Router
 
-在 [Core 快速开始](/feat/server/) 的项目中运行下面的类。先停止占用 8080 端口的示例服务。
+沿用 [Core 快速开始](/feat/server/)工程，先释放 8080 端口。
 
 ```java title="RouterQuickStart.java"
 import tech.smartboot.feat.Feat;
@@ -40,7 +40,7 @@ public class RouterQuickStart {
 
 ## 注册路由
 
-状态码使用 [HTTP 常量](/feat/server/http-constants/)，先导入 `tech.smartboot.feat.core.common.HttpStatus`。`setHttpStatus` 没有单参数 `int` 重载。
+导入 [HttpStatus](/feat/server/http-constants/)（`tech.smartboot.feat.core.common.HttpStatus`）。`setHttpStatus` 不接受单个 `int`。
 
 以下片段放在 `listen` 之前。同一路径可以按方法分发，也可以让多个方法共用处理器。
 

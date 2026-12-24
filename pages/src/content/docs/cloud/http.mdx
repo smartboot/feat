@@ -37,7 +37,7 @@ public class UserController {
 }
 ```
 
-执行 `mvn clean compile`，启动应用。以下命令在同一 Bash 终端执行，行尾注释为预期正文。
+在快速开始工程运行 `mvn clean compile exec:exec`。另开 Bash 终端依次执行，行尾注释为预期正文。
 
 ```bash
 base=http://localhost:8080/users
@@ -233,7 +233,7 @@ public RestResult<User> getUser(@PathParam("username") String username) {
 
 ## 按需使用运行时能力
 
-日常接口通常只需要请求绑定和返回值。当业务确实需要访问完整请求或控制响应行为时，再使用运行时能力。
+需要完整请求或直接控制响应时，使用以下运行时对象。
 
 ### 访问 Context
 

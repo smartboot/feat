@@ -9,7 +9,7 @@ sidebar:
 
 ## 检查构建环境
 
-本教程以 JDK 8+、Maven 3.6+ 为基础。项目额外引入的库或构建插件可能要求更高版本，例如 [MyBatis 示例](/feat/cloud/mybatis/) 使用 JDK 17。
+基础环境为 JDK 8+、Maven 3.6+。跟随 [Cloud 快速开始](/feat/cloud/)和 [MyBatis 实战](/feat/cloud/mybatis/)时推荐 JDK 17、Maven 3.6.3+。
 
 ```bash
 java -version
@@ -17,7 +17,7 @@ javac -version
 mvn -v
 ```
 
-`java` 能启动并不代表编译器可用。找不到 `javac` 时检查 JDK 和 `PATH`。若命令行和 IDE 构建结果不同，对照 `mvn -v` 的 Java 版本和安装目录，检查 `JAVA_HOME` 与 IDE 的 Maven 运行 JDK。
+缺少 `javac` 时检查完整 JDK 和 `PATH`。IDE 与命令行构建结果不一致时，对照 `mvn -v`、`JAVA_HOME` 和 IDE 的 Maven 运行 JDK。
 
 ## 选择第一个验证目标
 
@@ -33,3 +33,4 @@ Core 和 Cloud 示例都可直接运行 `main()`，无需外置 Servlet 容器�
 ## 部署环境
 
 先用与应用字节码和依赖兼容的 Java 运行时验证 [Core 打包](/feat/practices/deploy-core/) 或 [Cloud 部署](/feat/cloud/deployment/)。只有计划构建 Native Image 时才需要额外准备原生构建工具。
+

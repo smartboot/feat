@@ -61,11 +61,14 @@ public class HttpsDemo {
 
 ## 验证与排错
 
-在生成证书的目录中执行以下命令，预期返回 200 和 `Hello HTTPS`。这里用 `--cacert` 为本次请求指定信任的测试证书。
+在证书目录用 `--cacert` 信任本次测试证书，预期返回 200 和 `Hello HTTPS`。
 
 ```sh
 curl -i --cacert localhost.pem https://127.0.0.1:8443/
 ```
+
+<details>
+<summary>排查证书与连接问题</summary>
 
 | 现象 | 排查顺序 |
 | --- | --- |
@@ -74,6 +77,8 @@ curl -i --cacert localhost.pem https://127.0.0.1:8443/
 | 证书不受信任 | 本地确认 `--cacert` 指向当前证书。部署时检查证书链与客户端信任库 |
 | 主机名不匹配 | 检查访问域名或 IP 是否列在证书的 Subject Alternative Name 中 |
 | HTTPS 成功但仍使用 HTTP/1.1 | 检查 ALPN 与 HTTP/2 处理器，见[协议升级](/feat/server/upgrade/) |
+
+</details>
 
 ## SSL 插件配置
 

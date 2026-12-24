@@ -70,7 +70,7 @@ public class ProfileController {
 }
 ```
 
-运行 `mvn clean compile` 并启动应用，执行 `curl http://localhost:8080/profiles/alice`。响应中的 `data` 应为 `User alice`。
+在快速开始工程运行 `mvn clean compile exec:exec`。另开终端执行 `curl http://localhost:8080/profiles/alice`，确认 `data` 为 `User alice`。
 
 若启动时报找不到 Bean，先核对字段名和注册名。把字段改为 `service` 后，查找名称也变成 `service`。可在类上用 `@Bean("service")` 对齐名称，并同步修改 setter 名称。setter 参数类型应与字段类型一致。
 
@@ -83,9 +83,6 @@ app:
   name: demo
   max-users: 100
 ```
-
-<details>
-<summary>AppConfig.java · 读取配置及默认值</summary>
 
 ```java title="AppConfig.java"
 import tech.smartboot.feat.cloud.annotation.Bean;
@@ -118,8 +115,6 @@ public class AppConfig {
 }
 ```
 
-</details>
-
 `@Value("app.name")` 缺少 `${}`，编译会失败。`${app.name}` 查合并后的 YAML，值本身是完整占位符时才按[外部配置规则](/feat/cloud/options/)解析。
 
 生成赋值时必须有同名、同类型 setter，不会回退到反射。缺少配置且没有默认值时跳过赋值和 setter 检查，保留字段初值。
@@ -135,9 +130,6 @@ public class AppConfig {
 ### 初始化和销毁
 
 如果 Bean 创建后需要建立连接、预热缓存或检查依赖，可以使用 `@PostConstruct`。应用关闭时需要释放资源，则使用 `@PreDestroy`。
-
-<details>
-<summary>ClientHolder.java · 初始化与销毁回调</summary>
 
 ```java title="ClientHolder.java"
 import tech.smartboot.feat.cloud.annotation.Bean;
@@ -158,8 +150,6 @@ public class ClientHolder {
     }
 }
 ```
-
-</details>
 
 构造器执行时还不能使用注入字段。需要依赖对象的初始化放在 `@PostConstruct` 中。完整阶段顺序见 [AOT 工作模型](/feat/cloud/runtime/)。
 

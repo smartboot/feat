@@ -7,7 +7,7 @@ sidebar:
 
 import { Aside, TabItem, Tabs } from '@astrojs/starlight/components';
 
-Feat 没有提供"一键安全"的开关，但把安全所需的原语都放在了正确的位置。这一页按请求进入的顺序，逐层说明每个原语解决什么问题、怎么用、边界在哪。
+按请求路径配置防护。WAF 在解析阶段筛选请求，业务权限仍由应用校验。
 
 | 层 | 能力 | 解决的问题 |
 |---|---|---|
@@ -147,3 +147,4 @@ Feat 对错误响应的处理是统一的：处理器抛出的 `HttpException`�
 
 - 静态资源的安全配置细节：[静态资源服务](/feat/practices/static-files/)
 - 生产环境的日志与排查手段：[日志与可观测性](/feat/practices/logging/)
+

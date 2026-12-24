@@ -9,9 +9,7 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
 
-缓存适合重复读取、允许短暂过期且能从数据库重建的数据。库存扣减、权限判断和写入前的存在性检查应读取权威数据。
-
-Feat Cloud 没有内置 `@Cacheable`。下面以[双用户任务应用](/feat/building/task-app/)为例，说明在业务层增加缓存时需要验证的行为。示例工程本身直接查询数据库。
+Feat Cloud 没有内置 `@Cacheable`。[双用户任务应用](/feat/building/task-app/)直接查库。若增加业务缓存，只缓存允许短暂过期、可从数据库重建的数据。库存扣减、权限判断和写入前的存在性检查仍查权威数据。
 
 ## 设计缓存键
 

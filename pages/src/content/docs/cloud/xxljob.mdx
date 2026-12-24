@@ -12,7 +12,7 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-目标是在 Admin 中手动执行一次任务，在执行器控制台看到 `execute first job`。已有 [Cloud 工程](/feat/cloud/)可从依赖开始，使用[仓库示例](https://github.com/smartboot/feat/tree/master/demo/xxljob)可直接跳到本页的“跑起来验证”。
+在 Admin 触发一次任务，确认执行器输出 `execute first job`。沿用 [Cloud 工程](/feat/cloud/)时从依赖开始。使用[仓库示例](https://github.com/smartboot/feat/tree/master/demo/xxljob)可[直接验证](#跑起来验证)。
 
 | 地址 | 谁连接谁 | 用途 |
 |---|---|---|
@@ -65,14 +65,9 @@ xxl:
 
 ## 写代码
 
-整个集成只需要四个类：一个配置对象收拢 YAML 参数，两个任务处理器执行业务逻辑，一个启动类把它们串起来。
-
 ### 配置对象
 
 `XxlJobConfig` 把 YAML 里的值收拢到一个 Bean 里，启动类只需要注入这一个对象，不用面对十几个散落的 `@Value` 字段。
-
-<details>
-<summary>XxlJobConfig.java · 绑定执行器配置</summary>
 
 ```java title="XxlJobConfig.java"
 package tech.smartboot.feat.xxljob;
@@ -137,8 +132,6 @@ public class XxlJobConfig {
 }
 ```
 
-</details>
-
 ### 任务处理器
 
 任务处理器继承 `IJobHandler`，重写 `execute()`。Feat Cloud 用 `@Bean` 把它们注册进容器，启动时再手动挂到执行器上。
@@ -182,9 +175,6 @@ public class SecondJobHandler extends IJobHandler {
 ### 启动类
 ![](./img/xxljob_3.png)
 `Bootstrap` 负责执行器的完整生命周期：启动时创建 `XxlJobSimpleExecutor`、设置参数、注册任务处理器、启动服务；停机时销毁执行器，断开与 Admin 的心跳。
-
-<details>
-<summary>Bootstrap.java · 启动和关闭执行器</summary>
 
 ```java title="Bootstrap.java"
 package tech.smartboot.feat.xxljob;
@@ -248,11 +238,9 @@ public class Bootstrap {
 }
 ```
 
-</details>
-
 这里用了 `XxlJobSimpleExecutor` 而不是 `XxlJobSpringExecutor`，因为后者依赖 Spring 的 `ApplicationContext` 做自动扫描，Feat Cloud 没有 Spring 容器，只能手动设置参数并启动。
 
-`registryJobHandler` 里硬编码的字符串 `"feat-first-handler"` 和 `"feat-second-handler"` 是 Admin 配置任务时填写的 `JobHandler` 名称，两边必须一致，否则 Admin 触发任务时执行器找不到对应的处理器。
+Admin 的 JobHandler 必须与 `registryJobHandler` 注册的名称完全一致：`feat-first-handler` 或 `feat-second-handler`。
 
 ## 跑起来验证
 ![](./img/xxljob_4.png)
@@ -266,10 +254,13 @@ docker compose ps
 
 1. 等待数据库和 Admin 就绪，打开 [Admin](http://localhost:8080) 并登录。若修改了 `.env` 的 `XXL_JOB_ADMIN_PORT`，同步更新 `xxl.job.admin.addresses`。
 2. 在“执行器管理”新增或检查执行器，AppName 填 `feat-executor`，注册方式选自动注册。显示名称可以自定。
-3. 在同一个 `demo/xxljob` 目录运行 `mvn clean compile`，用 IDE 启动 `tech.smartboot.feat.xxljob.Bootstrap.main()`。确认 Admin 能看到在线地址。
+3. 在执行器工程根目录（仓库示例为 `demo/xxljob`）运行 `mvn clean compile`，用 IDE 启动 `tech.smartboot.feat.xxljob.Bootstrap.main()`。确认 Admin 能看到在线地址。
 4. 在“任务管理”选择该执行器，使用 BEAN 模式，JobHandler 填 `feat-first-handler`，先不启用周期调度。保存后点“执行一次”，同时检查调度日志和控制台的 `execute first job`。换成 `feat-second-handler` 再执行，应看到 `execute second job`。
 
 ### 按现象排查
+
+<details>
+<summary>执行器离线、调度失败与日志排查</summary>
 
 | 现象 | 检查项 |
 |---|---|
@@ -279,6 +270,8 @@ docker compose ps
 | 找不到处理器 | 比对 JobHandler 和 `registryJobHandler` 的第一个参数，区分大小写，不要填写 Bean 名 |
 
 结束本地验证后先停止 Java 进程，再在示例目录执行 `docker compose stop`。
+
+</details>
 
 ## 生产检查
 

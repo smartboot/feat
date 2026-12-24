@@ -13,18 +13,15 @@ sidebar:
 
 ## Agent 与 ChatModel 的区别
 
-问答、摘要、翻译可直接使用 [ChatModel](/feat/ai/chat/)。需要模型选择工具、读取结果并决定下一步时，用 `FeatAI.agent(...)` 创建 ReAct Agent。
+普通问答用 [ChatModel](/feat/ai/chat/)。需要模型选择工具并根据结果继续决策时，用 `FeatAI.agent(...)` 创建 ReAct Agent。
 
-当前 `ReActAgent` 使用 `chatStream` 请求模型，从响应中解析动作和 JSON 参数，调用工具，把观察结果带入下一轮。先按[快速开始](/feat/ai/)设置环境变量，并验证[流式响应](/feat/ai/chat/)。普通对话成功还不能证明流式接口可用。
+`ReActAgent` 通过 `chatStream` 解析动作和 JSON 参数，把工具结果带入下一轮。按[快速开始](/feat/ai/)设置环境变量后，先验证[流式响应](/feat/ai/chat/)。
 
 ## 注册工具
 
 ### 自定义工具：查询任务状态
 
-下例只查询本地测试数据，无需数据库或第三方账号。把两个 Java 文件放在同一包中。先运行 `TaskStatusTool.main()`，验证参数和返回值，再运行 Agent。
-
-<details>
-<summary>TaskStatusTool.java · 先单独运行本地查询工具</summary>
+两个文件放在同一包。先运行 `TaskStatusTool.main()` 验证本地数据，无需数据库或第三方账号。
 
 ```java title="TaskStatusTool.java"
 import com.alibaba.fastjson2.JSONObject;
@@ -66,8 +63,6 @@ public class TaskStatusTool implements AgentTool {
     }
 }
 ```
-
-</details>
 
 第一次验证应打印 `task_status called` 和 `task 42: awaiting_review`。把 ID 换为字符串 `99` 应返回 `task not found`。Schema 用于描述输入，工具执行前仍要验证参数和调用权限。
 

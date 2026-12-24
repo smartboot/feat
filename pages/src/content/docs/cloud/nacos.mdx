@@ -12,13 +12,13 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 import { Aside } from '@astrojs/starlight/components';
 
-在 [Cloud 快速开始](/feat/cloud/)工程中加入 Nacos 客户端，或使用[仓库示例](https://github.com/smartboot/feat/tree/master/demo/nacos)。先启动本地 Nacos，以下示例默认连接 `127.0.0.1:8848`。配置中心和服务发现可分开验证。
+沿用 [Cloud 快速开始](/feat/cloud/)或[仓库示例](https://github.com/smartboot/feat/tree/master/demo/nacos)。启动本地 Nacos（`127.0.0.1:8848`），完成基础配置后按目标跳转。
 
 | 要验证的能力 | 单独运行的 main 类 | 本地检查地址 |
 |---|---|---|
-| 配置读取与更新 | `ConfigBootstrap` | `http://127.0.0.1:8081/nacos` |
-| 服务注册 | `RegisterBootstrap` | `http://127.0.0.1:8082/nacos/register` |
-| 实例变化 | `DiscoverBootstrap` | `http://127.0.0.1:8083/nacos/instances` |
+| [配置读取与更新](#配置中心接入) | `ConfigBootstrap` | `http://127.0.0.1:8081/nacos` |
+| [服务注册](#服务注册) | `RegisterBootstrap` | `http://127.0.0.1:8082/nacos/register` |
+| [实例变化](#服务发现) | `DiscoverBootstrap` | `http://127.0.0.1:8083/nacos/instances` |
 
 三个类放在 `src/main/java/tech/smartboot/feat/nacos/`。执行 `mvn clean compile` 后，在 IDE 中分别启动所需进程。每个入口通过 `setPackages` 按生成服务类名前缀筛选当前入口要加载的服务。
 
@@ -64,12 +64,13 @@ nacos:
 编译期按 `@Value` 的路径生成注入代码，应用启动时执行。
 
 <Aside type="tip">
-`@Value` 注入依赖字段对应的 setter 方法。字段叫 `serverAddr`，就得有 `setServerAddr(...)`；编译时找不到 setter 会直接报错。嵌套配置用 `nacos.config.dataId` 这种点号路径，自动映射到 `nacos` 下的 `config` 节点。具体规则可以回看 [Bean 与依赖注入](/feat/cloud/bean/) 里的「从配置注入值」。
+`@Value` 使用点号路径（如 `nacos.config.dataId`）。为每个字段提供[同名 setter](/feat/cloud/bean/)，如 `serverAddr` 对应 `setServerAddr(...)`，否则编译失败。
 </Aside>
 
 ### 按环境拆分 Nacos 连接
 
-本地开发连本机 Nacos，测试环境连测试集群，生产环境连生产集群。这是典型的 Profile 场景。
+<details>
+<summary>可选 · 通过 Profile 切换 Nacos 集群</summary>
 
 ```yaml title="feat-dev.yml"
 nacos:
@@ -94,14 +95,13 @@ java -Dfeat.profiles.active=prod -jar yourapp.jar
 
 已有环境配置时将下文的鉴权字段合并到同一个 `nacos` 节点。详见[启动配置与环境配置](/feat/cloud/options/)。
 
+</details>
+
 ## 配置中心接入
 
 先在目标命名空间发布纯文本配置，Data ID 为 `config1`，Group 为 `feat`，内容为 `demo-v1`。示例接口直接返回原文，只用于本地非敏感数据。
 
 `ConfigBootstrap` 负责连接、拉取初值、监听变化并提供查询接口。
-
-<details>
-<summary>ConfigBootstrap.java · 读取与监听配置</summary>
 
 ```java title="ConfigBootstrap.java"
 package tech.smartboot.feat.nacos;
@@ -196,8 +196,6 @@ public class ConfigBootstrap {
 }
 ```
 
-</details>
-
 `getConfigAndSignListener` 拉取初值并注册监听器。回调更新 `volatile` 字段，后续 HTTP 请求读取最新值。启动 `ConfigBootstrap` 后，下面的请求应返回 `demo-v1`。
 
 ```shell title="验证配置读取"
@@ -262,9 +260,6 @@ if (username != null && !username.isEmpty()) {
 ## 服务注册
 
 实例启动后把自己登记到 Nacos，消费者才能发现并调用。`RegisterBootstrap` 的结构和配置中心几乎一致，只是把 `ConfigService` 换成了 `NamingService`，把"拉取 + 监听"换成了"注册"。
-
-<details>
-<summary>RegisterBootstrap.java · 注册和注销实例</summary>
 
 ```java title="RegisterBootstrap.java"
 package tech.smartboot.feat.nacos;
@@ -344,8 +339,6 @@ public class RegisterBootstrap {
 }
 ```
 
-</details>
-
 `registerInstance` 发布配置中的地址。`nacos.register.port` 只用于注册，修改时同步修改 `listen(8082)`。停机时先显式注销同一实例，再关闭客户端。
 
 <Aside type="caution">
@@ -355,9 +348,6 @@ public class RegisterBootstrap {
 ## 服务发现
 
 消费者订阅服务，实例上下线时 Nacos 主动推送变更列表。`DiscoverBootstrap` 的监听模式和配置中心如出一辙——`subscribe` 注册回调，`NamingEvent` 里带最新实例列表。
-
-<details>
-<summary>DiscoverBootstrap.java · 订阅实例变化</summary>
 
 ```java title="DiscoverBootstrap.java"
 package tech.smartboot.feat.nacos;
@@ -450,8 +440,6 @@ public class DiscoverBootstrap {
     public void setNamingGroup(String namingGroup) { this.namingGroup = namingGroup; }
 }
 ```
-
-</details>
 
 ## 验证注册与发现
 

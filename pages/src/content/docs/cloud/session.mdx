@@ -23,9 +23,6 @@ Session 适合保存用户标识、向导进度等少量可重建的字符串状
 
 在[快速开始](/feat/cloud/)项目中添加以下类。声明 `Session` 参数后，Cloud 会传入当前请求的会话。
 
-<details>
-<summary>VisitController.java · 读写并清除会话</summary>
-
 ```java title="VisitController.java"
 package com.example.visit;
 
@@ -53,9 +50,7 @@ public class VisitController {
 }
 ```
 
-</details>
-
-执行 `mvn clean compile` 并启动应用。在同一个 Bash 终端依次执行：
+快速开始工程运行 `mvn clean compile exec:exec`。另开一个 Bash 终端，依次执行：
 
 ```bash
 base=http://127.0.0.1:8080

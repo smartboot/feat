@@ -11,11 +11,11 @@ sidebar:
   hidden: true
 ---
 
-先启动[服务端示例 HelloFeat](/feat/server/)，保持它运行。这里使用 Core 的根路径，不要把请求发给 Cloud 的 `/hello`。本例向 `http://localhost:8080/` 发送 GET 请求，预期控制台打印 `Hello Feat`。
+保持 [HelloFeat](/feat/server/) 运行。请求 Core 的 `http://localhost:8080/` 应打印 `Hello Feat`。Cloud 示例的路径是 `/hello`。
 
 ## 1. 添加依赖
 
-使用 JDK 8+。如果已在服务端示例项目中引入 `feat-core`，直接进入第 2 步。独立项目任选一种构建方式。
+使用 JDK 8+。已有 `feat-core` 依赖可跳到第 2 步，否则任选一种构建方式。
 
 ### Maven
 

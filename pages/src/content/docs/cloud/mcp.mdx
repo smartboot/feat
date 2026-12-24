@@ -9,9 +9,7 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
 
-MCP 为 AI 客户端提供了一种调用应用能力的标准方式。客户端可以发现工具、读取提示模板和资源，再按协议调用它们。
-
-在 Feat Cloud 中，MCP 能力通过注解声明。AOT 编译阶段会生成注册代码，应用启动时将这些能力注册到 `McpServer`，不需要运行时扫描注解。
+用注解发布 Tool、Prompt 和 Resource。Feat Cloud 在编译期生成注册代码，启动时注册到 `McpServer`，无需运行时扫描。
 
 ## 先从 Tool 开始
 
@@ -37,7 +35,7 @@ public class GreetingController {
 
 ### 不接模型，先验证工具发现
 
-1. 在服务端执行 `mvn clean compile` 并重新启动应用。
+1. 在快速开始工程运行 `mvn clean compile exec:exec`，加载新生成的工具。
 2. 在客户端设置 `DEMO_MCP_URL=http://127.0.0.1:8080/mcp`，按 [MCP 工具接入](/feat/ai/mcp-tools/) 无参数运行 `McpAgentDemo`。预期输出包含协议版本和 `greeting`。
 3. 若协议协商成功但找不到工具，检查是否连接了正确端点、是否启用了默认服务，以及编译后是否重新启动。发现工具只验证了注册。实际调用时传入 `{"name":"小明"}`，预期工具返回 `你好，小明！`。
 

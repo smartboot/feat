@@ -11,7 +11,7 @@ sidebar:
   order: 0
 ---
 
-从空项目开始时，按下表在同一个工程中逐步增加功能。想先验证完整效果，可直接运行[双用户任务应用](/feat/building/task-app/)。它是独立工程，使用包含用户归属字段的单独表结构。
+下表五步沿用同一个工程。[双用户任务应用](/feat/building/task-app/)是独立示例，使用带用户归属字段的表结构。
 
 ## 跟着一个任务接口学 Cloud
 
@@ -20,10 +20,10 @@ sidebar:
 | 1. [启动服务](/feat/cloud/) | 创建 POM 和 Bootstrap | `GET /hello` 返回 `hello Feat Cloud` |
 | 2. [管理任务](/feat/building/first-business-application/) | 保留启动类，新增 Task、Service 和 Controller | 创建任务后按 ID 查询，再删除并确认查不到 |
 | 3. [持久化](/feat/cloud/mybatis/) | 用 Mapper 替换 Service 的内存存储 | 记下新任务 ID，在同一目录重启后仍能查到 |
-| 4. [自动化测试](/feat/practices/testing/) | 保留原路由测试，增加任务成功和失败用例 | `mvn clean test` 实际执行测试且全部通过 |
+| 4. [自动化测试](/feat/practices/testing/) | 运行 `TaskApiTest` 验证任务成功与失败场景 | `mvn clean test` 实际执行测试且全部通过 |
 | 5. [打包交付](/feat/cloud/deployment/) | 打包并保留生成服务清单 | 脱离 IDE 启动 Jar，重复接口验证 |
 
-[查看这条路线的自动验收记录](https://github.com/smartboot/feat/actions/workflows/cloud-tutorial.yml)。验收将教程代码提取到空目录，使用 JDK 17 和 Maven 构建。JUnit 验证 `/hello`，独立 HTTP 请求验证任务增删改查、空标题和删除后查询失败，以及 H2 和独立 Jar 的重启持久化。
+[自动验收](/feat/practices/testing/)使用 JDK 17 和 Maven。[查看 CI 记录](https://github.com/smartboot/feat/actions/workflows/cloud-tutorial.yml)：在空目录中构建教程示例，验证路由、任务增删改查、空标题、删除后查询失败，以及 H2 和独立 Jar 重启后的持久化。
 
 ## 按任务查找
 

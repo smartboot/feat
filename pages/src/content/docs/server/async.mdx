@@ -22,16 +22,13 @@ sidebar:
 | JDBC、阻塞式文件操作 | 重写双参数 `handle`，把工作提交给有界线程池 | 业务任务或提交失败分支 |
 | 调用异步 HTTP 客户端 | 重写双参数 `handle`，直接接入结果回调 | 回调或调用失败分支 |
 
-**单参数处理器返回时，Feat 就会结束这次处理。** 如果只在里面提交任务，后台线程可能还没写响应，请求就已结束。需要延迟完成时，重写 `handle(HttpRequest, CompletableFuture<Void>)`。
+**单参数处理器返回时请求就会结束。** 只提交后台任务会导致响应提前结束。需要延迟完成时重写 `handle(HttpRequest, CompletableFuture<Void>)`。
 
 ## 完整示例
 
 ### 数据库查询场景
 
 按 [Core 快速开始](/feat/server/) 引入 `feat-core`。下面用固定字符串代替查询结果，方便直接验证。实际使用时，把阻塞查询放在 `workers.execute` 的任务中，并给查询设置超时。
-
-<details>
-<summary>AsyncDemo.java · 工作线程、拒绝分支和异常完成</summary>
 
 ```java title="AsyncDemo.java"
 import tech.smartboot.feat.Feat;
@@ -80,8 +77,6 @@ public class AsyncDemo implements HttpHandler {
     }
 }
 ```
-
-</details>
 
 启动 `AsyncDemo` 后执行以下命令。正常返回 200，正文为 `Report ready`。示例的两个工作线程都忙且 32 个排队位置已满时，新任务会被拒绝并返回 503。
 

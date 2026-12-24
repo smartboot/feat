@@ -13,14 +13,11 @@ sidebar:
 | 服务端向客户端推送事件 | `SSEUpgrade` | HTTP 200，响应类型为 `text/event-stream` |
 | 同一连接并发处理多个 HTTP 请求 | `Http2Upgrade` | 客户端报告 HTTP/2 |
 
-Feat 对这三种场景都提供 `request.upgrade(...)`。SSE 在网络上仍然使用普通 HTTP 响应，HTTP/2 则有自己的协议协商和帧处理过程。
+三种场景都调用 `request.upgrade(...)`。SSE 保持普通 HTTP 响应，HTTP/2 还需协议协商。
 
 ## 在同一端口提供 WebSocket 和 SSE
 
 按 [Core 快速开始](/feat/server/) 引入 `feat-core`，启动以下服务。每次请求创建独立的升级处理器。普通请求仍能访问 `/health`。
-
-<details>
-<summary>RealtimeServer.java · 同端口提供回声和事件推送</summary>
 
 ```java title="RealtimeServer.java"
 import tech.smartboot.feat.core.common.HeaderName;
@@ -73,8 +70,6 @@ public class RealtimeServer {
 }
 ```
 
-</details>
-
 示例只做基本的分流检查。生产服务应在升级前完成鉴权，并按业务要求校验请求方法、握手字段和来源。调用 `upgrade` 后由对应处理器接管连接，不要再追加普通 HTTP 正文。
 
 ### WebSocket
@@ -98,9 +93,6 @@ curl -iN http://127.0.0.1:8080/events
 ## HTTP/2
 
 下面使用独立的 HTTPS 端口。先运行 [HTTPS 配置](/feat/server/https/) 中的 `HttpsDemo` 验证证书，再停止服务并修改同一个类。示例使用 JDK 9 引入的标准 ALPN API，建议用 JDK 11 或更高版本编译运行。
-
-<details>
-<summary>HttpsDemo · 补充导入与 ALPN 协议选择</summary>
 
 补充以下导入：
 
@@ -138,8 +130,6 @@ Feat.httpServer(options -> options.host("127.0.0.1").addPlugin(plugin))
             }
         }).listen(8443);
 ```
-
-</details>
 
 用 `curl -V` 确认客户端支持 HTTP2，再分别验证协商和回退。
 

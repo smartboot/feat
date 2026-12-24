@@ -82,12 +82,17 @@ java -jar target/app.jar
 
 ### 普通 jar + classpath
 
-需要分开交付应用和依赖时，保留 `finalName`，移除上面的 Shade 插件。以下命令适用于 Linux 和 macOS，Windows 将 classpath 分隔符改为分号。
+<details>
+<summary>可选 · 分开交付应用与依赖</summary>
+
+保留 `finalName`，移除 Shade 插件。以下命令适用于 Linux 和 macOS，Windows 的 classpath 分隔符改用分号。
 
 ```sh
 mvn clean package dependency:copy-dependencies -DincludeScope=runtime
 java -cp "target/app.jar:target/dependency/*" com.example.Application
 ```
+
+</details>
 
 ## Docker 交付
 

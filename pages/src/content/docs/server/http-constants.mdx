@@ -7,9 +7,7 @@ sidebar:
 
 import { Aside } from '@astrojs/starlight/components';
 
-Feat 把 HTTP 状态码、Header 名称、常见 Header 值收敛到 `tech.smartboot.feat.core.common` 包的三个常量类：`HttpStatus`、`HeaderName`、`HeaderValue`。写 Feat Core 服务端或客户端代码时，应优先使用它们，而不是散落的裸数字与裸字符串。
-
-这不只是风格问题。Feat 的 `setHttpStatus` **没有单参数 `int` 重载**，写 `response.setHttpStatus(404)` 会编译失败；Header 的 `set/get` 方法接收 `HeaderName` 对象，把字符串塞进去同样编译不过。带着 Spring 或其他框架习惯的 AI 尤其容易在这里写错，因为那些框架里 `HttpStatus` 是枚举、`HttpHeaders` 是字符串常量类，用法并不通用。
+`setHttpStatus` **没有单参数 `int` 重载**，传 `HttpStatus.NOT_FOUND`，不要写 `setHttpStatus(404)`。读写请求头时传 `HeaderName` 对象，常用值从 `HeaderValue` 取。
 
 ## 三个类分别管什么
 

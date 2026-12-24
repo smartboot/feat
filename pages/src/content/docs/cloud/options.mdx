@@ -35,14 +35,19 @@ server:
 2. 不设置 Profile，运行 `Bootstrap.main()`，用 `curl http://127.0.0.1:8080/hello` 验证。
 3. 停止服务，给同一启动配置添加 JVM 参数 `-Dfeat.profiles.active=prod`，再启动。执行 `curl http://127.0.0.1:8081/hello`，预期仍返回 `hello Feat Cloud`。
 
-如果已经[打包](/feat/cloud/deployment/)，下面两种启动命令任选一种，替换实际 Jar 文件名。
+<details>
+<summary>已打包的 Jar 如何切换 Profile？</summary>
+
+[打包](/feat/cloud/deployment/)后任选一条命令，替换实际 Jar 文件名。
 
 ```bash
 java -Dfeat.profiles.active=prod -jar app.jar
 FEAT_PROFILES_ACTIVE=prod java -jar app.jar
 ```
 
-系统属性优先于环境变量。未指定时使用默认环境。指定了构建时不存在的环境不会自动回退，可能导致服务未加载。
+</details>
+
+系统属性优先于环境变量。未指定时加载默认环境。指定构建时不存在的环境不会自动回退，可能导致服务未加载。
 
 ## feat.yml：为环境生成代码
 

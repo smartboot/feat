@@ -12,21 +12,15 @@ import bench_json_rps from './img/bench_json_rps.png'
 import bench_json_avg from './img/bench_json_avg.png'
 import { Aside } from '@astrojs/starlight/components'
 
-这一页记录的是一组基准测试结果，而不是“永远正确的性能结论”。  
-如果你要引用这些数据，最重要的不是只看数字，而是先理解测试对象、边界条件和它不包含什么。
+以下结果只适用于本次测试环境和负载，不能直接推算业务接口的吞吐量。
 
 ## 测试概述
 
-本报告比较了四个Java Web框架的性能：Feat、Vert.x、Quarkus和Spring Boot。测试使用wrk工具，针对每个框架的Hello World和JSON响应接口进行了性能测试。
-
-测试参数：4个线程，100个连接，持续60秒，开启延迟统计。
+用 wrk 对 Feat、Vert.x、Quarkus 和 Spring Boot 的 Hello World、JSON 接口分别压测 60 秒。每轮 4 个线程、100 个连接，开启延迟统计。
 
 **测试结论**
 
-根据测试结果，可以得出以下结论：
-
-- 在JSON响应接口测试中，Feat框架表现最佳，每秒处理请求数最多。
-- 在Hello World接口测试中，Feat框架表现最佳，每秒处理请求数最多。
+本次测试中，Feat 在两种接口上的每秒请求数均最高。
 
 ## 详细图表
 
@@ -101,3 +95,4 @@ import { Aside } from '@astrojs/starlight/components'
 4. 先看吞吐，再看尾延迟和资源占用
 
 如果你真正关心的是你的系统，而不是框架宣传页，那么自己的压测结果一定比这页更重要。
+

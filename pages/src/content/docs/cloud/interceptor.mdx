@@ -141,10 +141,7 @@ public @interface Timed {
 
 ## 短路调用链
 
-`proceed()` 不是自动执行的。如果拦截器直接返回，后续拦截器和目标方法都不会运行。这可以用于权限拒绝、限流、缓存命中或维护模式。
-
-<details>
-<summary>MaintenanceInterceptor.java · 维护期间短路调用</summary>
+未调用 `proceed()` 就返回，会跳过后续拦截器和目标方法。以下示例在维护期间直接返回。
 
 ```java title="MaintenanceInterceptor.java"
 package com.example.interceptor;
@@ -168,8 +165,6 @@ public class MaintenanceInterceptor implements MethodInterceptor {
     }
 }
 ```
-
-</details>
 
 目标方法也使用 `RestResult` 作为返回类型：
 
