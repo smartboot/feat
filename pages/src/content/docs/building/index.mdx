@@ -11,7 +11,12 @@ sidebar:
   order: 0
 ---
 
-下表五步沿用同一个工程。[双用户任务应用](/feat/building/task-app/)是独立示例，使用带用户归属字段的表结构。
+跟着下表从[快速开始工程](/feat/hello-cloud.zip)逐步开发，或直接下载完成版。两个工程使用不同的 H2 表结构，请分别解压运行。
+
+| 工程下载 | 包含内容 | 在解压目录执行 |
+|---|---|---|
+| [完整任务管理（ZIP）](/feat/task-app.zip) | CRUD、MyBatis、H2、JUnit、可执行 Jar 打包配置 | `mvn clean package` 后执行 `java -jar target/app.jar` |
+| [双用户任务管理（ZIP）](/feat/task-app-auth.zip) | 登录、退出、Session、任务归属与[隔离验收](/feat/building/task-app/) | `python3 verify.py` |
 
 ## 跟着一个任务接口学 Cloud
 

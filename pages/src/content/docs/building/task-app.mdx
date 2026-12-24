@@ -12,11 +12,20 @@ sidebar:
   badge: 人机共用
 ---
 
-在[独立示例工程](https://github.com/smartboot/feat/tree/master/pages/examples/task-app)中运行一条命令，即可用两个账号测试同一个任务。工程使用已发布的 Feat Cloud、MyBatis 和 H2，不需要构建框架、启动 IDE 或安装数据库服务。
+**[下载双用户任务管理工程（ZIP）](/feat/task-app-auth.zip)**，解压进入 `task-app-auth/`。工程使用 Feat Cloud、MyBatis 和 H2，独立于[单用户工程](/feat/task-app.zip)，无需安装数据库。
 
 ## 运行自动验收
 
-准备 JDK 17、Maven、Python 3.9+ 和空闲端口 `18089`。首次运行需要从 Maven 仓库下载依赖。已下载示例目录时直接执行最后一条命令。
+准备 JDK 17、Maven、Python 3.9+ 和空闲端口 `18089`。首次运行需要从 Maven 仓库下载依赖。在解压目录执行：
+
+```bash
+python3 verify.py
+```
+
+<details>
+<summary>也可以从 GitHub 获取工程</summary>
+
+[查看示例源码](https://github.com/smartboot/feat/tree/master/pages/examples/task-app)
 
 ```bash
 git clone --depth 1 --filter=blob:none --sparse https://github.com/smartboot/feat.git feat-example
@@ -25,6 +34,8 @@ git sparse-checkout set pages/examples/task-app
 cd pages/examples/task-app
 python3 verify.py
 ```
+
+</details>
 
 脚本执行 Maven 编译，生成运行期 classpath，使用临时目录启动 Java 进程。测试中途重启一次，结束时关闭服务并删除临时数据库。先确认 Maven 输出 `BUILD SUCCESS`，再确认 Python 输出 `OK`。任一请求超时或断言失败都会导致非零退出。
 

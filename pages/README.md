@@ -98,3 +98,9 @@ pages/
 ## 部署
 
 推送涉及 `pages/**` 的提交到 `master` 后，GitHub Actions 中的 Pages 工作流会构建并部署文档站点。工作流定义位于仓库根目录的 `.github/workflows/pages.yml`。
+
+## 示例工程下载与验收
+
+三个 ZIP 都由 `scripts/project-zips.mjs` 在 Astro 构建时生成。快速开始与完整任务工程直接提取教程代码。双用户工程仅打包 `examples/task-app` 的运行、验收及说明文件，新增文件时同步检查打包清单。
+
+构建后使用 JDK 17、Maven 和 Python 3.9+，在 pages 目录执行 `bash scripts/verify-quickstart.sh` 和 `bash scripts/verify-task-downloads.sh`。保持 8080、18081、18082、18089 空闲。Pages 部署前会在临时目录验证发布包，任一步失败会阻止部署。

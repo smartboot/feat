@@ -53,6 +53,10 @@ jobs:
         working-directory: pages
         timeout-minutes: 5
         run: bash scripts/verify-quickstart.sh
+      - name: Verify both task downloads from the built ZIPs
+        working-directory: pages
+        timeout-minutes: 8
+        run: bash scripts/verify-task-downloads.sh
 
   deploy:
     if: github.event_name != 'pull_request'

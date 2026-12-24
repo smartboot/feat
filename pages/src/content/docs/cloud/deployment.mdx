@@ -17,6 +17,8 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 用 [快速开始](/feat/cloud/)的 `com.example.tasks.Bootstrap` 打包。**必须合并 CloudService 清单**，否则 `ServiceLoader` 可能找不到 [AOT 生成的服务](/feat/cloud/runtime/)。
 
+**[下载完整任务管理工程（ZIP）](/feat/task-app.zip)**，包含 MyBatis、H2、JUnit 和下方打包配置。解压进入 `task-app/`，直接执行 `mvn clean package` 和 `java -jar target/app.jar`。本例不含登录，需验证权限隔离时使用[双用户工程](/feat/building/task-app/)。
+
 ## 常规交付路线
 
 ### 构建 Fat Jar

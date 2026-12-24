@@ -1,4 +1,5 @@
 """Build the Cloud tutorial from its published snippets in an empty project."""
+import argparse
 import json
 import re
 import subprocess
@@ -136,16 +137,26 @@ def verify(work):
     plugins.append(ET.fromstring(plugin))
     put('pom.xml', ET.tostring(project, encoding='unicode'))
     mvn('test', '-DfailIfNoTests=true')
-    for name in ['CloudApiTest', 'TaskApiTest']:
-        report = ET.parse(work / f'target/surefire-reports/TEST-{name}.xml').getroot()
-        assert int(report.get('tests')) > int(report.get('skipped')), name
-    print('PASS generated route and task lifecycle tests', flush=True)
+    check_tests(work)
 
     shade = ET.fromstring(block('cloud/deployment', 'xml title="pom.xml"'))
     build.append(shade.find('finalName'))
     plugins.extend(shade.find('plugins'))
     put('pom.xml', ET.tostring(project, encoding='unicode'))
-    mvn('package', '-DfailIfNoTests=true')
+    verify_package(work)
+
+
+def check_tests(work):
+    for name in ['CloudApiTest', 'TaskApiTest']:
+        report = ET.parse(work / f'target/surefire-reports/TEST-{name}.xml').getroot()
+        assert int(report.get('tests')) > int(report.get('skipped')), name
+    print('PASS generated route and task lifecycle tests', flush=True)
+
+
+def verify_package(work):
+    subprocess.run(['mvn', '-B', '-ntp', 'clean', 'package', '-DfailIfNoTests=true'],
+                   cwd=work, check=True)
+    check_tests(work)
     with zipfile.ZipFile(work / 'target/app.jar') as jar:
         assert (work / 'target/classes' / SERVICE).read_text().strip() in jar.read(SERVICE).decode()
         assert 'Main-Class: ' + MAIN in jar.read('META-INF/MANIFEST.MF').decode()
@@ -160,5 +171,14 @@ def verify(work):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--download', type=Path, help='Unpacked task-app in a temporary directory')
+    args = parser.parse_args()
     with tempfile.TemporaryDirectory() as directory:
-        verify(Path(directory))
+        if args.download:
+            import shutil
+            project = Path(directory) / 'task-app'
+            shutil.copytree(args.download, project)
+            verify_package(project)
+        else:
+            verify(Path(directory))
