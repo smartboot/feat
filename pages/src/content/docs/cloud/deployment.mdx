@@ -23,9 +23,6 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 在现有 `build` 下加入 `finalName`，将 Shade 的 `plugin` 追加到原 `plugins`。保留启动插件和 [Surefire](/feat/practices/testing/)，不要再建一个 `build`。
 
-<details>
-<summary>pom.xml · Shade 配置与服务清单合并</summary>
-
 ```xml title="pom.xml"
 <build>
     <finalName>app</finalName>
@@ -57,10 +54,6 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 `AppendingTransformer` 合并清单，`ManifestResourceTransformer` 写入启动类。已有项目请调整 `mainClass`。
 
-![](./img/deployment_1.png)
-
-</details>
-
 停掉占用 H2 文件的进程，再执行：
 
 ```sh
@@ -72,6 +65,8 @@ java -jar target/app.jar
 
 <details>
 <summary>排查路由缺失与 Profile 选择</summary>
+
+![](./img/deployment_1.png)
 
 打包后对比编译目录和 Jar 中的清单，确认 Jar 包含当前模块的实现类，Manifest 中有 `Main-Class: com.example.tasks.Bootstrap`。
 

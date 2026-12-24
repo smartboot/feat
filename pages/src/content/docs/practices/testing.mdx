@@ -38,41 +38,7 @@ sidebar:
 
 ## Cloud 路由测试
 
-文件均放在 `src/test/java/`。快速开始工程只用第一个，完成[任务接口](/feat/building/first-business-application/)后两个都用。端口分别为 18081、18082，请串行运行。
-
-<details>
-<summary>CloudApiTest.java · 验证 Cloud 生成的路由</summary>
-
-```java title="CloudApiTest.java"
-import org.junit.jupiter.api.Test;
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.cloud.FeatCloud;
-import tech.smartboot.feat.core.client.HttpResponse;
-import tech.smartboot.feat.core.server.HttpServer;
-import java.util.concurrent.TimeUnit;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-public class CloudApiTest {
-    @Test
-    void shouldLoadGeneratedRoute() throws Exception {
-        HttpServer server = FeatCloud.cloudServer();
-        try {
-            server.listen(18081);
-            HttpResponse response = Feat.httpClient("http://127.0.0.1:18081")
-                    .get("/hello").submit().get(5, TimeUnit.SECONDS);
-            assertEquals(200, response.statusCode());
-            assertEquals("hello Feat Cloud", response.body());
-        } finally {
-            server.shutdown();
-        }
-    }
-}
-```
-
-</details>
-
-<details>
-<summary>TaskApiTest.java · 验证任务增删改查和空标题（JDK 17）</summary>
+完成[任务接口](/feat/building/first-business-application/)后，在 `src/test/java/` 新增 `TaskApiTest.java`（JDK 17）。它在 18082 端口验证任务增删改查和空标题。
 
 ```java title="TaskApiTest.java"
 import com.alibaba.fastjson2.JSON;
@@ -127,6 +93,37 @@ public class TaskApiTest {
 }
 ```
 
+<details>
+<summary>可选 · CloudApiTest.java 验证 /hello 路由</summary>
+
+仅完成快速开始时，可单独使用 `src/test/java/CloudApiTest.java`。它监听 18081，与任务测试共用 H2 时应串行运行。
+
+```java title="CloudApiTest.java"
+import org.junit.jupiter.api.Test;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.core.client.HttpResponse;
+import tech.smartboot.feat.core.server.HttpServer;
+import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class CloudApiTest {
+    @Test
+    void shouldLoadGeneratedRoute() throws Exception {
+        HttpServer server = FeatCloud.cloudServer();
+        try {
+            server.listen(18081);
+            HttpResponse response = Feat.httpClient("http://127.0.0.1:18081")
+                    .get("/hello").submit().get(5, TimeUnit.SECONDS);
+            assertEquals(200, response.statusCode());
+            assertEquals("hello Feat Cloud", response.body());
+        } finally {
+            server.shutdown();
+        }
+    }
+}
+```
+
 </details>
 
 ## 运行与排查
@@ -135,7 +132,7 @@ public class TaskApiTest {
 mvn clean test -DfailIfNoTests=true
 ```
 
-任务工程应执行两个测试，失败和错误均为 0。空标题和删除后查询即使返回 HTTP 200，也应断言 `success: false`。
+确认 `TaskApiTest` 已执行且通过。若同时保留 `CloudApiTest`，应有两个测试通过。空标题和删除后查询即使返回 HTTP 200，也应断言 `success: false`。
 
 <details>
 <summary>启动、路由与超时排查</summary>

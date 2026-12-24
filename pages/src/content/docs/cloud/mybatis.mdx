@@ -49,8 +49,7 @@ feat:
 
 已有配置请合并。若同时存在 `feat.yml` 和 `feat.yaml`，前者优先。
 
-<details>
-<summary>mybatis/mybatis-config.xml · H2 数据源和 Mapper 包</summary>
+`mybatis/mybatis-config.xml` 指定 H2 数据源和 Mapper 包。
 
 ```xml title="mybatis-config.xml"
 <?xml version="1.0" encoding="UTF-8"?>
@@ -78,10 +77,7 @@ feat:
 </configuration>
 ```
 
-</details>
-
-<details>
-<summary>mybatis/ddl/schema.sql · 幂等建表</summary>
+在 `mybatis/ddl/schema.sql` 中幂等建表。
 
 ```sql title="schema.sql"
 CREATE TABLE IF NOT EXISTS task_info (
@@ -93,16 +89,13 @@ CREATE TABLE IF NOT EXISTS task_info (
 
 启动脚本不要包含 `DROP TABLE`。已有表的结构变更交给迁移工具，`CREATE TABLE IF NOT EXISTS` 不会升级旧表。
 
-</details>
-
 Feat Cloud AOT 重建数据源时只支持 `POOLED`。不要直接替换为 `UNPOOLED`、`JNDI` 或自定义数据源。TypeHandler、typeAlias、ObjectFactory 和插件参数需单独验证。
 
 ## 替换存储层
 
 在 `src/main/java/com/example/tasks/` 下新增 Mapper，替换原 Service。`@Mapper` 接口所在包要与 XML 的 `<package>` 一致，编译后才能注入。
 
-<details>
-<summary>mapper/TaskMapper.java · 查询和写入 SQL</summary>
+### 新增 TaskMapper
 
 ```java title="mapper/TaskMapper.java"
 package com.example.tasks.mapper;
@@ -137,10 +130,7 @@ public interface TaskMapper {
 }
 ```
 
-</details>
-
-<details>
-<summary>service/TaskService.java · 替换内存版 Service</summary>
+### 替换内存版 TaskService
 
 ```java title="service/TaskService.java"
 package com.example.tasks.service;
@@ -187,8 +177,6 @@ public class TaskService {
     }
 }
 ```
-
-</details>
 
 更新通过 SQL 影响行数判断任务是否存在。注入的 Mapper **每次调用独立自动提交**，同一个 Service 方法中的多次调用也不共享事务。
 

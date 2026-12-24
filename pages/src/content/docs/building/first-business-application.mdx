@@ -15,8 +15,10 @@ sidebar:
 
 ## 实现任务接口
 
+先创建 `model/Task.java`，包含 `String id`、`String title` 和 `boolean completed`。保留无参构造、全参构造及属性访问器。
+
 <details>
-<summary>model/Task.java · 任务字段、构造方法与访问器</summary>
+<summary>model/Task.java · 复制完整实体类</summary>
 
 ```java title="model/Task.java"
 package com.example.tasks.model;
@@ -63,8 +65,7 @@ public class Task {
 
 </details>
 
-<details>
-<summary>service/TaskService.java · 内存存储与增删改查</summary>
+### 用 @Bean 注册任务服务
 
 ```java title="service/TaskService.java"
 package com.example.tasks.service;
@@ -109,10 +110,7 @@ public class TaskService {
 }
 ```
 
-</details>
-
-<details>
-<summary>controller/TaskController.java · 五个任务接口与标题校验</summary>
+### 用 @Controller 声明接口
 
 ```java title="controller/TaskController.java"
 package com.example.tasks.controller;
@@ -177,8 +175,6 @@ public class TaskController {
     }
 }
 ```
-
-</details>
 
 - `@Bean` 注册 Service。`@Autowired` 按字段名 `taskService` 匹配，保留 `setTaskService` 供[编译期生成的代码](/feat/cloud/bean/)注入。
 - 路径 `/tasks/:id` 用 `@PathParam("id")` 绑定。请求体直接用 `Task` 接收，保留无参构造和属性访问器。详见[参数绑定](/feat/cloud/http/)。
