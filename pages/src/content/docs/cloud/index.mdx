@@ -11,20 +11,20 @@ sidebar:
   hidden: true
 ---
 
-用两个文件启动第一个 HTTP 接口。推荐 **JDK 17、Maven 3.6.3+**，请留出 8080 端口。企业使用前请确认 [Cloud 授权](/feat/sponsors/)。
+**[下载示例工程（ZIP）](/feat/hello-cloud.zip)**，解压后在 `hello-cloud/` 直接执行[第 3 步](#3-运行应用)。
 
-**[下载示例工程（ZIP）](/feat/hello-cloud.zip)**，解压后进入 `hello-cloud` 目录，直接跳到[第 3 步](#3-运行应用)。也可以从空目录开始。
+推荐 JDK 17、Maven 3.6.3+，端口 8080。企业使用请确认 [Cloud 授权](/feat/sponsors/)。
 
 <details>
 <summary>检查开发环境</summary>
 
-执行 `javac -version` 和 `mvn -v`，确认已安装完整 JDK，Maven 使用预期的 Java 版本。[系统要求](/feat/guides/system-requirements/)介绍了其他版本和环境变量。跟随任务应用路线时建议使用 JDK 17。
+用 `javac -version` 和 `mvn -v` 核对 JDK，详见[系统要求](/feat/guides/system-requirements/)。
 
 </details>
 
 ## 1. 创建 Maven 工程
 
-在空目录中创建 `pom.xml`。
+`feat-cloud` 负责运行，`feat-cloud-starter` 在编译期生成路由和装配代码。两者版本须一致。
 
 <details>
 <summary>pom.xml · 展开复制完整配置</summary>
@@ -75,7 +75,7 @@ sidebar:
 </project>
 ```
 
-`feat-cloud` 提供运行期能力，`feat-cloud-starter` 在编译期生成路由与装配代码。两者使用[同一发布版本](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。已有工程请合并属性、依赖和插件，避免重复创建 `build`。
+[查看发布版本](https://central.sonatype.com/artifact/tech.smartboot.feat/feat-cloud-starter)。已有工程请合并属性、依赖和插件，避免重复创建 `build`。
 
 </details>
 
@@ -106,13 +106,13 @@ public class Bootstrap {
 
 ## 3. 运行应用
 
-在 `pom.xml` 所在目录执行以下命令，保持终端开启。
+在工程根目录运行，修改注解后需重新编译。
 
 ```bash
 mvn clean compile exec:exec
 ```
 
-打开 [http://localhost:8080/hello](http://localhost:8080/hello)，看到 **`hello Feat Cloud`** 就成功了。按 `Ctrl+C` 停止服务。
+访问 [http://localhost:8080/hello](http://localhost:8080/hello)，应返回 `hello Feat Cloud`。根路径 `/` 未注册，返回 404 属正常现象。
 
 <details>
 <summary>在 IntelliJ IDEA 中运行</summary>
@@ -138,4 +138,4 @@ curl -i http://localhost:8080/hello
 
 </details>
 
-保留这两个文件，继续[构建任务管理接口](/feat/building/first-business-application/)。只想修改参数或返回值时，查看 [HTTP 接口与响应](/feat/cloud/http/)。
+继续用本工程[构建任务接口](/feat/building/first-business-application/)，或查阅[参数绑定与响应](/feat/cloud/http/)。

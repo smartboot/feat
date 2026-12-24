@@ -11,23 +11,9 @@ sidebar:
   order: 1
 ---
 
-沿用 [Cloud 快速开始](/feat/cloud/)的工程，新增三个文件，实现内存版任务管理。展开下方三个 Java 文件即可复制完整代码。
+沿用[快速开始](/feat/cloud/)的 POM 和 `Bootstrap.java`。在 `src/main/java/com/example/tasks/` 下新增三个文件，不需要第二个启动类。
 
-| 方法 | 路径 | 作用 |
-|---|---|---|
-| GET | `/tasks` | 查询全部任务 |
-| GET | `/tasks/:id` | 查询指定任务 |
-| POST | `/tasks` | 创建任务 |
-| PUT | `/tasks/:id` | 更新任务 |
-| DELETE | `/tasks/:id` | 删除任务 |
-
-## 在现有项目中新增三个文件
-
-确认 `/hello` 可访问。保留 POM 和 `Bootstrap.java`，以下路径均相对于 `src/main/java/com/example/tasks/`。
-
-## 定义任务数据
-
-先定义一个简单的任务对象。它包含任务编号、标题和完成状态。
+## 实现任务接口
 
 <details>
 <summary>model/Task.java · 任务字段、构造方法与访问器</summary>
@@ -77,12 +63,6 @@ public class Task {
 
 </details>
 
-保留无参构造方法和 getter/setter：请求体 JSON 需要创建对象，响应序列化则读取属性 getter。
-
-## 把业务动作放进 Service
-
-Service 不依赖 HTTP 路径或 Controller，只提供业务方法。这里用 `ConcurrentHashMap` 暂存数据：
-
 <details>
 <summary>service/TaskService.java · 内存存储与增删改查</summary>
 
@@ -130,12 +110,6 @@ public class TaskService {
 ```
 
 </details>
-
-`@Bean` 将 Service 纳入 Feat Cloud 管理，创建和装配代码在编译期生成。内存 Map 仅用于入门：重启后数据丢失，多实例之间也不共享；持久化将在后续 MyBatis 教程中完成。
-
-## 让 Controller 接收请求
-
-在字段上用 `@Autowired` 注入 `taskService`，为每个方法声明请求路径和 HTTP 方法。
 
 <details>
 <summary>controller/TaskController.java · 五个任务接口与标题校验</summary>
@@ -206,23 +180,18 @@ public class TaskController {
 
 </details>
 
-`@Autowired` 标在字段上，按字段名 `taskService` 查找 Bean；同名 setter 供编译期生成代码完成注入。详见 [Bean 与依赖注入](/feat/cloud/bean/)。
+- `@Bean` 注册 Service。`@Autowired` 按字段名 `taskService` 匹配，保留 `setTaskService` 供[编译期生成的代码](/feat/cloud/bean/)注入。
+- 路径 `/tasks/:id` 用 `@PathParam("id")` 绑定。请求体直接用 `Task` 接收，保留无参构造和属性访问器。详见[参数绑定](/feat/cloud/http/)。
 
-Controller 只负责请求绑定和响应包装，业务操作留在 Service。路径参数通过 `@PathParam` 读取；请求体 POJO 可直接作为方法参数。详见 [HTTP 接口与响应](/feat/cloud/http/)。
+## 运行与验证
 
-## 启动应用
-
-保留快速开始的 `com.example.tasks.Bootstrap`，不要再创建启动类。停止旧进程，在 `pom.xml` 所在目录重新运行：
+停掉旧进程。修改注解后必须[重新编译](/feat/cloud/runtime/)才能更新路由。
 
 ```bash
 mvn clean compile exec:exec
 ```
 
-修改注解或编译期配置后也要重新运行这条命令。访问 `/hello` 仍会得到 `hello Feat Cloud`，[CloudApiTest](/feat/practices/testing/) 可以继续验证这条路由。
-
-## 验证这条业务链路
-
-先创建一个任务：
+另开终端创建任务，确认 `success: true`、`data.completed: false`，复制 `data.id`。
 
 ```bash
 curl -i -X POST http://localhost:8080/tasks \
@@ -230,31 +199,32 @@ curl -i -X POST http://localhost:8080/tasks \
   -d '{"title":"学习 Feat Cloud"}'
 ```
 
-响应中的任务会包含自动生成的 `id` 和初始状态 `completed: false`。假设返回的编号是 `1`，接下来可以查询：
+在同一终端用返回的 ID 查询、更新、删除。**HTTP 200 不代表业务成功**，删除后再次查询应得到 `success: false`。
 
 ```bash
+TASK_ID="替换为返回的 ID"
 curl http://localhost:8080/tasks
-curl http://localhost:8080/tasks/1
-```
-
-更新任务：
-
-```bash
-curl -i -X PUT http://localhost:8080/tasks/1 \
+curl "http://localhost:8080/tasks/$TASK_ID"
+curl -i -X PUT "http://localhost:8080/tasks/$TASK_ID" \
   -H 'Content-Type: application/json' \
   -d '{"title":"完成 Feat Cloud 入门","completed":true}'
+curl -i -X DELETE "http://localhost:8080/tasks/$TASK_ID"
+curl -i "http://localhost:8080/tasks/$TASK_ID"
 ```
 
-删除任务：
+<details>
+<summary>接口清单、失败请求与示例边界</summary>
+
+| 方法 | 路径 | 作用 |
+|---|---|---|
+| GET | `/tasks` | 查询全部任务 |
+| GET | `/tasks/:id` | 查询指定任务 |
+| POST | `/tasks` | 创建任务 |
+| PUT | `/tasks/:id` | 更新任务 |
+| DELETE | `/tasks/:id` | 删除任务 |
 
 ```bash
-curl -i -X DELETE http://localhost:8080/tasks/1
-```
-
-建议再验证两种失败场景，确认接口不只在“正常输入”下工作：
-
-```bash
-# 查询一个不存在的任务，应得到业务失败结果
+# 确认 999 不存在后查询，应得到业务失败结果
 curl -i http://localhost:8080/tasks/999
 
 # 标题为空，应得到参数校验失败结果
@@ -263,24 +233,8 @@ curl -i -X POST http://localhost:8080/tasks \
   -d '{"title":"   "}'
 ```
 
-完成后，你应能观察到以下行为：
+不存在的 ID 不会因更新而新建。内存 Map 不跨进程共享，也不保证多步操作的原子性。这里只检查空标题，未做登录和权限隔离，参见[双用户示例](/feat/building/task-app/)。
 
-- 创建成功后，任务拥有自动生成的 ID，初始状态为未完成。
-- 列表和详情接口能读到刚创建的任务。
-- 更新接口只修改已存在的任务；不存在的 ID 不会凭空创建新任务。
-- 删除成功后再次查询该 ID，结果应为任务不存在。
-- 空标题不会进入 Service，也不会写入 Map。
+</details>
 
-同时检查响应中的 `success` 和 `data`。标题为空时，即使 HTTP 状态为 200，业务结果也应为失败。
-
-## 这个示例没有解决什么
-
-- **并发与事务**：并发 Map 只保证单次 Map 操作的线程安全，不提供跨多步业务操作的事务语义。数据库写入和多表事务需要单独设计。
-- **输入校验**：示例只检查标题是否为空。真实应用还需要根据业务规则限制长度、字符和状态变化。
-- **身份认证与权限**：这里没有用户身份和访问控制。生产环境应结合安全实践设计认证、授权和会话边界。
-
-## 下一步：让任务在重启后仍可查询
-
-先创建一条任务，重启应用后用原 ID 查询，观察内存数据丢失。接着按 [MyBatis 教程](/feat/cloud/mybatis/)保留启动类、`Task` 和 `TaskController`，替换 `TaskService` 的存储实现。**接入数据库后重新创建任务**，从相同工作目录重启，用新 ID 重复查询。
-
-想先了解注解如何生效，参见 [AOT 工作模型](/feat/cloud/runtime/)。需要登录和权限隔离，可直接运行[双用户验收工程](/feat/building/task-app/)。
+重启后内存任务会丢失。下一步[接入 MyBatis](/feat/cloud/mybatis/)，用新建任务验证重启持久化。

@@ -6,6 +6,7 @@ import tempfile
 import time
 import urllib.request
 import zipfile
+import xml.etree.ElementTree as ET
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -123,12 +124,27 @@ def verify(work):
     xml = re.findall(r'```xml\n(.*?)\n```', (DOCS / (test + '.mdx')).read_text(), re.S)
     dependency, plugin = xml[:2]
     pom = pom.replace('</dependencies>', dependency + '</dependencies>')
-    put('src/test/java/CloudApiTest.java', block(test, 'java title="CloudApiTest.java"'))
-    put('pom.xml', pom.replace('</project>', '<build><plugins>' + plugin + '</plugins></build></project>'))
-    mvn('test', '-DfailIfNoTests=true')
+    for name in ['CloudApiTest', 'TaskApiTest']:
+        put(f'src/test/java/{name}.java', block(test, f'java title="{name}.java"'))
 
-    build = block('cloud/deployment', 'xml title="pom.xml"').replace('</plugins>', plugin + '</plugins>')
-    put('pom.xml', pom.replace('</project>', build + '</project>'))
+    # Merge into the starter's build, preserving the existing exec plugin.
+    ns = 'http://maven.apache.org/POM/4.0.0'
+    ET.register_namespace('', ns)
+    project = ET.fromstring(pom)
+    build = project.find('{*}build')
+    plugins = build.find('{*}plugins')
+    plugins.append(ET.fromstring(plugin))
+    put('pom.xml', ET.tostring(project, encoding='unicode'))
+    mvn('test', '-DfailIfNoTests=true')
+    for name in ['CloudApiTest', 'TaskApiTest']:
+        report = ET.parse(work / f'target/surefire-reports/TEST-{name}.xml').getroot()
+        assert int(report.get('tests')) > int(report.get('skipped')), name
+    print('PASS generated route and task lifecycle tests', flush=True)
+
+    shade = ET.fromstring(block('cloud/deployment', 'xml title="pom.xml"'))
+    build.append(shade.find('finalName'))
+    plugins.extend(shade.find('plugins'))
+    put('pom.xml', ET.tostring(project, encoding='unicode'))
     mvn('package', '-DfailIfNoTests=true')
     with zipfile.ZipFile(work / 'target/app.jar') as jar:
         assert (work / 'target/classes' / SERVICE).read_text().strip() in jar.read(SERVICE).decode()

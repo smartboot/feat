@@ -11,13 +11,11 @@ sidebar:
   order: 5
 ---
 
-纯业务逻辑用普通单元测试。路由、参数绑定、拦截器和 AOT 装配用真实 HTTP 请求验证。先选一个目标，两个示例可以独立运行。
-
-验证完整业务流程时，参见[任务应用黑盒测试](/feat/building/task-app/)。它使用两个独立的 Cookie 容器检查越权操作，并在进程重启后再次读取数据库。
+用真实 HTTP 请求验证 Feat Cloud 的路由生成、参数绑定和 JSON 响应。测试会启动并关闭服务。**先停掉占用同一 H2 文件的应用**，即使端口不同也可能冲突。
 
 ## 准备 JUnit 5
 
-在 [Core](/feat/server/) 或 [Cloud](/feat/cloud/) 工程中，把下面的依赖加入 `pom.xml` 的 `dependencies`。若尚未配置支持 JUnit 5 的测试插件，将第二段放进 `build/plugins`。空项目在 `project` 下新增与 `dependencies` 同级的 `build`，再在其中创建 `plugins`。合并到[打包配置](/feat/cloud/deployment/)时，JUnit 放在 `project/dependencies`，Surefire 与 Shade 各占一个 `plugin`，共用 `project/build/plugins`。先用 `mvn validate` 检查 POM 结构，再执行测试。
+在现有 `dependencies` 中追加 JUnit：
 
 ```xml
 <dependency>
@@ -28,6 +26,8 @@ sidebar:
 </dependency>
 ```
 
+将 Surefire 加入已有的 `build/plugins`，保留启动插件。整个 POM 只用一个 `build`。
+
 ```xml
 <plugin>
     <groupId>org.apache.maven.plugins</groupId>
@@ -36,44 +36,9 @@ sidebar:
 </plugin>
 ```
 
-## Core 响应测试
-
-将文件放在 `src/test/java/`。这里的处理器对所有路径返回同一正文，只验证 HTTP 收发。
-
-<details>
-<summary>HelloApiTest.java · 只测 Core 服务</summary>
-
-```java title="HelloApiTest.java"
-import org.junit.jupiter.api.Test;
-import tech.smartboot.feat.Feat;
-import tech.smartboot.feat.core.client.HttpResponse;
-import tech.smartboot.feat.core.server.HttpServer;
-import java.util.concurrent.TimeUnit;
-import static org.junit.jupiter.api.Assertions.assertEquals;
-
-public class HelloApiTest {
-    @Test
-    void shouldReturnOk() throws Exception {
-        HttpServer server = Feat.httpServer()
-                .httpHandler(req -> req.getResponse().write("ok"));
-        try {
-            server.listen(18080);
-            HttpResponse response = Feat.httpClient("http://127.0.0.1:18080")
-                    .get("/hello").submit().get(5, TimeUnit.SECONDS);
-            assertEquals(200, response.statusCode());
-            assertEquals("ok", response.body());
-        } finally {
-            server.shutdown();
-        }
-    }
-}
-```
-
-</details>
-
 ## Cloud 路由测试
 
-保留[快速开始](/feat/cloud/)的 `com.example.tasks.Bootstrap` 和 `/hello` 接口。将下例放进 `src/test/java/CloudApiTest.java`，无需提前启动应用。测试会自行监听 18081。接入文件版 H2 后，先停掉使用同一数据库的开发进程，即使两者端口不同也可能争用 `feat-demo.mv.db`。
+文件均放在 `src/test/java/`。快速开始工程只用第一个，完成[任务接口](/feat/building/first-business-application/)后两个都用。端口分别为 18081、18082，请串行运行。
 
 <details>
 <summary>CloudApiTest.java · 验证 Cloud 生成的路由</summary>
@@ -106,9 +71,74 @@ public class CloudApiTest {
 
 </details>
 
+<details>
+<summary>TaskApiTest.java · 验证任务增删改查和空标题（JDK 17）</summary>
+
+```java title="TaskApiTest.java"
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+import org.junit.jupiter.api.Test;
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.core.server.HttpServer;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class TaskApiTest {
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    private JSONObject request(String method, String path, String json, boolean success)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:18082/tasks" + path))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .method(method, json == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        JSONObject result = JSON.parseObject(response.body());
+        assertEquals(Boolean.valueOf(success), result.get("success"), response.body());
+        return result;
+    }
+
+    @Test
+    void taskLifecycle() throws Exception {
+        HttpServer server = FeatCloud.cloudServer();
+        try {
+            server.listen(18082);
+            request("POST", "", "{\"title\":\"   \"}", false);
+            JSONObject task = request("POST", "", "{\"title\":\"Feat\"}", true).getJSONObject("data");
+            assertEquals(Boolean.FALSE, task.get("completed"));
+            assertNotNull(task.getString("id"));
+            String path = "/" + task.getString("id");
+            assertEquals("Feat", request("GET", path, null, true).getJSONObject("data").getString("title"));
+            request("PUT", path, "{\"title\":\"Done\",\"completed\":true}", true);
+            assertEquals(Boolean.TRUE, request("GET", path, null, true).getJSONObject("data").get("completed"));
+            request("DELETE", path, null, true);
+            request("GET", path, null, false);
+        } finally {
+            server.shutdown();
+        }
+    }
+}
+```
+
+</details>
+
 ## 运行与排查
 
-在工程根目录执行 `mvn clean test -DfailIfNoTests=true`，确认 Surefire 实际运行了对应测试，失败和错误均为 0。多个测试共用服务时可把启动和关闭移到 `@BeforeAll` 和 `@AfterAll`，并行任务应分配不同端口。
+```bash
+mvn clean test -DfailIfNoTests=true
+```
+
+任务工程应执行两个测试，失败和错误均为 0。空标题和删除后查询即使返回 HTTP 200，也应断言 `success: false`。
+
+<details>
+<summary>启动、路由与超时排查</summary>
 
 | 现象 | 先检查 |
 |---|---|
@@ -117,9 +147,41 @@ public class CloudApiTest {
 | 5 秒后超时 | 检查[异步处理](/feat/server/async/)的成功和异常分支。限时等待不会自动取消请求 |
 | HTTP 200 但业务失败 | 同时断言响应中的业务码、数据和错误信息。为缺参、非法路径参数、鉴权短路分别添加用例 |
 
-直接调用 Service 或 Mapper 的测试不会经过 Cloud 的参数绑定、Cookie 或 JSON 序列化。对打包后的 Jar 再发一次请求，分别断言 HTTP 状态、`success` 和 `data` 的类型与内容。
+</details>
 
-## 下一步：验证打包后的服务
+## Core 响应测试
 
-- **Cloud**：`CloudApiTest` 只验证 `/hello`。做过[任务持久化](/feat/cloud/mybatis/)的读者，再添加一条用例，依次创建、按返回的 ID 查询、删除、再次查询。最后一次应断言业务失败。按 [Cloud 部署](/feat/cloud/deployment/)启动 Jar 后，重复这组请求。
-- **Core**：按 [Core 部署](/feat/practices/deploy-core/)使用示例启动类。它提供的是 `/health`，访问后应收到 200 和 `ok`。
+仅使用 [Core](/feat/server/) 时，改用下例验证 HTTP 收发。
+
+<details>
+<summary>HelloApiTest.java · 只测 Core 服务</summary>
+
+```java title="HelloApiTest.java"
+import org.junit.jupiter.api.Test;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.client.HttpResponse;
+import tech.smartboot.feat.core.server.HttpServer;
+import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class HelloApiTest {
+    @Test
+    void shouldReturnOk() throws Exception {
+        HttpServer server = Feat.httpServer()
+                .httpHandler(req -> req.getResponse().write("ok"));
+        try {
+            server.listen(18080);
+            HttpResponse response = Feat.httpClient("http://127.0.0.1:18080")
+                    .get("/hello").submit().get(5, TimeUnit.SECONDS);
+            assertEquals(200, response.statusCode());
+            assertEquals("ok", response.body());
+        } finally {
+            server.shutdown();
+        }
+    }
+}
+```
+
+</details>
+
+下一步：[打包 Cloud 应用](/feat/cloud/deployment/)后重复任务请求。使用 Core 时请看 [Core 部署](/feat/practices/deploy-core/)。涉及登录与权限时，参照[双用户黑盒测试](/feat/building/task-app/)。

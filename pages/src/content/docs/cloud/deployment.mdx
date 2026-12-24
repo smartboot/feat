@@ -15,27 +15,16 @@ import SponsorAside from '../../../components/SponsorAside.astro';
 
 <SponsorAside />
 
-先验证 Fat Jar，再用同一份 Jar 构建容器。只有启动时间或内存占用需要进一步优化时，再评估 Native Image。多实例、探针和发布策略见[生产架构与运维](/feat/cloud/production-architecture/)。
+用 [快速开始](/feat/cloud/)的 `com.example.tasks.Bootstrap` 打包。**必须合并 CloudService 清单**，否则 `ServiceLoader` 可能找不到 [AOT 生成的服务](/feat/cloud/runtime/)。
 
 ## 常规交付路线
 
-### 打包前先确认服务发现文件
-
-以下示例沿用[快速开始](/feat/cloud/)的 `/hello`。保留 `src/main/java/com/example/tasks/Bootstrap.java` 和 `package com.example.tasks;`，无需移动或重建启动类。使用已有项目时，请把下方 `mainClass` 换成实际启动类的全限定名。
-
-运行 `mvn clean compile`。在应用模块中检查 [AOT 生成结果](/feat/cloud/runtime/)：
-
-```sh
-cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
-```
-
-记下当前模块的实现类名。启动时 `ServiceLoader` 依赖这份清单加载服务。若编译目录里就没有预期实现，先检查注解处理器和编译日志。
-
 ### 构建 Fat Jar
 
-![](./img/deployment_1.png)
+在现有 `build` 下加入 `finalName`，将 Shade 的 `plugin` 追加到原 `plugins`。保留启动插件和 [Surefire](/feat/practices/testing/)，不要再建一个 `build`。
 
-快速开始工程已有 `build`。保留启动插件和已配置的 [Surefire](/feat/practices/testing/)，把下方 `finalName` 放入现有 `build`，仅将 Shade 的 `plugin` 追加到同一个 `plugins`。没有 `build` 时才复制整个代码块。示例将产物固定为 `target/app.jar`。
+<details>
+<summary>pom.xml · Shade 配置与服务清单合并</summary>
 
 ```xml title="pom.xml"
 <build>
@@ -66,25 +55,42 @@ cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
 </build>
 ```
 
-`AppendingTransformer` 合并各模块的 CloudService 清单，`ManifestResourceTransformer` 写入启动类。执行以下命令，确认打包后的清单仍包含上一步记录的实现类，且 Manifest 中有 `Main-Class: com.example.tasks.Bootstrap`。
+`AppendingTransformer` 合并清单，`ManifestResourceTransformer` 写入启动类。已有项目请调整 `mainClass`。
+
+![](./img/deployment_1.png)
+
+</details>
+
+停掉占用 H2 文件的进程，再执行：
 
 ```sh
 mvn clean package
-unzip -p target/app.jar META-INF/services/tech.smartboot.feat.cloud.CloudService
-unzip -p target/app.jar META-INF/MANIFEST.MF
 java -jar target/app.jar
 ```
 
-在另一个终端执行 `curl -i http://127.0.0.1:8080/hello`，预期返回 200 和 `hello Feat Cloud`。接入 MyBatis 后，再创建一条任务，记下 ID，停止 Jar 并在同一目录重启，按 ID 查询应读到原任务。`./feat-demo.mv.db` 相对于进程工作目录。只复制 Jar 到空目录会使用新库，不会带上开发数据。
+另开终端访问 [http://localhost:8080/hello](http://localhost:8080/hello)，预期返回 `hello Feat Cloud`。按 [MyBatis 验证步骤](/feat/cloud/mybatis/)创建任务，改用 `java -jar target/app.jar` 在原目录重启，再按 ID 查询。数据库 `./feat-demo.mv.db` 不随 Jar 复制。
 
-若要选择已构建的 prod 环境，使用 `java -Dfeat.profiles.active=prod -jar target/app.jar`，并核对[环境配置](/feat/cloud/options/)中的实际端口。
+<details>
+<summary>排查路由缺失与 Profile 选择</summary>
+
+打包后对比编译目录和 Jar 中的清单，确认 Jar 包含当前模块的实现类，Manifest 中有 `Main-Class: com.example.tasks.Bootstrap`。
+
+```sh
+cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
+unzip -p target/app.jar META-INF/services/tech.smartboot.feat.cloud.CloudService
+unzip -p target/app.jar META-INF/MANIFEST.MF
+```
+
+编译目录就缺少实现类时，先检查注解处理器和编译日志。选择已构建的 prod 环境，使用 `java -Dfeat.profiles.active=prod -jar target/app.jar`，并核对[环境配置](/feat/cloud/options/)中的实际端口。
+
+</details>
 
 ### 构建 JRE 容器镜像
 
-从应用模块根目录构建。以下假设应用在容器内监听 `0.0.0.0:8080`，编译目标不高于 Java 21。若沿用了配置教程中的 `127.0.0.1`，先调整绑定地址并重新打包。
-
 <details>
 <summary>JRE 容器 · Dockerfile 与启动命令</summary>
+
+从应用模块根目录构建。以下假设应用在容器内监听 `0.0.0.0:8080`，编译目标不高于 Java 21。若沿用了配置教程中的 `127.0.0.1`，先调整绑定地址并重新打包。
 
 ```dockerfile title="Dockerfile"
 FROM eclipse-temurin:21-jre
@@ -101,18 +107,18 @@ docker run -d --name cloud-jre -p 127.0.0.1:9080:8080 feat-cloud-demo:jre
 docker logs cloud-jre
 ```
 
+等待服务启动后执行 `curl -i http://127.0.0.1:9080/hello`。结果应与 Jar 一致。若应用写入本地数据库或上传文件，挂载独立数据目录并授予 UID 10001 所需权限。验证后执行 `docker stop cloud-jre` 和 `docker rm cloud-jre`。
+
 </details>
 
-等待服务启动后执行 `curl -i http://127.0.0.1:9080/hello`。结果应与 Jar 一致。若应用写入本地数据库或上传文件，挂载独立数据目录并授予 UID 10001 所需权限。
-
 ## Native 优化路线
+
+<details>
+<summary>Native Image · 构建、运行与验证</summary>
 
 ![JRE 与 Native Image 交付方式对比](./img/native_image_1.png)
 
 以下 Dockerfile 用 GraalVM 构建，运行镜像需与生成文件的 CPU 架构、动态链接库兼容。先在测试环境验证第三方依赖涉及的反射、动态代理、资源和 JNI 配置。
-
-<details>
-<summary>Native Image · 构建、运行与验证</summary>
 
 ```dockerfile title="Dockerfile.native"
 FROM container-registry.oracle.com/graalvm/native-image:21 AS builder
@@ -134,13 +140,12 @@ docker run -d --name cloud-native -p 127.0.0.1:9081:8080 feat-cloud-demo:native
 docker logs cloud-native
 ```
 
-启动后请求 `http://127.0.0.1:9081/hello`。对两种镜像运行相同的路由、Profile、Mapper、SQL 初始化、静态资源和 Session 测试。比较冷启动时间、稳定内存和构建成本，再决定是否采用 Native。
+启动后请求 `http://127.0.0.1:9081/hello`。对两种镜像运行相同的路由、Profile、Mapper、SQL 初始化、静态资源和 Session 测试。比较冷启动时间、稳定内存和构建成本，再决定是否采用 Native。验证后执行 `docker stop cloud-native` 和 `docker rm cloud-native`。
 
 </details>
 
-验证后执行 `docker stop cloud-jre` 和 `docker rm cloud-jre`。Native 容器名为 `cloud-native`。
-
-## 常见问题
+<details>
+<summary>常见问题</summary>
 
 | 现象 | 优先检查 |
 | --- | --- |
@@ -151,6 +156,8 @@ docker logs cloud-native
 | 仅 Native 失败 | 用同一 Jar 复现，排查资源收录、反射配置和运行库 |
 
 更多问题见[故障排查](/feat/practices/faq/)。
+
+</details>
 
 ## 下一步：演练一次回滚
 
