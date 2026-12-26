@@ -55,3 +55,5 @@ jobs:
         run: mvn -B -f demo/otlp-cloud/pom.xml clean test
       - name: Verify optional Starter compile contract
         run: bash demo/otlp-cloud/check-optional.sh
+      - name: Verify generated OTLP Bean lifecycle
+        run: bash demo/otlp-cloud/check-bean.sh

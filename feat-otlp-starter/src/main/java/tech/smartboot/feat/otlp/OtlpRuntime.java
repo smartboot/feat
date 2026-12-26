@@ -1,8 +1,10 @@
 package tech.smartboot.feat.otlp;
 
+import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleHistogram;
+import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
 import io.opentelemetry.api.trace.StatusCode;
@@ -11,10 +13,7 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
-import tech.smartboot.feat.cloud.annotation.Bean;
-import tech.smartboot.feat.cloud.annotation.PostConstruct;
-import tech.smartboot.feat.cloud.annotation.PreDestroy;
-import tech.smartboot.feat.cloud.annotation.Value;
+import io.opentelemetry.sdk.common.CompletableResultCode;
 import tech.smartboot.feat.core.common.HttpProtocol;
 import tech.smartboot.feat.core.common.exception.HttpException;
 import tech.smartboot.feat.core.server.HttpRequest;
@@ -32,16 +31,16 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Optional OpenTelemetry application SDK. Declared as the {@link Bean}-annotated
- * {@code otlpRuntime} bean so the Cloud container creates and destroys it. The
- * observation boundary is a Cloud route handler, not the entire network request.
+ * Optional application-owned SDK. Generated Cloud services manage this as the
+ * {@code otlpRuntime} Bean. The observation boundary is a Cloud route handler,
+ * not the entire network request.
  */
-@Bean("otlpRuntime")
 public final class OtlpRuntime implements AutoCloseable {
     private static final Logger LOGGER = Logger.getLogger(OtlpRuntime.class.getName());
     private static final String SCOPE = "tech.smartboot.feat.cloud";
@@ -62,38 +61,30 @@ public final class OtlpRuntime implements AutoCloseable {
     private OpenTelemetrySdk sdk;
     private Tracer tracer;
     private DoubleHistogram duration;
+    // Publish fully initialized instrumentation to request and business threads.
+    private volatile boolean started;
     private final Map<HttpRequest, Observation> pending = new ConcurrentHashMap<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean warned = new AtomicBoolean();
 
-    /**
-     * Signals selected by {@code feat.observability.otlp.traces} /
-     * {@code feat.observability.otlp.metrics} through Feat Cloud's {@code @Value}
-     * injection. The generated {@code FeatApplication*} resolves those keys from the
-     * merged profile config and calls {@link #setTraces(boolean)} /
-     * {@link #setMetrics(boolean)} after construction. Both fields keep their
-     * default initial value until the setter runs.
-     */
-    @Value("${feat.observability.otlp.traces:true}")
-    private boolean traces;
-
-    @Value("${feat.observability.otlp.metrics:false}")
+    private boolean traces = true;
     private boolean metrics;
 
     /**
-     * Build the OpenTelemetry SDK for the configured signals. Called by Feat Cloud's
-     * container as the bean's {@link PostConstruct} lifecycle callback (after the
-     * {@code @Value} setters have run, and before routes are registered). Idempotent:
-     * repeated calls return the already created instance, so both container-managed
-     * and manual startup paths are safe. All transport and sampling configuration is
-     * delegated to the official SDK.
+     * Called by generated Cloud code before business postConstruct callbacks.
+     * Idempotent while open; configuration is frozen once started.
      */
-    @PostConstruct
     public synchronized OtlpRuntime start() {
-        if (sdk != null) {
-            if (closed.get()) {
-                throw new IllegalStateException("OtlpRuntime has already been closed");
-            }
+        if (closed.get()) {
+            throw new IllegalStateException("OtlpRuntime has already been closed");
+        }
+        if (started) {
+            return this;
+        }
+        if (!traces && !metrics) {
+            // An enabled build can disable both signals through runtime placeholders.
+            // Do not initialize the SDK or allocate a per-route wrapper in that case.
+            started = true;
             return this;
         }
         OpenTelemetrySdk sdk = AutoConfiguredOpenTelemetrySdk.builder()
@@ -118,45 +109,87 @@ public final class OtlpRuntime implements AutoCloseable {
                 })
                 .build().getOpenTelemetrySdk();
         try {
-            this.sdk = sdk;
-            this.tracer = traces ? sdk.getTracer(SCOPE) : null;
-            this.duration = metrics ? sdk.getMeter(SCOPE)
+            Tracer tracer = traces ? sdk.getTracer(SCOPE) : null;
+            DoubleHistogram duration = metrics ? sdk.getMeter(SCOPE)
                     .histogramBuilder("http.server.request.duration")
                     .setUnit("s")
                     .setDescription("Duration of Feat Cloud HTTP route handling")
                     .setExplicitBucketBoundariesAdvice(Arrays.asList(0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
                             0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0))
                     .build() : null;
+            this.sdk = sdk;
+            this.tracer = tracer;
+            this.duration = duration;
+            started = true;
         } catch (RuntimeException | Error error) {
-            sdk.close();
+            try {
+                sdk.close();
+            } catch (RuntimeException | Error closeError) {
+                error.addSuppressed(closeError);
+            }
             throw error;
         }
         return this;
     }
 
-    /**
-     * Publish the compile-time-selected signals to the generated setter calls. Kept
-     * for callers that build an {@link OtlpRuntime} manually.
-     */
+    /** Configure the signal before starting. */
     public OtlpRuntime traces(boolean traces) {
-        this.traces = traces;
+        setTraces(traces);
         return this;
     }
 
     /** @see #traces(boolean) */
     public OtlpRuntime metrics(boolean metrics) {
-        this.metrics = metrics;
+        setMetrics(metrics);
         return this;
     }
 
-    /** Setter used by the generated {@code @Value} injection. */
-    public void setTraces(boolean traces) {
+    public synchronized void setTraces(boolean traces) {
+        checkConfigurable();
         this.traces = traces;
     }
 
-    /** Setter used by the generated {@code @Value} injection. */
-    public void setMetrics(boolean metrics) {
+    public synchronized void setMetrics(boolean metrics) {
+        checkConfigurable();
         this.metrics = metrics;
+    }
+
+    private void checkConfigurable() {
+        if (started || closed.get()) {
+            throw new IllegalStateException("OtlpRuntime configuration is frozen after start or close");
+        }
+    }
+
+    private void checkStarted() {
+        if (!started || closed.get()) {
+            throw new IllegalStateException("OtlpRuntime is not running");
+        }
+    }
+
+    /**
+     * Used by generated routes with a runtime trace switch. Only evaluated when
+     * routes are registered, never by looking up the Bean on a request thread.
+     */
+    public boolean isTracingEnabled() {
+        checkStarted();
+        return tracer != null;
+    }
+
+    /** Application tracer with the default instrumentation scope. */
+    public Tracer getTracer() {
+        return getTracer(SCOPE);
+    }
+
+    /** Application tracer; disabled tracing returns the official API no-op. */
+    public Tracer getTracer(String scope) {
+        checkStarted();
+        return tracer == null ? OpenTelemetry.noop().getTracer(scope) : sdk.getTracer(scope);
+    }
+
+    /** Application meter; disabled metrics returns the official API no-op. */
+    public Meter getMeter(String scope) {
+        checkStarted();
+        return duration == null ? OpenTelemetry.noop().getMeter(scope) : sdk.getMeter(scope);
     }
 
     /**
@@ -165,6 +198,10 @@ public final class OtlpRuntime implements AutoCloseable {
      * final result before Core can reset a keep-alive request.
      */
     public RouterHandler instrument(String pattern, boolean asynchronous, RouterHandler handler) {
+        checkStarted();
+        if (tracer == null && duration == null) {
+            return handler;
+        }
         final String route = pattern.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
         return new RouterHandler() {
             @Override
@@ -446,11 +483,55 @@ public final class OtlpRuntime implements AutoCloseable {
         }
     }
 
+    /**
+     * The OTLP metric reader can reject a final collection while a periodic
+     * export is in flight. After recording pending requests, try an explicit
+     * bounded flush before shutting down the SDK. Delivery is still best effort.
+     */
+    private void flushMetrics() {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (!Thread.currentThread().isInterrupted()) {
+            long remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                break;
+            }
+            CompletableResultCode result = sdk.getSdkMeterProvider().forceFlush();
+            result.join(remaining, TimeUnit.NANOSECONDS);
+            if (result.isSuccess()) {
+                return;
+            }
+            if (!result.isDone()) {
+                break;
+            }
+            remaining = deadline - System.nanoTime();
+            if (remaining <= 0) {
+                break;
+            }
+            try {
+                TimeUnit.NANOSECONDS.sleep(Math.min(remaining, TimeUnit.MILLISECONDS.toNanos(25)));
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+        }
+        LOGGER.warning("OTLP metric flush did not complete before SDK shutdown");
+    }
+
     @Override
-    @PreDestroy
-    public void close() {
-        if (closed.compareAndSet(false, true)) {
+    public synchronized void close() {
+        if (!closed.compareAndSet(false, true)) {
+            return;
+        }
+        // Startup may have failed before an SDK was created (or both signals are off).
+        if (sdk == null) {
+            return;
+        }
+        try {
             pending.values().forEach(observation -> observation.finish(null, true));
+            if (duration != null) {
+                flushMetrics();
+            }
+        } finally {
             sdk.close();
         }
     }

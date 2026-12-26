@@ -1,0 +1,6 @@
+feat:
+  observability:
+    otlp:
+      enabled: true
+      traces: ${probe.traces:false}
+      metrics: ${probe.metrics:false}

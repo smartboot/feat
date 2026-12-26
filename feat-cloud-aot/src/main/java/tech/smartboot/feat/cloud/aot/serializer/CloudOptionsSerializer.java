@@ -270,14 +270,10 @@ public final class CloudOptionsSerializer implements Serializer {
             printWriter.println("\t\t}");
         }
         if (otlp.enabled) {
-            // OtlpRuntime is a @Bean("otlpRuntime") class. Its signal switches are
-            // @Value-injected fields; because the class lives in the optional Starter jar
-            // the annotation processor cannot see them, so we emit the same assignment the
-            // @Value code generator would: resolve each property from the merged profile
-            // config (or system property / environment variable) through the setters.
+            // Register the optional infrastructure bean before business beans are wired.
             printWriter.println("\t\tfeatOtlpRuntime = new " + OtlpConfig.TYPE + "();");
-            printWriter.println("\t\tfeatOtlpRuntime.setTraces(" + resolveOtlpFlag(otlp.tracesValue, true) + ");");
-            printWriter.println("\t\tfeatOtlpRuntime.setMetrics(" + resolveOtlpFlag(otlp.metricsValue, false) + ");");
+            printWriter.println("\t\tfeatOtlpRuntime.setTraces(" + otlp.tracesExpression() + ");");
+            printWriter.println("\t\tfeatOtlpRuntime.setMetrics(" + otlp.metricsExpression() + ");");
             printWriter.println("\t\tapplicationContext.addBean(\"" + OtlpConfig.BEAN + "\", featOtlpRuntime);");
         }
         for (Field field : ServerOptions.class.getDeclaredFields()) {
@@ -323,27 +319,6 @@ public final class CloudOptionsSerializer implements Serializer {
     private boolean isAutoSSL() {
         Object obj = JSONPath.eval(config, "$.server.autoSSL");
         return obj == Boolean.TRUE || "true".equals(obj);
-    }
-
-    /**
-     * Emit the expression that resolves one OTLP signal flag, mirroring what the
-     * {@code @Value} generator does for a boolean field: a YAML literal is baked in at
-     * compile time, while a {@code ${}} placeholder is resolved at startup through
-     * {@code resolveBoolProperty} (system property, then environment variable).
-     */
-    private String resolveOtlpFlag(Object value, boolean fallback) {
-        if (value instanceof Boolean) {
-            return value.toString();
-        }
-        if (value instanceof String) {
-            String text = (String) value;
-            if (text.startsWith("${") && text.endsWith("}")) {
-                return SerializerUtils.resolveBoolProperty(text);
-            }
-            return String.valueOf(Boolean.parseBoolean(text));
-        }
-        // Missing from the merged profile config: fall back to the per-signal default.
-        return String.valueOf(fallback);
     }
 
     @Override
@@ -393,18 +368,13 @@ public final class CloudOptionsSerializer implements Serializer {
 
     @Override
     public void serializePostConstruct() {
+        if (otlp.enabled) {
+            // Initialize infrastructure before the application's callbacks can use it.
+            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.start();");
+        }
         printWriter.println("\t\tfor (CloudService service : services) {");
         printWriter.println("\t\t\tservice.postConstruct(applicationContext);");
         printWriter.println("\t\t}");
-        if (otlp.enabled) {
-            // OtlpRuntime lives in the optional Starter jar, so the annotation processor
-            // cannot see its @PostConstruct method. Invoke the lifecycle callback
-            // explicitly; this runs before serializeRouter(), so the SDK is ready before
-            // the first request is routed.
-            printWriter.println("\t\tif (featOtlpRuntime != null) {");
-            printWriter.println("\t\t\tfeatOtlpRuntime.start();");
-            printWriter.println("\t\t}");
-        }
     }
 
     @Override

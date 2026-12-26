@@ -85,7 +85,7 @@ feat:
       metrics: true
 ```
 
-这些是编译期布尔值：enabled 默认 false，启用后 traces 默认 true，metrics 默认 false；暂不支持 logs。执行 `mvn clean compile`，启动时选择 prod。关闭的 Profile 不生成 OTLP 装配代码；同一 JAR 中其他开启环境的依赖仍然存在。
+`enabled` 是编译期布尔值，默认 false；启用后 `traces` 默认 true，`metrics` 默认 false，暂不支持 logs。两个信号开关既可使用编译期布尔值，也可写成 `${probe.traces:false}`、`${probe.metrics:true}` 等占位符，使同一构建产物在启动时按“系统属性 > 环境变量 > 默认值”解析。两个信号均在运行期关闭时，不创建 SDK，也不包装路由。执行 `mvn clean compile`，启动时选择 prod。关闭的 Profile 不生成 OTLP 装配代码；同一 JAR 中其他开启环境的依赖仍然存在。
 
 部署时使用标准 OpenTelemetry 配置，不将 Collector 地址和密钥写进编译配置：
 
@@ -97,7 +97,9 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 
 第一阶段仅覆盖 HTTP/1.x 的普通注解路由（含 AsyncResponse），导出服务端 Span 和 `http.server.request.duration`（秒，按 status、error.type 聚合数量与错误）。不包含路由前拒绝、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。业务自行创建的异步任务须显式捕获并包装 OTel Context。[可运行验收示例](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。
 
-生成的 `FeatApplication*` 把 `OtlpRuntime` 注册为容器 Bean，名称为 `otlpRuntime`；需要手动创建 Span 时可在 `@Bean` / `@Controller` 中用 `@Autowired private OtlpRuntime otlpRuntime;` 获取（字段名必须与 Bean 名一致）。`traces` / `metrics` 两个开关用 `@Value` 注入（`${feat.observability.otlp.traces}` / `${feat.observability.otlp.metrics}`），由生成代码按 profile 解析后调用 setter 赋值：YAML 字面量在编译期固化，写成 `${...}` 占位符时在启动期按“系统属性 > 环境变量 > 默认值”解析。SDK 直到容器执行 `@PostConstruct` 生命周期回调（即 `OtlpRuntime#start()`）才创建，构造方法不建立连接、不启动导出，且在路由注册前完成，所以第一个请求到达时 SDK 已经就绪；应用关闭时由生成的 `destroy()` 调用其 `close()` 释放 SDK。
+生成的 `FeatApplication*` 在开启的 Profile 中将 `OtlpRuntime` 注册为容器 Bean `otlpRuntime`。业务可以注入 `@Autowired private OtlpRuntime otlpRuntime;`，从本应用的 `@PostConstruct` 回调起使用 `getTracer("orders")` 和 `getMeter("orders")` 手工埋点；关闭的信号返回 OpenTelemetry 官方空操作实现。构造方法和 Bean 工厂方法执行时 SDK 尚未启动。应用销毁时先执行本应用的业务销毁回调，再尝试刷新待导出指标并关闭 SDK；导出仍为尽力而为，不保证远端接收。
+
+编译时关闭 OTLP 的 Profile 不注册该 Bean，因此不要在需要跨开启/关闭 Profile 运行的业务类中强制注入它。若需要在同一产物中灵活切换信号，可保持 `enabled: true` 并使用上述运行期信号占位符。
 
 ## `${...}`：注入部署环境中的值
 

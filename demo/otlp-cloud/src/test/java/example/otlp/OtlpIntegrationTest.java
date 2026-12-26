@@ -57,7 +57,7 @@ public class OtlpIntegrationTest {
         collector.start();
         String[] props = {"feat.profiles.active", "otel.exporter.otlp.endpoint", "otel.exporter.otlp.protocol",
                 "otel.traces.exporter", "otel.metrics.exporter", "otel.service.name", "otel.bsp.schedule.delay",
-                "otel.metric.export.interval", "otel.traces.sampler", "otel.propagators"};
+                "otel.metric.export.interval", "otel.traces.sampler", "otel.propagators", "probe.traces", "probe.metrics"};
         String[] before = new String[props.length];
         for (int i = 0; i < props.length; i++) {
             before[i] = System.getProperty(props[i]);
@@ -174,6 +174,7 @@ public class OtlpIntegrationTest {
             await(() -> !traces.isEmpty());
             assertTrue("traces-only profile must not export metrics", metrics.isEmpty());
             assertEquals(1, spans().size());
+            verifyDynamicSignals();
             assertTrue("receiver errors: " + errors, errors.isEmpty());
         } finally {
             collector.stop(0);
@@ -183,6 +184,141 @@ public class OtlpIntegrationTest {
                 } else {
                     System.setProperty(props[i], before[i]);
                 }
+            }
+        }
+    }
+
+    private void verifyDynamicSignals() throws Exception {
+        traces.clear();
+        metrics.clear();
+        System.setProperty("probe.traces", "false");
+        System.setProperty("probe.metrics", "false");
+        int port = freePort();
+        HttpServer server = start("dynamic", port);
+        try {
+            assertEquals("00000000000000000000000000000000:off", get(port, "/orders/off", TRACEPARENT, 200));
+            assertTrue(get(port, "/orders/async/off", TRACEPARENT, 200).contains("off"));
+        } finally {
+            server.shutdown();
+        }
+        assertTrue(traces.isEmpty());
+        assertTrue(metrics.isEmpty());
+
+        System.setProperty("probe.traces", "true");
+        port = freePort();
+        server = start("dynamic", port);
+        try {
+            String body = get(port, "/orders/isolated/ok", TRACEPARENT, 200);
+            assertTrue(body, body.contains("\"traceId\":\"" + TRACE_ID + "\""));
+        } finally {
+            server.shutdown();
+        }
+        assertEquals(1, spans().size());
+        assertTrue(metrics.isEmpty());
+        traces.clear();
+
+        System.setProperty("probe.metrics", "true");
+        port = freePort();
+        server = start("dynamicmetrics", port);
+        try {
+            assertEquals("00000000000000000000000000000000:metric", get(port, "/orders/metric", TRACEPARENT, 200));
+            get(port, "/orders/async/metric", TRACEPARENT, 200);
+        } finally {
+            server.shutdown();
+        }
+        assertTrue(traces.isEmpty());
+        assertEquals(1, histogramCount("/orders/{id}", "200"));
+        assertEquals(1, histogramCount("/orders/async/{id}", "200"));
+        metrics.clear();
+
+        System.setProperty("probe.metrics", "false");
+        port = freePort();
+        server = start("dynamicmetrics", port);
+        try {
+            get(port, "/orders/off", TRACEPARENT, 200);
+        } finally {
+            server.shutdown();
+        }
+        assertTrue(traces.isEmpty());
+        assertTrue(metrics.isEmpty());
+    }
+
+    @Test
+    public void shutdownWhileMetricExportIsInFlight() throws Exception {
+        CountDownLatch inFlight = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        ExecutorService receiver = Executors.newCachedThreadPool();
+        ExecutorService shutdown = Executors.newSingleThreadExecutor();
+        com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
+        collector.setExecutor(receiver);
+        collector.createContext("/v1/traces", exchange -> receive(exchange, true));
+        collector.createContext("/v1/metrics", exchange -> {
+            try {
+                metrics.add(ExportMetricsServiceRequest.parseFrom(read(exchange.getRequestBody())));
+                if (inFlight.getCount() != 0) {
+                    inFlight.countDown();
+                    assertTrue("test receiver never released", release.await(10, TimeUnit.SECONDS));
+                }
+                exchange.sendResponseHeaders(200, -1);
+            } catch (Throwable error) {
+                errors.add(error);
+                exchange.sendResponseHeaders(400, -1);
+            } finally {
+                exchange.close();
+            }
+        });
+        collector.start();
+        String[] keys = {"feat.profiles.active", "otel.exporter.otlp.endpoint", "otel.exporter.otlp.protocol",
+                "otel.traces.exporter", "otel.metrics.exporter", "otel.bsp.schedule.delay",
+                "otel.metric.export.interval", "otel.traces.sampler", "otel.propagators"};
+        String[] before = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) {
+            before[i] = System.getProperty(keys[i]);
+        }
+        HttpServer server = null;
+        OrdersController.PENDING.clear();
+        try {
+            System.setProperty("otel.exporter.otlp.endpoint", "http://127.0.0.1:" + collector.getAddress().getPort());
+            System.setProperty("otel.exporter.otlp.protocol", "http/protobuf");
+            System.setProperty("otel.traces.exporter", "otlp");
+            System.setProperty("otel.metrics.exporter", "otlp");
+            System.setProperty("otel.bsp.schedule.delay", "50");
+            System.setProperty("otel.metric.export.interval", "100");
+            System.setProperty("otel.traces.sampler", "always_on");
+            System.setProperty("otel.propagators", "tracecontext");
+            int port = freePort();
+            server = start("prod", port);
+            get(port, "/orders/warm", TRACEPARENT, 200);
+            assertTrue("expected a periodic metric export", inFlight.await(5, TimeUnit.SECONDS));
+            try (Socket disconnected = pendingRequest(port, "disconnected");
+                 Socket unfinished = pendingRequest(port, "unfinished")) {
+                disconnected.setSoLinger(true, 0);
+                disconnected.close();
+                HttpServer running = server;
+                Future<?> closed = shutdown.submit(running::shutdown);
+                // Observe both spans while the first metric export is still blocked.
+                await(() -> spans().stream().filter(s -> s.getName().equals("GET /orders/pending/{id}")).count() == 2);
+                // Keep the exporter busy through the final collection attempt.
+                Thread.sleep(300);
+                release.countDown();
+                closed.get(15, TimeUnit.SECONDS);
+                OrdersController.PENDING.get("disconnected").complete();
+                OrdersController.PENDING.get("unfinished").complete();
+            }
+            assertEquals(2, histogramCount("/orders/pending/{id}", ""));
+            assertEquals(3, spans().size());
+            assertTrue("receiver errors: " + errors, errors.isEmpty());
+        } finally {
+            release.countDown();
+            if (server != null) server.shutdown();
+            shutdown.shutdownNow();
+            collector.stop(0);
+            receiver.shutdownNow();
+            OrdersController.PENDING.clear();
+            for (int i = 0; i < keys.length; i++) {
+                if (before[i] == null) System.clearProperty(keys[i]);
+                else System.setProperty(keys[i], before[i]);
             }
         }
     }
@@ -303,6 +439,9 @@ public class OtlpIntegrationTest {
             String code = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
             if (name.contains("Prod")) {
                 prod |= code.contains("tech.smartboot.feat.otlp.OtlpRuntime");
+            }
+            if (name.contains("Metrics") || name.contains("Dynamicmetrics")) {
+                assertFalse(code.contains("bindAsyncCompletion"));
             }
             if (name.contains("Dev")) {
                 dev = true;

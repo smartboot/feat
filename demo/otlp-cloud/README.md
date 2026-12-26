@@ -17,6 +17,15 @@ connection sees no preceding span, checks the trace ID seen by framework-owned J
 serialization even when a worker has an unrelated ambient span, exercises cancelled
 and failed serialization,
 and verifies exactly-once observation of disconnected/unfinished requests on shutdown.
+A separate test delays the response to a periodic metric export until shutdown
+has recorded pending requests; the final histogram must still contain both requests.
+Dynamic profiles verify that runtime signal flags can enable or disable tracing
+and metrics without recompilation. Direct lifecycle tests cover startup failure,
+idempotent shutdown and the SDK-free, wrapper-free path when both signals are off.
+
+Run `bash demo/otlp-cloud/check-bean.sh` to verify a real injected business Bean
+can use the SDK during initialization and destruction, including failed startup.
+Compile-time disabled profiles intentionally do not register the Bean.
 
 To connect to a real Collector, set `OTEL_SERVICE_NAME=orders`,
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, select `prod` with
