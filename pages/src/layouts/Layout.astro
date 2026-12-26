@@ -1,22 +1,31 @@
 ---
 interface Props {
   title: string;
+  locale?: "zh-CN" | "en";
   description?: string;
   keywords?: string;
   image?: string;
 }
 
-const { title, description, keywords, image } = Astro.props;
+const { title, description, keywords, image, locale = "zh-CN" } = Astro.props;
+const english = locale === "en";
 
 // 默认 SEO 元数据
 const defaultDescription = 'Feat 是一款基于 Java 语言开发的轻量级、高性能 Web 服务器，以 AI 原生和云原生双引擎驱动，运行性能超 Vert.x，开发体验近似 SpringBoot';
 const defaultKeywords = 'smart-http,feat,web,java web,web 服务器，java 服务器，高性能 web 服务器，AI 原生，云原生，开源框架';
-const siteUrl = 'https://smartboot.tech/feat';
+const rootUrl = 'https://smartboot.tech/feat/';
+const siteUrl = rootUrl + (english ? 'en/' : '');
+const localizedDescription = english
+  ? 'Feat is a lightweight, high-performance Java Web framework for HTTP services, business applications, and AI integration.'
+  : defaultDescription;
+const localizedKeywords = english
+  ? 'Feat, Java Web, Java framework, HTTP server, AI integration, compile-time dependency injection'
+  : defaultKeywords;
 const imageUrl = image || '/feat/og-image.png';
 ---
 
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang={locale}>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -24,24 +33,28 @@ const imageUrl = image || '/feat/og-image.png';
   
   <!-- SEO Meta Tags -->
   <title>{title}</title>
-  <meta name="description" content={description || defaultDescription} />
-  <meta name="keywords" content={keywords || defaultKeywords} />
+  <meta name="description" content={description || localizedDescription} />
+  <meta name="keywords" content={keywords || localizedKeywords} />
   <meta name="author" content="SmartBoot Team" />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href={siteUrl} />
+  <link rel="alternate" hreflang="zh-CN" href={rootUrl} />
+  <link rel="alternate" hreflang="en" href={rootUrl + 'en/'} />
+  <link rel="alternate" hreflang="x-default" href={rootUrl} />
   
   <!-- Open Graph / Facebook -->
   <meta property="og:type" content="website" />
+  <meta property="og:locale" content={english ? "en_US" : "zh_CN"} />
   <meta property="og:url" content={siteUrl} />
   <meta property="og:title" content={title} />
-  <meta property="og:description" content={description || defaultDescription} />
+  <meta property="og:description" content={description || localizedDescription} />
   <meta property="og:image" content={imageUrl} />
   
   <!-- Twitter -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:url" content={siteUrl} />
   <meta name="twitter:title" content={title} />
-  <meta name="twitter:description" content={description || defaultDescription} />
+  <meta name="twitter:description" content={description || localizedDescription} />
   <meta name="twitter:image" content={imageUrl} />
   
   <!-- Favicon -->
@@ -135,7 +148,7 @@ const imageUrl = image || '/feat/og-image.png';
 </head>
 <body>
   <!-- 跳过链接，提高可访问性 -->
-  <a href="#main-content" class="skip-link">跳到主要内容</a>
+  <a href="#main-content" class="skip-link">{english ? "Skip to main content" : "跳到主要内容"}</a>
   
   <slot />
   
