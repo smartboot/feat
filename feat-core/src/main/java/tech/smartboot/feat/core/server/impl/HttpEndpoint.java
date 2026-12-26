@@ -119,7 +119,8 @@ public final class HttpEndpoint extends Endpoint implements HttpRequest, Reset {
         long contentLength = getContentLength();
         if (contentLength > 0) {
             inputStream = new PostInputStream(this, contentLength, remainingThreshold);
-        } else if (getHeader(HeaderName.UPGRADE) != null) {
+        } else if (upgrade != null && getHeader(HeaderName.UPGRADE) != null) {
+            // A requested upgrade does not change HTTP body framing until accepted.
             inputStream = new PostInputStream(this, Long.MAX_VALUE, Long.MAX_VALUE);
         } else {
             inputStream = BodyInputStream.EMPTY_INPUT_STREAM;
@@ -237,6 +238,11 @@ public final class HttpEndpoint extends Endpoint implements HttpRequest, Reset {
 
     public void setUpgrade(Upgrade upgrade) {
         this.upgrade = upgrade;
+        // A handler may have inspected the body before accepting the upgrade.
+        if (upgrade != null && inputStream == BodyInputStream.EMPTY_INPUT_STREAM
+                && getHeader(HeaderName.UPGRADE) != null) {
+            inputStream = null;
+        }
     }
 
     @Override
