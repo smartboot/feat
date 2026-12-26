@@ -108,10 +108,10 @@ public final class OtlpRuntime implements AutoCloseable {
 
     /**
      * Wrap generated finite request/response handlers, once per registered route.
-     * A separate completion future allows us to observe the final route result
-     * before Core is notified and can reset a keep-alive request.
+     * Only asynchronous routes need a separate completion future to observe the
+     * final result before Core can reset a keep-alive request.
      */
-    public RouterHandler instrument(String pattern, RouterHandler handler) {
+    public RouterHandler instrument(String pattern, boolean asynchronous, RouterHandler handler) {
         final String route = pattern.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
         return new RouterHandler() {
             @Override
@@ -125,12 +125,12 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context);
                     return;
                 }
-                Observation observation = tryBegin(context, route);
+                Observation observation = tryBegin(context, route, false);
                 if (observation == null) {
                     handler.handle(context);
                     return;
                 }
-                try (Scope ignored = observation.context.makeCurrent()) {
+                try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
                     handler.handle(context);
                 } catch (Throwable error) {
                     observation.finish(error, false);
@@ -145,7 +145,18 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
-                Observation observation = tryBegin(context, route);
+                // Generated synchronous routes implement only handle(Context). Preserve
+                // RouterHandler's completion contract without allocating a second future
+                // or tracking a request that cannot outlive this invocation.
+                if (!asynchronous) {
+                    try {
+                        handle(context);
+                    } finally {
+                        completion.complete(null);
+                    }
+                    return;
+                }
+                Observation observation = tryBegin(context, route, true);
                 if (observation == null) {
                     handler.handle(context, completion);
                     return;
@@ -153,7 +164,7 @@ public final class OtlpRuntime implements AutoCloseable {
                 CompletableFuture<Void> observed = new CompletableFuture<>();
                 // Register only AFTER the delegate returns normally. Core's default
                 // RouterHandler completes its future in finally, even when it throws.
-                try (Scope ignored = observation.context.makeCurrent()) {
+                try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
                     handler.handle(context, observed);
                 } catch (Throwable error) {
                     observation.finish(error, false);
@@ -162,11 +173,14 @@ public final class OtlpRuntime implements AutoCloseable {
                 observed.whenComplete((unused, error) -> {
                     // Capture the route result while the response still belongs to this request.
                     // Never change the framework future's outcome, including disconnect races.
-                    observation.finish(error, false);
-                    if (error == null) {
-                        completion.complete(null);
-                    } else {
-                        completion.completeExceptionally(error);
+                    try {
+                        observation.finish(error, false);
+                    } finally {
+                        if (error == null) {
+                            completion.complete(null);
+                        } else {
+                            completion.completeExceptionally(error);
+                        }
                     }
                 });
             }
@@ -177,24 +191,29 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.onClose(request);
                 } finally {
                     Observation observation = pending.get(request);
-                    if (observation != null) {
-                        observation.finish(null, !request.getResponse().isClosed());
+                    // Response.close() can synchronously close the socket while
+                    // the handler is still executing. Only an unexpected disconnect
+                    // races the future; an intentional close is observed at completion.
+                    if (observation != null && !request.getResponse().isClosed()) {
+                        observation.finish(null, true);
                     }
                 }
             }
         };
     }
 
-    private Observation tryBegin(Context request, String route) {
+    private Observation tryBegin(Context request, String route, boolean asynchronous) {
         try {
-            return begin(request, route);
+            return begin(request, route, asynchronous);
         } catch (RuntimeException error) {
             warn(error);
             return null;
         }
     }
 
-    private Observation begin(Context request, String route) {
+    private Observation begin(Context request, String route, boolean asynchronous) {
+        long start = duration == null ? 0 : System.nanoTime();
+        String scheme = request.Request.getScheme();
         String original = request.Request.getMethod();
         String method = METHODS.contains(original) ? original : "_OTHER";
         io.opentelemetry.context.Context parent = io.opentelemetry.context.Context.root();
@@ -206,42 +225,84 @@ public final class OtlpRuntime implements AutoCloseable {
                 .setParent(parent)
                 .setAttribute("http.request.method", method)
                 .setAttribute("http.route", route)
-                .setAttribute("url.scheme", request.Request.getScheme())
+                .setAttribute("url.scheme", scheme)
                 .startSpan();
-        if (span != null && request.Request.getProtocol() != null) {
-            span.setAttribute("network.protocol.version", request.Request.getProtocol().getProtocol().replace("HTTP/", ""));
+        try {
+            if (span != null && request.Request.getProtocol() != null) {
+                span.setAttribute("network.protocol.version",
+                        request.Request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0");
+            }
+            if (span != null && "_OTHER".equals(method) && original != null) {
+                span.setAttribute("http.request.method_original", original);
+            }
+            Observation observation = new Observation(request, route, method, scheme, span,
+                    span == null ? parent : parent.with(span), start, asynchronous);
+            if (asynchronous) {
+                pending.put(request.Request, observation);
+                // Close/shutdown may have happened before insertion. Recheck
+                // after publishing so a never-completing future cannot leak a span.
+                if (closed.get() || (request.Request instanceof HttpEndpoint
+                        && ((HttpEndpoint) request.Request).getAioSession().isInvalid()
+                        && !((HttpEndpoint) request.Request).getResponse().isClosed())) {
+                    observation.finish(null, true);
+                    return null;
+                }
+            }
+            return observation;
+        } catch (RuntimeException failure) {
+            if (span != null) {
+                span.end();
+            }
+            throw failure;
         }
-        if (span != null && "_OTHER".equals(method) && original != null) {
-            span.setAttribute("http.request.method_original", original);
-        }
-        Observation observation = new Observation(request, route, method, span, span == null ? parent : parent.with(span));
-        pending.put(request.Request, observation);
-        return observation;
     }
 
     private final class Observation {
         private final Context request;
         private final String route;
         private final String method;
+        private final String scheme;
         private final Span span;
         private final io.opentelemetry.context.Context context;
-        private final long start = duration == null ? 0 : System.nanoTime();
-        private final AtomicBoolean ended = new AtomicBoolean();
+        private final long start;
+        private final boolean asynchronous;
+        // Accessed under this observation's monitor, only on the asynchronous path.
+        private boolean ended;
 
-        private Observation(Context request, String route, String method, Span span,
-                            io.opentelemetry.context.Context context) {
+        private Observation(Context request, String route, String method, String scheme, Span span,
+                            io.opentelemetry.context.Context context, long start, boolean asynchronous) {
             this.request = request;
             this.route = route;
             this.method = method;
+            this.scheme = scheme;
             this.span = span;
             this.context = context;
+            this.start = start;
+            this.asynchronous = asynchronous;
         }
 
-        private boolean finish(Throwable error, boolean disconnected) {
-            if (!ended.compareAndSet(false, true)) {
-                return false;
+        private void finish(Throwable error, boolean disconnected) {
+            if (!asynchronous) {
+                record(error, disconnected);
+                return;
             }
-            pending.remove(request.Request, this);
+            // A shutdown or disconnect can race the future. Keep the request in
+            // pending until recording is complete; shutdown must not close the
+            // SDK while a winning completion is still exporting its result.
+            synchronized (this) {
+                if (ended) {
+                    return;
+                }
+                ended = true;
+                try {
+                    record(error, disconnected);
+                } finally {
+                    pending.remove(request.Request, this);
+                }
+            }
+        }
+
+        private void record(Throwable error, boolean disconnected) {
             try {
                 HttpResponse response = request.Response;
                 boolean committed = response.getOutputStream().isCommitted();
@@ -271,7 +332,7 @@ public final class OtlpRuntime implements AutoCloseable {
                     AttributesBuilder attributes = Attributes.builder()
                             .put("http.request.method", method)
                             .put("http.route", route)
-                            .put("url.scheme", request.Request.getScheme());
+                            .put("url.scheme", scheme);
                     if (status != null) {
                         attributes.put("http.response.status_code", status.longValue());
                     }
@@ -291,7 +352,6 @@ public final class OtlpRuntime implements AutoCloseable {
                     }
                 }
             }
-            return true;
         }
     }
 

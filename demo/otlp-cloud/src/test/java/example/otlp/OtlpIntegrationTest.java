@@ -28,6 +28,11 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -97,6 +102,8 @@ public class OtlpIntegrationTest {
                     assertEquals(TRACE_ID + ":keep1", keepAlive(connection, in, "/orders/keep1", TRACEPARENT));
                     assertEquals(TRACE_ID_2 + ":keep2", keepAlive(connection, in, "/orders/keep2",
                             "00-" + TRACE_ID_2 + "-" + PARENT_ID + "-01"));
+                    assertEquals("00000000000000000000000000000000",
+                            keepAlive(connection, in, "/orders/untraced", TRACEPARENT));
                 }
             } finally {
                 server.shutdown();
@@ -140,6 +147,10 @@ public class OtlpIntegrationTest {
 
             traces.clear();
             metrics.clear();
+            verifyConcurrentAndExceptionalRequests();
+
+            traces.clear();
+            metrics.clear();
             port = freePort();
             server = start("metrics", port);
             try {
@@ -173,6 +184,108 @@ public class OtlpIntegrationTest {
                     System.setProperty(props[i], before[i]);
                 }
             }
+        }
+    }
+
+    private void verifyConcurrentAndExceptionalRequests() throws Exception {
+        final int port = freePort();
+        final int total = 30;
+        OrdersController.WORKER_ERRORS.clear();
+        OrdersController.WORKER_COMPLETIONS.set(0);
+        OrdersController.PENDING.clear();
+        HttpServer server = start("prod", port);
+        ExecutorService clients = Executors.newFixedThreadPool(10);
+        try {
+            CountDownLatch start = new CountDownLatch(1);
+            List<Future<?>> calls = new ArrayList<>();
+            for (int i = 1; i <= total; i++) {
+                final int id = i;
+                calls.add(clients.submit(() -> {
+                    start.await();
+                    int status = id % 3 == 0 ? 500 : id % 3 == 1 ? 200 : 404;
+                    String key = (status == 500 ? "error" : status == 404 ? "missing" : "ok") + id;
+                    String trace = String.format("%032x", id);
+                    String body = get(port, "/orders/isolated/" + key,
+                            "00-" + trace + "-" + String.format("%016x", id) + "-01", status);
+                    if (status == 200) {
+                        assertTrue(body, body.contains(trace + ":" + key));
+                    }
+                    return null;
+                }));
+            }
+            start.countDown();
+            for (Future<?> call : calls) {
+                call.get(15, TimeUnit.SECONDS);
+            }
+            await(() -> OrdersController.WORKER_COMPLETIONS.get() == total);
+            assertTrue(OrdersController.WORKER_ERRORS.toString(), OrdersController.WORKER_ERRORS.isEmpty());
+
+            get(port, "/orders/immediate", TRACEPARENT, 200);
+            get(port, "/orders/cancelled", TRACEPARENT, 500);
+            get(port, "/orders/serialization-error", TRACEPARENT, 500);
+            // Leave an unfinished route on a live connection and race a second
+            // request's completion with client disconnection. Shutdown must drain
+            // pending observations exactly once; late business completions must not
+            // create another span or touch a reused request's observation.
+            try (Socket disconnected = pendingRequest(port, "disconnected");
+                 Socket unfinished = pendingRequest(port, "unfinished")) {
+                disconnected.setSoLinger(true, 0);
+                disconnected.close();
+                server.shutdown();
+                OrdersController.PENDING.get("disconnected").complete();
+                OrdersController.PENDING.get("unfinished").complete();
+            }
+        } finally {
+            clients.shutdownNow();
+            server.shutdown();
+            OrdersController.PENDING.clear();
+        }
+        await(() -> spans().size() >= total + 5 && !metrics.isEmpty());
+        List<Span> spans = spans();
+        assertEquals(total + 5, spans.size());
+        assertEquals(total + 5, spans.stream().map(Span::getSpanId).distinct().count());
+        for (int i = 1; i <= total; i++) {
+            final String trace = String.format("%032x", i);
+            List<Span> matching = spans.stream().filter(s -> trace.equals(hex(s.getTraceId()))).collect(Collectors.toList());
+            assertEquals("exactly one span for " + trace, 1, matching.size());
+            Span span = matching.get(0);
+            int status = i % 3 == 0 ? 500 : i % 3 == 1 ? 200 : 404;
+            assertEquals(String.format("%016x", i), hex(span.getParentSpanId()));
+            assertEquals("GET /orders/isolated/{id}", span.getName());
+            assertEquals(Integer.toString(status), attribute(span, "http.response.status_code"));
+            assertEquals(status == 500 ? Status.StatusCode.STATUS_CODE_ERROR : Status.StatusCode.STATUS_CODE_UNSET,
+                    span.getStatus().getCode());
+        }
+        for (String path : new String[]{"cancelled", "serialization-error"}) {
+            Span span = named(spans, "GET /orders/" + path);
+            assertEquals("500", attribute(span, "http.response.status_code"));
+            assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
+        }
+        List<Span> pending = spans.stream().filter(s -> s.getName().equals("GET /orders/pending/{id}")).collect(Collectors.toList());
+        assertEquals(2, pending.size());
+        for (Span span : pending) {
+            assertEquals("connection_closed", attribute(span, "error.type"));
+            assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
+            assertEquals("", attribute(span, "http.response.status_code"));
+        }
+        for (String status : new String[]{"200", "404", "500"}) {
+            assertEquals(total / 3, histogramCount("/orders/isolated/{id}", status));
+        }
+        assertEquals(2, histogramCount("/orders/pending/{id}", ""));
+        assertTrue("receiver errors: " + errors, errors.isEmpty());
+    }
+
+    private static Socket pendingRequest(int port, String id) throws Exception {
+        Socket socket = new Socket("127.0.0.1", port);
+        try {
+            socket.getOutputStream().write(("GET /orders/pending/" + id + " HTTP/1.1\r\nHost: localhost\r\n"
+                    + "traceparent: " + TRACEPARENT + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            socket.getOutputStream().flush();
+            await(() -> OrdersController.PENDING.containsKey(id));
+            return socket;
+        } catch (Throwable e) {
+            socket.close();
+            throw e;
         }
     }
 
