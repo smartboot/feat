@@ -1,70 +1,90 @@
-<div class="feat-home">
+---
+interface Props {
+  locale?: 'zh-CN' | 'en';
+}
+const { locale = 'zh-CN' } = Astro.props;
+const english = locale === 'en';
+const t = (zh: string, en: string) => english ? en : zh;
+const href = (path = '') => '/feat/' + (english ? 'en/' : '') + path;
+const labels = {
+  excerpt: t('核心代码片段', 'Code excerpt'),
+  expand: t('查看完整源码', 'View full source'),
+  collapse: t('收起完整源码', 'Hide full source'),
+  copy: t('复制完整代码', 'Copy full code'),
+  copied: t('已复制', 'Copied'),
+  manualCopy: t('请手动复制', 'Copy manually'),
+  fullCode: t('完整 Java 代码', 'Full Java source'),
+  pause: t('暂停光带动画', 'Pause animation'),
+  play: t('播放光带动画', 'Play animation'),
+};
+---
+<div class="feat-home" data-locale={locale}>
   <header class="wrap" id="top">
-    <a class="brand" href="/feat/"><img src="/feat/feat-logo-dark.svg" width="106" height="38" alt="Feat" /></a>
-    <nav id="links" aria-label="首页导航">
-      <a href="/feat/guides/">开发文档</a>
-      <a href="/feat/en/guides/" lang="en">English</a>
-      <a href="/feat/building/ai-coding-guide/">AI 辅助开发</a>
-      <a href="#performance">性能测试</a>
-      <a href="/feat/sponsors/">赞助支持</a>
+    <a class="brand" href={href('')}><img src="/feat/feat-logo-dark.svg" width="106" height="38" alt="Feat" /></a>
+    <nav id="links" aria-label={t('首页导航', 'Main navigation')}>
+      <a href={href('guides/')}>{t('开发文档', 'Documentation')}</a>
+      <a href={href('building/ai-coding-guide/')}>{t('AI 辅助开发', 'AI-assisted development')}</a>
+      <a href="#performance">{t('性能测试', 'Benchmarks')}</a>
+      <a href={href('sponsors/')}>{t('赞助支持', 'Sponsor')}</a>
     </nav>
-    <a class="github" href="https://github.com/smartboot/feat">
+    <a class="language" href={english ? '/feat/' : '/feat/en/'} lang={english ? 'zh-CN' : 'en'} hreflang={english ? 'zh-CN' : 'en'}>{english ? '简体中文' : 'English'}</a>
+    <a class="github" aria-label="GitHub" href="https://github.com/smartboot/feat">
       <svg viewBox="0 0 24 24" width="20" fill="currentColor" aria-hidden="true"><path d="M12 .7a11.6 11.6 0 0 0-3.67 22.6c.58.1.79-.25.79-.56v-2.15c-3.23.7-3.91-1.37-3.91-1.37-.53-1.34-1.29-1.7-1.29-1.7-1.06-.73.08-.71.08-.71 1.17.08 1.79 1.2 1.79 1.2 1.04 1.78 2.72 1.27 3.38.97.1-.75.41-1.27.74-1.56-2.58-.3-5.29-1.29-5.29-5.74 0-1.27.46-2.31 1.2-3.12-.12-.3-.52-1.48.12-3.08 0 0 .98-.31 3.2 1.19a11.1 11.1 0 0 1 5.82 0c2.22-1.5 3.2-1.19 3.2-1.19.64 1.6.24 2.78.12 3.08.74.81 1.2 1.85 1.2 3.12 0 4.46-2.72 5.44-5.3 5.74.42.36.79 1.06.79 2.14v3.18c0 .31.21.67.8.56A11.6 11.6 0 0 0 12 .7Z"/></svg>
-      GitHub <span>↗</span>
+      <span class="github-label">GitHub</span> <span aria-hidden="true">↗</span>
     </a>
-    <button class="menu" aria-label="导航菜单" aria-controls="links" aria-expanded="false"><i></i><i></i></button>
+    <button class="menu" aria-label={t('导航菜单', 'Navigation menu')} aria-controls="links" aria-expanded="false"><i></i><i></i></button>
   </header>
   <main id="main-content">
     <section class="hero wrap">
       <div class="intro">
         <p class="label">JAVA WEB FRAMEWORK</p>
-        <h1>让 Java 应用<br/><em>轻装上阵。</em></h1>
-        <p class="lead">轻量、高性能的 Java Web 框架。<br/>从 HTTP 服务到业务应用和 AI 集成，按需引入。</p>
+        <h1>{t('让 Java 应用', 'Build lighter')}<br/><em>{t('轻装上阵。', 'Java apps.')}</em></h1>
+        <p class="lead">{t('轻量、高性能的 Java Web 框架。', 'A lightweight, high-performance Java Web framework.')}<br/>{t('从 HTTP 服务到业务应用和 AI 集成，按需引入。', 'From HTTP services to business applications and AI integration. Use only what you need.')}</p>
         <div class="actions">
-          <a class="primary" href="/feat/cloud/">快速开始 <span>→</span></a>
-          <a class="outline" href="#examples">查看示例 <span aria-hidden="true">↓</span></a>
+          <a class="primary" href={href('cloud/')}>{t('快速开始', 'Quick start')} <span>→</span></a>
+          <a class="outline" href="#examples">{t('查看示例', 'View examples')} <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="ai-note"><strong>AI 编程友好</strong> · 仅凭官方文档，AI 即可独立开发完整应用。</p>
+        <p class="ai-note"><strong>{t('AI 编程友好', 'AI-friendly')}</strong> · {t("仅凭官方文档，AI 即可独立开发完整应用。", "Build complete applications with AI using the official documentation.")}</p>
       </div>
-      <div class="orbit" role="group" aria-label="探索 Feat 模块">
+      <div class="orbit" role="group" aria-label={t('探索 Feat 模块', 'Explore Feat modules')}>
         <div class="moving">
           <canvas class="silk" width="1500" height="1200" aria-hidden="true"></canvas>
           <canvas class="flow" width="1050" height="840" aria-hidden="true"></canvas>
         </div>
-        <a class="node cloud" href="/feat/cloud/" aria-label="Feat Cloud 业务开发">Cloud</a>
-        <a class="node core" href="/feat/server/" aria-label="Feat Core HTTP 服务">Core</a>
-        <a class="node ai" href="/feat/ai/" aria-label="Feat AI 模型接入">AI</a>
-        <button class="toggle" type="button" aria-label="暂停光带动画" hidden></button>
+        <a class="node cloud" href={href('cloud/')} aria-label={t('Feat Cloud 业务开发', 'Feat Cloud business applications')}>Cloud</a>
+        <a class="node core" href={href('server/')} aria-label={t('Feat Core HTTP 服务', 'Feat Core HTTP services')}>Core</a>
+        <a class="node ai" href={href('ai/')} aria-label={t('Feat AI 模型接入', 'Feat AI model integration')}>AI</a>
+        <button class="toggle" type="button" aria-label={t('暂停光带动画', 'Pause animation')} hidden></button>
       </div>
     </section>
     <section class="split wrap examples" id="examples">
       <div>
         <p class="label">JAVA EXAMPLES</p>
-        <h2>从一段代码开始</h2>
-        <div role="group" aria-label="选择模块示例" class="choices">
-          <button type="button" data-demo="0" aria-pressed="true" aria-controls="sample-0">Cloud<span>业务开发</span></button>
-          <button type="button" data-demo="1" aria-pressed="false" aria-controls="sample-1">Core<span>HTTP 服务</span></button>
-          <button type="button" data-demo="2" aria-pressed="false" aria-controls="sample-2">AI<span>大模型</span></button>
+        <h2>{t('从一段代码开始', 'Start with code')}</h2>
+        <div role="group" aria-label={t('选择模块示例', 'Choose a module example')} class="choices">
+          <button type="button" data-demo="0" aria-pressed="true" aria-controls="sample-0">Cloud<span>{t('业务开发', 'Business apps')}</span></button>
+          <button type="button" data-demo="1" aria-pressed="false" aria-controls="sample-1">Core<span>{t('HTTP 服务', 'HTTP services')}</span></button>
+          <button type="button" data-demo="2" aria-pressed="false" aria-controls="sample-2">AI<span>{t('大模型', 'LLMs')}</span></button>
         </div>
         <div class="note">
-          <h3>Feat Cloud <a class="license" href="/feat/sponsors/">企业使用需授权 ↗</a></h3>
-          <p>用注解声明接口和 Bean，编译时生成路由与装配代码。</p>
-          <a href="/feat/cloud/">查看 Cloud 入门教程 →</a>
+          <h3>Feat Cloud <a class="license" href={href('sponsors/')}>{t('企业使用需授权 ↗', 'Enterprise license required ↗')}</a></h3>
+          <p>{t('用注解声明接口和 Bean，编译时生成路由与装配代码。', 'Define endpoints and beans with annotations. Generate routing and wiring code at compile time.')}</p>
+          <a href={href('cloud/')}>{t('查看 Cloud 入门教程 →', 'Cloud quick start →')}</a>
         </div>
         <div class="note" hidden>
           <h3>Feat Core <span class="license">Apache 2.0</span></h3>
-          <p>构建 HTTP 服务端和异步客户端，直接控制请求与响应。</p>
-          <a href="/feat/server/">查看 Core 入门教程 →</a>
+          <p>{t('构建 HTTP 服务端和异步客户端，直接控制请求与响应。', 'Build HTTP servers and asynchronous clients with direct control over requests and responses.')}</p>
+          <a href={href('server/')}>{t('查看 Core 入门教程 →', 'Core quick start →')}</a>
         </div>
         <div class="note" hidden>
           <h3>Feat AI <span class="license">Apache 2.0</span></h3>
-          <p>接入大模型，处理流式对话，让 Agent 调用业务工具。</p>
-          <a href="/feat/ai/">查看 AI 入门教程 →</a>
+          <p>{t('接入大模型，处理流式对话，让 Agent 调用业务工具。', 'Integrate language models, stream chat responses, and let agents call business tools.')}</p>
+          <a href={href('ai/')}>{t('查看 AI 入门教程 →', 'AI quick start →')}</a>
         </div>
       </div>
       <div class="editors">
         <article id="sample-0" class="panel editor">
-          <div class="file"><span>Bootstrap.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
+          <div class="file"><span>Bootstrap.java</span><button type="button" data-copy aria-live="polite">{t('复制完整代码', 'Copy full code')}</button></div>
           <pre tabindex="0" aria-label="Bootstrap.java"><code is:raw><strong>package</strong> com.example.tasks;
 
 <strong>import</strong> tech.smartboot.feat.cloud.FeatCloud;
@@ -83,11 +103,11 @@
         FeatCloud.cloudServer().listen();
     }
 }</code></pre>
-          <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
+          <button type="button" class="expand" aria-expanded="false" hidden>{t('查看完整源码', 'View full source')}</button>
           <div class="result">GET /hello<span>200 OK · hello Feat Cloud</span></div>
         </article>
         <article id="sample-1" class="panel editor" hidden>
-          <div class="file"><span>HelloServer.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
+          <div class="file"><span>HelloServer.java</span><button type="button" data-copy aria-live="polite">{t('复制完整代码', 'Copy full code')}</button></div>
           <pre tabindex="0" aria-label="HelloServer.java"><code is:raw><strong>package</strong> demo;
 
 <strong>import</strong> tech.smartboot.feat.Feat;
@@ -102,11 +122,11 @@
             .listen(8081);</span>
     }
 }</code></pre>
-          <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
+          <button type="button" class="expand" aria-expanded="false" hidden>{t('查看完整源码', 'View full source')}</button>
           <div class="result">GET localhost:8081/<span>200 OK · Hello Feat</span></div>
         </article>
         <article id="sample-2" class="panel editor" hidden>
-          <div class="file"><span>HelloAI.java</span><button type="button" data-copy aria-live="polite">复制完整代码</button></div>
+          <div class="file"><span>HelloAI.java</span><button type="button" data-copy aria-live="polite">{t('复制完整代码', 'Copy full code')}</button></div>
           <pre tabindex="0" aria-label="HelloAI.java"><code is:raw><strong>package</strong> demo;
 
 <strong>import</strong> tech.smartboot.feat.ai.FeatAI;
@@ -120,59 +140,59 @@
                 .baseUrl(url)
                 .model(<i>"qwen2.5:7b"</i>));
 
-        String answer = model.chat(<i>"你好"</i>)
+        String answer = model.chat(<i>"Hello"</i>)
             .get().getContent();
         System.out.println(answer);</span>
     }
 }</code></pre>
-          <button type="button" class="expand" aria-expanded="false" hidden>查看完整源码</button>
-          <div class="result">Ollama · 11434<span>控制台输出模型回复</span></div>
+          <button type="button" class="expand" aria-expanded="false" hidden>{t('查看完整源码', 'View full source')}</button>
+          <div class="result">Ollama · 11434<span>{t('控制台输出模型回复', 'Model response in console')}</span></div>
         </article>
       </div>
     </section>
     <section id="performance" class="split wrap">
       <div>
         <p class="label">BENCHMARK</p>
-        <h2>吞吐量与响应时间</h2>
-        <p>在相同的压测条件下，对比四个框架处理简单 HTTP 请求的表现。实际业务的耗时还会受数据库、网络和业务逻辑影响。</p>
-        <a href="/feat/appendix/benchmark/">查看测试环境和完整报告 →</a>
+        <h2>{t('吞吐量与响应时间', 'Throughput and latency')}</h2>
+        <p>{t('在相同的压测条件下，对比四个框架处理简单 HTTP 请求的表现。实际业务的耗时还会受数据库、网络和业务逻辑影响。', 'Compare four frameworks handling simple HTTP requests under identical test conditions. Real-world latency also depends on the database, network and business logic.')}</p>
+        <a href={href('appendix/benchmark/')}>{t('查看测试环境和完整报告 →', 'Test setup and full report →')}</a>
       </div>
       <div class="panel benchmark" data-benchmark data-scene="hello">
         <div class="performance-topline">
-          <div class="scene-switch" role="group" aria-label="选择测试场景">
+          <div class="scene-switch" role="group" aria-label={t('选择测试场景', 'Choose benchmark scenario')}>
             <button type="button" data-scene-button="hello" aria-pressed="true">Hello World</button>
-            <button type="button" data-scene-button="json" aria-pressed="false">JSON 响应</button>
+            <button type="button" data-scene-button="json" aria-pressed="false">{t('JSON 响应', 'JSON response')}</button>
           </div>
           <span class="performance-unit">wrk · HTTP</span>
         </div>
         <div class="performance-lead" aria-live="polite"><span>Feat</span>
-          <strong data-feature-rps>158,588</strong><span>请求/秒</span>
-          <span class="performance-latency">平均响应 <b data-feature-latency>0.83ms</b></span>
+          <strong data-feature-rps>158,588</strong><span>{t('请求/秒', 'req/s')}</span>
+          <span class="performance-latency">{t('平均响应', 'Avg. latency')} <b data-feature-latency>0.83ms</b></span>
         </div>
-        <div class="benchmark-row legend"><span>框架</span><span></span><span>请求/秒</span><span>平均响应</span></div>
-        <div class="benchmark-bars" aria-live="polite" aria-label="各框架每秒请求数对比">
+        <div class="benchmark-row legend"><span>{t('框架', 'Framework')}</span><span></span><span>{t('请求/秒', 'req/s')}</span><span>{t('平均响应', 'Avg. latency')}</span></div>
+        <div class="benchmark-bars" aria-live="polite" aria-label={t('各框架每秒请求数对比', 'Requests per second by framework')}>
           <div class="benchmark-row is-featured"><span class="benchmark-name">Feat</span><span class="benchmark-track"><i data-bar="feat" style="width:100%"></i></span><b data-value="feat">158,588</b><span data-delay="feat">0.83 ms</span></div>
           <div class="benchmark-row"><span class="benchmark-name">Vert.x</span><span class="benchmark-track"><i data-bar="vertx" style="width:53.5%"></i></span><b data-value="vertx">84,843</b><span data-delay="vertx">1.29 ms</span></div>
           <div class="benchmark-row"><span class="benchmark-name">Quarkus</span><span class="benchmark-track"><i data-bar="quarkus" style="width:50.8%"></i></span><b data-value="quarkus">80,539</b><span data-delay="quarkus">1.55 ms</span></div>
           <div class="benchmark-row"><span class="benchmark-name">Spring Boot</span><span class="benchmark-track"><i data-bar="spring" style="width:25.2%"></i></span><b data-value="spring">39,952</b><span data-delay="spring">3.87 ms</span></div>
         </div>
-        <p class="benchmark-footnote">wrk · 4 线程 · 100 连接 · 60 秒 · 错误率均为 0%</p>
+        <p class="benchmark-footnote">{t('wrk · 4 线程 · 100 连接 · 60 秒 · 错误率均为 0%', 'wrk · 4 threads · 100 connections · 60 sec · 0% errors for all frameworks')}</p>
       </div>
     </section>
     <section class="end wrap">
-      <div><p class="label">BUILD WITH FEAT</p><h2>动手做一个任务管理 API</h2>
-      <p>从第一个接口到业务逻辑，学会用 Controller 和 Bean 组织应用。</p></div>
-      <a class="primary" href="/feat/building/first-business-application/">开始实战 <span>→</span></a>
+      <div><p class="label">BUILD WITH FEAT</p><h2>{t('动手做一个任务管理 API', 'Build a task management API')}</h2>
+      <p>{t('从第一个接口到业务逻辑，学会用 Controller 和 Bean 组织应用。', 'From your first endpoint to business logic, organize your application with controllers and beans.')}</p></div>
+      <a class="primary" href={href('building/first-business-application/')}>{t('开始实战', 'Build an app')} <span>→</span></a>
     </section>
   </main>
   <footer class="wrap">
-    <div><a class="brand" href="/feat/"><img src="/feat/feat-logo-dark.svg" width="90" height="32" alt="Feat" /></a>
-    <a href="/feat/cloud/runtime/">编译期模型</a><a href="/feat/client/">HTTP 客户端</a><a href="/feat/llms.txt">llms.txt</a><a href="/feat/sponsors/">赞助 Feat</a><a href="https://github.com/smartboot/feat">GitHub ↗</a><a href="#top">回到顶部 ↑</a></div>
-    <p>Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。Feat Cloud 采用赞助授权模式，企业使用需通过<a href="/feat/sponsors/">项目赞助</a>获取 Feat Cloud License。</p>
+    <div><a class="brand" href={href('')}><img src="/feat/feat-logo-dark.svg" width="90" height="32" alt="Feat" /></a>
+    <a href={href('cloud/runtime/')}>{t('编译期模型', 'Compile-time model')}</a><a href={href('client/')}>{t('HTTP 客户端', 'HTTP client')}</a><a href={href('llms.txt')}>llms.txt</a><a href={href('sponsors/')}>{t('赞助 Feat', 'Sponsor Feat')}</a><a href="https://github.com/smartboot/feat">GitHub ↗</a><a href="#top">{t('回到顶部 ↑', 'Back to top ↑')}</a></div>
+    <p>{t('Feat Core 与 Feat AI 采用 Apache 2.0 开源协议。Feat Cloud 采用赞助授权模式，企业使用需通过', 'Feat Core and Feat AI are open source under Apache 2.0. Enterprise use of Feat Cloud requires a license through ')}<a href={href('sponsors/')}>{t('项目赞助', 'project sponsorship')}</a>{t('获取 Feat Cloud License。', '.')}</p>
   </footer>
 </div>
 
-<script is:inline>
+<script is:inline define:vars={{ labels }}>
 (() => {
   const menu = document.querySelector('.feat-home .menu');
   const links = document.getElementById('links');
@@ -223,7 +243,7 @@
     code.append(...fragment.childNodes);
     preview.append(code);
     preview.classList.add('excerpt');
-    preview.setAttribute('aria-label', '核心代码片段');
+    preview.setAttribute('aria-label', labels.excerpt);
     full.before(preview);
     full.hidden = true;
     expand.hidden = false;
@@ -234,7 +254,7 @@
       full.hidden = !open;
       preview.hidden = open;
       expand.setAttribute('aria-expanded', String(open));
-      expand.textContent = open ? '收起完整源码' : '查看完整源码';
+      expand.textContent = open ? labels.collapse : labels.expand;
       if (!open && panel.getBoundingClientRect().top < 0) panel.scrollIntoView({block:'nearest'});
     });
     let reset;
@@ -242,19 +262,19 @@
       const source = full.textContent;
       try {
         await navigator.clipboard.writeText(source);
-        copy.textContent = '已复制';
+        copy.textContent = labels.copied;
       } catch {
         const field = document.createElement('textarea');
         field.value = source;
-        field.setAttribute('aria-label','完整 Java 代码');
+        field.setAttribute('aria-label',labels.fullCode);
         field.readOnly = true;
         panel.querySelector('textarea')?.remove();
         panel.append(field);
         field.select();
-        copy.textContent = '请手动复制';
+        copy.textContent = labels.manualCopy;
       }
       clearTimeout(reset);
-      reset = setTimeout(() => copy.textContent = '复制完整代码', 2200);
+      reset = setTimeout(() => copy.textContent = labels.copy, 2200);
     });
   });
 
@@ -425,7 +445,7 @@
     last=0;
     const running=enabled && visible && !document.hidden;
     orbit.classList.toggle('running',running);
-    toggle.setAttribute('aria-label',enabled?'暂停光带动画':'播放光带动画');
+    toggle.setAttribute('aria-label',enabled?labels.pause:labels.play);
     if(running) frame=requestAnimationFrame(animate);
     if(visible && !document.hidden) paint();
   }
@@ -467,6 +487,13 @@
   nav a:hover,.github:hover,footer a:hover,.file button:hover {color:var(--accent)}
   .github {font-weight:600;gap:9px;font-size:15px}
   .github span {color:var(--muted)}
+  .github .github-label {color:inherit}
+  .language {font-size:14px; white-space:nowrap; color:#cbcace}
+  .language:hover {color:var(--accent)}
+  .feat-home[data-locale="en"] .intro {max-width:52%}
+  .feat-home[data-locale="en"] h1 {font-size:clamp(49px,5.2vw,76px)}
+  .feat-home[data-locale="en"] .lead {max-width:29rem}
+  .feat-home[data-locale="en"] nav {gap:clamp(12px,1.8vw,26px)}
   .menu {display:none}
   .hero {position:relative;display:flex;align-items:center;min-height:clamp(535px,44vw,645px)}
   .intro {position:relative;z-index:1;padding:60px 0}
@@ -532,11 +559,14 @@
     .performance-unit {display:none}
     .orbit {right:-10%}
   }
-  @media(max-width:800px){
+  @media(max-width:1000px){
     header {height:68px}
     .brand {font-size:25px;gap:8px}
     .brand img {width:90px;height:32px}
-    .github {margin-left:auto;font-size:14px}
+    .language {margin-left:auto;margin-right:16px}
+    .github {font-size:14px}
+    .feat-home[data-locale="en"] .intro {max-width:100%}
+    .feat-home[data-locale="en"] h1 {font-size:clamp(43px,10vw,66px)}
     .menu {display:grid;width:42px;height:42px;place-content:center;gap:6px;margin-left:14px}
     .menu i {height:2px;width:22px;background:currentColor}
     nav {display:none;position:absolute;inset:100% 0 auto;background:#18181a;border:1px solid var(--line);border-radius:12px;gap:0}
@@ -559,6 +589,10 @@
     .performance-lead strong {font-size:29px}
     footer div {gap:14px}
     footer .brand {width:100%}
+  }
+  @media(max-width:420px){
+    .github span {display:none}
+    .language {margin-right:10px}
   }
   @media(max-width:365px){
     .actions a {padding:0 12px}
@@ -645,7 +679,7 @@
   #performance .benchmark {order:-1}
   .benchmark-row {display:grid;grid-template-columns:86px 1fr 72px 78px;gap:12px;font-size:14px;line-height:1.8}
   .benchmark-row :nth-child(n+3) {text-align:right}
-  .legend {font-size:13px;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line)}
+  .legend {font-size:12px;color:var(--muted);padding-bottom:8px;border-bottom:1px solid var(--line)}
   .is-featured {color:var(--accent)}
   .performance-lead {gap:9px;flex-wrap:wrap}
   .performance-lead strong {letter-spacing:-1px}
@@ -666,7 +700,7 @@
     .performance-latency {font-size:13px}
   }
   @media(max-width:800px){
-    .feat-home nav {gap:0}
+    .feat-home nav,.feat-home[data-locale="en"] nav {gap:0}
     .split,#performance {grid-template-columns:100%;gap:24px}
     #performance .benchmark {order:0}
     .choices {margin:0 0 17px}
