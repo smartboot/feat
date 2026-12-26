@@ -1,0 +1,145 @@
+---
+title: "HTTP client"
+description: "Build HTTP requests, handle response and failure callbacks, upload and stream downloads."
+prev:
+  label: "Feat Core client quick start"
+  link: /feat/en/client/
+---
+
+## Create and configure
+```java
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.client.HttpClient;
+
+HttpClient client = Feat.httpClient("https://api.example.com", options -> {
+    options.connectTimeout(5000)
+           .idleTimeout(30000)
+           .maxConnections(64);
+});
+```
+Include the scheme. Reuse a client for a service and close it after all requests. Connection and idle timeout settings use milliseconds; they are not a business request deadline.
+## Requests
+GET with query parameters:
+```java
+client.get("/users")
+        .addQueryParam("page", 1)
+        .addQueryParam("size", 20)
+        .onSuccess(response -> System.out.println(response.body()))
+        .submit();
+```
+Set headers before writing the body. Prefer HeaderName and HeaderValue constants for standard names/values.
+```java
+client.get("/users")
+        .header(h -> h.set(HeaderName.ACCEPT, HeaderValue.ContentType.APPLICATION_JSON)
+                      .add("X-Tag", "java")
+                      .add("X-Tag", "feat")
+                      .keepalive(true))
+        .submit();
+```
+JSON POST:
+```java
+import java.util.Collections;
+
+client.post("/users")
+        .postJson(Collections.singletonMap("name", "feat"))
+        .submit();
+```
+Form POST:
+```java
+import java.util.Collections;
+
+client.post("/users")
+        .postBody(body -> body.formUrlencoded(Collections.singletonMap("name", "feat")))
+        .submit();
+```
+Raw body:
+```java
+import java.nio.charset.StandardCharsets;
+
+byte[] data = "你好".getBytes(StandardCharsets.UTF_8);
+client.post("/messages")
+        .header(h -> h.setContentType("text/plain; charset=UTF-8")
+                      .setContentLength(data.length))
+        .body(body -> body.write(data))
+        .submit();
+```
+PUT, DELETE and other methods:
+```java
+import java.nio.charset.StandardCharsets;
+
+byte[] json = "{\"name\":\"feat\"}".getBytes(StandardCharsets.UTF_8);
+client.rest("PUT", "/users/1")
+        .header(h -> h.set(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON)
+                      .setContentLength(json.length))
+        .body(body -> body.write(json))
+        .submit();
+
+client.rest("DELETE", "/users/2").submit();
+```
+HttpRest is not HttpPost; do not assume that rest supports postJson. Set Content-Type then write raw body as appropriate.
+## Response lifecycle
+```java
+client.get("/users")
+        .onSuccess(response -> {
+            int code = response.statusCode();
+            if (code >= 200 && code < 300) {
+                System.out.println(response.body());
+            } else {
+                System.err.println("HTTP " + code);
+            }
+        })
+        .onFailure(Throwable::printStackTrace)
+        .submit();
+```
+onSuccess means the Future completed normally, not necessarily a successful HTTP status. Inspect statusCode. onFailure handles exceptional completion or an exception in onSuccess. onClose is called on normal completion, not necessarily network disconnection. Do not rely on callback registration order; use whenComplete for cleanup on both outcomes.
+```java
+import java.util.concurrent.TimeUnit;
+import tech.smartboot.feat.core.client.HttpResponse;
+
+HttpResponse response = client.get("/users").submit().get(5, TimeUnit.SECONDS);
+System.out.println(response.statusCode());
+```
+A timed get throws TimeoutException without automatically cancelling the request. Do not block I/O threads. Reuse clients across requests; close at application shutdown.
+## Multipart and streaming
+```java
+import tech.smartboot.feat.core.client.Multipart;
+import java.io.File;
+import java.util.Arrays;
+
+File avatar = new File("/path/to/avatar.jpg");
+
+client.post("/upload")
+        .postBody(body -> body.multipart(Arrays.asList(
+                Multipart.newFormMultipart("name", "feat"),
+                Multipart.newFormMultipart("version", "1.0"),
+                Multipart.newFileMultipart("avatar", avatar)
+        )))
+        .onSuccess(response -> System.out.println(response.body()))
+        .submit();
+```
+Supply the appropriate multipart body; do not manually invent boundary strings. For large downloads, stream chunks to a file and close output on every path.
+```java
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.nio.file.StandardOpenOption;
+import java.util.concurrent.TimeUnit;
+
+try (OutputStream out = Files.newOutputStream(
+        Paths.get("download.zip"), StandardOpenOption.CREATE_NEW)) {
+    int code = client.get("/large-file.zip")
+            .onResponseBody((response, bytes, end) -> {
+                if (response.statusCode() == 200) {
+                    out.write(bytes);
+                }
+            })
+            .submit().get(60, TimeUnit.SECONDS).statusCode();
+    if (code != 200) {
+        throw new IOException("HTTP " + code);
+    }
+}
+```
+Use [SSE client](/feat/en/client/sse_client/) for event streams and [WebSocket](/feat/en/client/ws_client/) for bidirectional messaging. Test non-2xx and a refused connection separately.

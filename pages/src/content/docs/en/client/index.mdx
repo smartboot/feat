@@ -1,0 +1,58 @@
+---
+title: "Feat Core client quick start"
+description: "Send a GET request and understand asynchronous result and resource ownership."
+prev:
+  label: "Introduction to Feat"
+  link: /feat/en/guides/
+next:
+  label: "HTTP client"
+  link: /feat/en/client/http_client/
+---
+
+Keep the [Core server](/feat/en/server/) running on 8080 with path /. Cloud uses /hello instead.
+## Dependencies
+Use JDK 8+. Add Maven or Gradle dependency if not already present.
+```xml title="pom.xml"
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-core</artifactId>
+    <version>2.5.0</version>
+</dependency>
+```
+```groovy title="build.gradle"
+dependencies {
+    implementation "tech.smartboot.feat:feat-core:2.5.0"
+}
+```
+## Send GET
+Create src/main/java/HttpGetDemo.java in a Maven project.
+```java title="HttpGetDemo.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.client.HttpClient;
+import java.util.concurrent.TimeUnit;
+
+public class HttpGetDemo {
+    public static void main(String[] args) throws Exception {
+        HttpClient client = Feat.httpClient("http://localhost:8080");
+        try {
+            String body = client.get("/")
+                    .submit()
+                    .get(5, TimeUnit.SECONDS)
+                    .body();
+            System.out.println(body);
+        } finally {
+            client.close();
+        }
+    }
+}
+```
+Run its main method; expect Hello Feat. If it fails, verify URL scheme, port, path and server using curl. get("/") sets the path; submit() sends the request and returns a CompletableFuture. A five-second get only limits waiting; it does not automatically cancel the request.
+## Asynchronous usage
+Reuse an application-managed client in I/O code; close it when the application exits.
+```java
+client.get("/")
+        .onSuccess(response -> System.out.println(response.body()))
+        .onFailure(Throwable::printStackTrace)
+        .submit();
+```
+Next: [HTTP requests](/feat/en/client/http_client/), [SSE](/feat/en/client/sse_client/) or [WebSocket](/feat/en/client/ws_client/). The local server examples typically share port 8080; stop one before starting another.

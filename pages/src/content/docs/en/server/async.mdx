@@ -1,0 +1,88 @@
+---
+title: "Asynchronous HTTP processing"
+description: "Offload blocking tasks and compose HTTP-client futures without blocking I/O."
+prev:
+  label: "HTTP request pipeline"
+  link: /feat/en/server/request-pipeline/
+next:
+  label: "Deploy Feat Core applications"
+  link: /feat/en/practices/deploy-core/
+---
+
+A one-argument HttpHandler ends when the method returns. Submitting a background task in it does not delay completion. Override handle(HttpRequest, CompletableFuture) when the response finishes later.
+## Bounded workers
+The example uses a fixed response instead of JDBC. Place blocking queries in the worker; impose a query timeout.
+```java title="AsyncDemo.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.common.HttpStatus;
+import tech.smartboot.feat.core.server.HttpHandler;
+import tech.smartboot.feat.core.server.HttpRequest;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+
+public class AsyncDemo implements HttpHandler {
+    private final ThreadPoolExecutor workers = new ThreadPoolExecutor(
+            2, 2, 0L, TimeUnit.MILLISECONDS, new ArrayBlockingQueue<>(32));
+
+    public static void main(String[] args) {
+        AsyncDemo handler = new AsyncDemo();
+        Feat.httpServer(options -> options.shutdownHook(handler.workers::shutdown))
+                .httpHandler(handler)
+                .listen(8080);
+    }
+
+    @Override
+    public void handle(HttpRequest request) {
+        // HttpHandler 要求实现此方法。普通 HTTP/1.x 请求走下方双参数重载。
+        throw new UnsupportedOperationException();
+    }
+
+    @Override
+    public void handle(HttpRequest request, CompletableFuture<Void> done) {
+        try {
+            workers.execute(() -> {
+                try {
+                    String result = "Report ready";
+                    request.getResponse().write(result);
+                    done.complete(null);
+                } catch (Exception e) {
+                    done.completeExceptionally(e);
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            request.getResponse().setHttpStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            done.complete(null);
+        }
+    }
+}
+```
+```sh
+curl -i http://localhost:8080/report
+```
+Expect HTTP 200 Report ready. Two workers and 32 queue slots bound capacity; a rejected task returns 503. The shutdown hook shuts down the worker pool.
+## Compose an upstream request
+Use a shared [Feat HTTP client](/feat/en/client/http_client/). Insert this fragment in a two-argument handler; upstream errors or non-2xx map to 502.
+```java
+try {
+    client.get("/report").submit().whenComplete((upstream, error) -> {
+        try {
+            if (error != null || upstream.statusCode() / 100 != 2) {
+                request.getResponse().setHttpStatus(HttpStatus.BAD_GATEWAY);
+            } else {
+                request.getResponse().write(upstream.body());
+            }
+            done.complete(null);
+        } catch (Exception e) {
+            done.completeExceptionally(e);
+        }
+    });
+} catch (RuntimeException e) {
+    done.completeExceptionally(e);
+}
+```
+Do not call get() or join() on I/O callbacks. The sample forwards a result; production needs a deadline and a single arbiter for timeout and late upstream result before writing. Completing twice does not prevent duplicate response writes if both branches wrote first.
+
+On success write then complete normally. For handled failures set status and safe response, then complete. Unexpected exceptions use completeExceptionally. After completion do not access request/response. Every failure/rejection/timeout exit must terminate. This applies to ordinary HTTP/1.x; see [upgrades](/feat/en/server/upgrade/) for other lifecycles.

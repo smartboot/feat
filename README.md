@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="#quick-start">Try it in 30 seconds ↓</a> ·
-  <a href="https://smartboot.tech/feat/">Documentation</a> ·
+  <a href="https://smartboot.tech/feat/en/guides/">Documentation</a> ·
   <a href="https://github.com/smartboot/feat/tree/master/demo">Runnable demos</a> ·
   <a href="README_zh.md">简体中文</a>
 </p>

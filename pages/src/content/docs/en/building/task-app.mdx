@@ -1,0 +1,45 @@
+---
+title: "Verify a two-user task application"
+description: "Run independent HTTP checks for login, CRUD, owner isolation and H2 persistence."
+prev:
+  label: "Build a business application"
+  link: /feat/en/building/
+next:
+  label: "Sessions and request state"
+  link: /feat/en/cloud/session/
+---
+
+**[Download the two-user project (ZIP)](/feat/task-app-auth.zip).** It is separate from the [single-user project](/feat/task-app.zip). No external database is required.
+
+## Automated verification
+Use JDK 17, Maven, Python 3.9+ and an available port 18089. The first run downloads dependencies.
+```bash
+python3 verify.py
+```
+Alternatively, obtain the same source from GitHub:
+```bash
+git clone --depth 1 --filter=blob:none --sparse https://github.com/smartboot/feat.git feat-example
+cd feat-example
+git sparse-checkout set pages/examples/task-app
+cd pages/examples/task-app
+python3 verify.py
+```
+The script compiles the application, starts a Java process with a temporary working directory and database, restarts it once, then stops the process and removes the directory. Expect Maven BUILD SUCCESS and Python OK. A timeout or assertion failure causes a nonzero exit.
+
+## What the requests prove
+| Scenario | Expected result |
+|---|---|
+| Anonymous access, invalid password, or access after logout | HTTP 401, success=false |
+| Alice and Bob log in | Independent cookie jars |
+| Alice submits a blank title | HTTP 200, success=false |
+| Alice creates a task with forged Bob ownership | Alice sees the task; Bob does not |
+| Bob reads, updates or deletes Alice's task by ID | All denied, original unchanged |
+| Alice updates, logs out, restarts and logs in | Same ID and persisted title done, completed=true |
+| Alice deletes the task | Subsequent lookup fails; list is empty |
+
+Read TaskController.java (identity from Session), mapper/TaskMapper.java (owner plus ID predicates), schema.sql (required owner_id), and verify.py (two independent cookie jars and restart). This is a local API exercise with two fixed accounts and temporary passwords supplied by environment; registration, password storage, browser security and production deployment are out of scope.
+
+## Try independently
+Ask an assistant to use only the official tutorials to create an equivalent Maven application and HTTP test, without showing it the implementation. Compare actual HTTP status, business result, isolation and persistence. See [verification runs](https://github.com/smartboot/feat/actions/workflows/docs-task-app.yml).
+
+Bring the same cross-user checks into [your own project](/feat/en/building/), including session identity and owner predicates.

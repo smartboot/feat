@@ -1,0 +1,25 @@
+---
+title: "AOT compilation"
+description: "Observe generated service code and service manifests."
+---
+
+Change /hello in Bootstrap to /greet. Compile-time processing writes Java registration and a service manifest, then runtime loads the service implementations.
+```mermaid
+flowchart TD
+    P["FeatAnnotationProcessor"] --> J["Generate Java wiring"]
+    P --> S["Write SPI descriptor"]
+    J --> C["Compile implementation"]
+    S --> L["ServiceLoader reads class names at startup"]
+    C --> A["Load CloudService implementation"]
+    L --> A
+    A --> R["Wire beans and register routes"]
+```
+```bash
+mvn clean compile
+grep -rnF '/greet' target/generated-sources/annotations
+cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
+```
+Look for route text in generated Java and implementation names in the SPI file. Restart and verify GET /greet, then restore /hello and rebuild for the next exercises. If an IDE run works but a fat JAR returns 404, check the merged service manifest.
+## Factory timing
+ApplicationContext runs class creation, factory methods, field injection, initialization and route registration in phases. Factory methods cannot use fields that have not yet been injected; use parameters resolved by bean name. See the [lifecycle table](/feat/en/cloud/runtime/).
+AOT-generated Java executes on the JVM; a native binary additionally requires a Native Image toolchain.

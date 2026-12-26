@@ -1,0 +1,27 @@
+---
+title: "Threads and asynchronous processing"
+description: "Separate the thread doing work from the signal completing the HTTP request."
+---
+
+Adding a Future argument does not move JDBC work to a worker. The default two-argument handler calls the single-argument handler and completes on return. To delay a response use a managed worker and explicitly complete.
+```mermaid
+sequenceDiagram
+    participant I as I/O callback
+    participant W as Worker pool
+    participant F as Request Future
+    I->>W: Submit task
+    I->>F: Register completion callback after return
+    W->>W: Query and write response
+    W->>F: Signal completion
+    F->>F: Finish response
+```
+If already done, the framework can finish immediately; otherwise completion callbacks may run on the completing thread, not the original I/O thread.
+## Every exit completes once
+| Event | Completion |
+|---|---|
+| Success | write result then complete |
+| Queue rejects | set 503, complete normally |
+| Unexpected failure | complete exceptionally |
+| Deadline and result race | choose a winner before writing |
+
+Two calls to complete cannot fix duplicate writes that already occurred. Compose the async client Future, avoid get() in I/O callbacks. Run [AsyncDemo](/feat/en/server/async/) and log thread names before submission, inside the worker and at completion; simulate failure and confirm the request finishes.

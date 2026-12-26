@@ -1,0 +1,21 @@
+---
+title: "Business caching"
+description: "Design cache keys, invalidation and consistency checks."
+---
+
+Feat Cloud does not provide @Cacheable. The [two-user application](/feat/en/building/task-app/) queries the DB directly. Cache only reconstructible data that may be briefly stale; ownership, inventory deduction and authoritative writes still need authoritative checks.
+
+## Keys and lifetime
+Derive identity from Session before lookup. Include environment, tenant, owner and ID, such as prod:tasks:alice:42. On misses, query by both owner_id and id.
+
+| Operation | Recommendation |
+|---|---|
+| Read | Cache hit or DB lookup and populate with TTL |
+| Update/delete | Invalidate detail, lists and aggregates after commit |
+| Bulk import | Invalidate affected keys or advance key namespace |
+| Invalidation fails | Record failure and retry; bound staleness with TTL |
+| Read/write race | A stale in-flight read can repopulate after deletion; bypass cache for strong consistency or validate data version |
+
+Invalidate after the manual MyBatis transaction has returned successfully; a method returning normally is not a guarantee that an outer transaction committed. See [transactions](/feat/en/cloud/mybatis/) and [interceptors](/feat/en/cloud/interceptor/).
+
+Verify same-user second lookup avoids SQL, Bob cannot read Alice's data, committed updates are visible across nodes, rollback does not publish uncommitted data, and expired values are rebuilt. Session configuration does not switch the business cache. Separate namespaces/DBs if sharing Redis. Check hit/miss counters and their actual JSON fields; calculated getters with no field may not appear in generated serialization.

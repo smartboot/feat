@@ -1,0 +1,26 @@
+---
+title: "Performance benchmark"
+description: "Interpret comparative simple HTTP benchmark results without overgeneralizing."
+---
+
+This test compares simple Hello World and JSON endpoints with wrk, four threads, 100 connections and 60 seconds per run. Results apply to this setup, not to all business applications.
+
+| Build | Method | Duration |
+|---|---|---|
+| Feat | Maven clean install | 2.82 s |
+| Vert.x | Maven clean install | 2.59 s |
+| Spring Boot | Maven clean install | 2.42 s |
+| Quarkus | prebuilt quarkus-app.zip | not measured |
+
+| Test | Framework | Requests/sec | Average ms | Errors % |
+|---|---|---:|---:|---:|
+| Hello World | Feat | 158588.49 | 0.83 | 0.00 |
+| Hello World | Quarkus | 80539.40 | 1.55 | 0.00 |
+| Hello World | Spring Boot | 39952.10 | 3.87 | 0.00 |
+| Hello World | Vert.x | 84842.99 | 1.29 | 0.00 |
+| JSON | Feat | 158186.41 | 0.92 | 0.00 |
+| JSON | Quarkus | 81771.06 | 1.60 | 0.00 |
+| JSON | Spring Boot | 40531.54 | 2.47 | 0.00 |
+| JSON | Vert.x | 77179.81 | 1.40 | 0.00 |
+
+Feat had highest requests/sec in both cases for this run. Do not infer that every workload is faster or infrastructure cost decreases proportionately. Database, caches, serialization and business processing may dominate. For your own test use equivalent payloads, stable hardware/JDK/concurrency, and measure tail latency, CPU, memory and errors. See [performance tuning](/feat/en/practices/performance/) and the [benchmark workflow](https://github.com/smartboot/feat/actions/workflows/benchmark.yml).

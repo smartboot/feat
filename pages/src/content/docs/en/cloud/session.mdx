@@ -1,0 +1,73 @@
+---
+title: "Sessions and request state"
+description: "Validate cookies, session invalidation and shared Redis session storage."
+---
+
+Use Session for small reconstructible string state. Persistent records belong in a database. Login should store verified identity only; reject requests without identity and constrain every mapper query by owner. Ignore client-supplied owner; logout invalidates the session.
+
+## Session basics
+Add this controller to the quick start and rebuild.
+```java title="VisitController.java"
+package com.example.visit;
+
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+import tech.smartboot.feat.cloud.annotation.RequestMethod;
+import tech.smartboot.feat.core.server.Session;
+
+@Controller
+public class VisitController {
+
+    @RequestMapping(value = "/visit", method = RequestMethod.GET)
+    public String visitCount(Session session) {
+        String count = session.get("visitCount");
+        int visits = (count == null ? 0 : Integer.parseInt(count)) + 1;
+        session.put("visitCount", String.valueOf(visits));
+        return "Visit count: " + visits;
+    }
+
+    @RequestMapping(value = "/visit/reset", method = RequestMethod.POST)
+    public String reset(Session session) {
+        session.invalidate();
+        return "reset";
+    }
+}
+```
+Use one cookie jar to test the sequence.
+```bash
+base=http://127.0.0.1:8080
+jar=$(mktemp)
+curl -i -c "$jar" "$base/visit"
+curl -i -b "$jar" -c "$jar" "$base/visit"
+curl -i -b "$jar" -X POST "$base/visit/reset"
+curl -i -b "$jar" -c "$jar" "$base/visit"
+rm -f "$jar"
+```
+Expected visit counts: 1, 2, reset, 1. The first response issues FEAT_SESSION; invalidation removes server state even if the client still has the old ID. This read/increment/write sequence is not atomic under concurrent requests.
+
+Verify two independent cookie jars with [the two-user task application](/feat/en/building/task-app/). Attempt read, update and delete of Alice's task with Bob's session, then re-read as Alice. Test failed login with the same existing cookie; assert that identity is preserved or invalidated according to your explicit contract, never switched to an unverified user.
+
+## Redis
+By default sessions are process-local. timeout is in seconds. To share state, explicitly include tech.smartboot:redisun:1.4.0 and merge:
+```yaml title="feat-prod.yml"
+server:
+  session:
+    store-type: redis
+    timeout: 1800
+feat:
+  redis:
+    address: redis.example.com:6379
+    password: ${redis.password}
+    database: 0
+```
+Recompile and activate prod; Redis address is a compile-time host:port literal. Username, password and database can use runtime placeholders; provide REDIS_PASSWORD securely. feat.redis alone registers the redisun bean but leaves local sessions; store-type redis alone requires that bean and cannot initialize without it.
+
+## Verify across instances
+Expose two instances on local ports 8081 and 8082 with the same Redis database and hostname. Direct requests avoid sticky-routing false positives.
+```bash
+jar=$(mktemp)
+curl -sS -c "$jar" http://127.0.0.1:8081/visit
+curl -sS -b "$jar" http://127.0.0.1:8082/visit
+rm -f "$jar"
+```
+Expect 1 then 2. Check transmitted cookies, profile, backend, Redis DB if both return 1. Session put/get use strings; getSessionId gives ID, setTimeout sets current session timeout. Redis reads/writes refresh server expiry; cookie lifetime is separate. Shared sessions do not share arbitrary token state or [business caches](/feat/en/cloud/cache/).

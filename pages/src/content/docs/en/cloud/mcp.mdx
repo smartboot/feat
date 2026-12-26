@@ -1,0 +1,110 @@
+---
+title: "Publish MCP services"
+description: "Expose Tool, Prompt and Resource methods in Feat Cloud."
+---
+
+In the [Cloud starter](/feat/en/cloud/) add GreetingController.java next to Bootstrap.
+```java title="GreetingController.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.mcp.Param;
+import tech.smartboot.feat.cloud.annotation.mcp.Tool;
+
+@Controller
+public class GreetingController {
+
+    @Tool(name = "greeting", description = "根据姓名生成问候语")
+    public String greeting(
+            @Param(required = true, description = "用户姓名") String name) {
+        return "你好，" + name + "！";
+    }
+}
+```
+Rebuild with mvn clean compile exec:exec. Set DEMO_MCP_URL=http://127.0.0.1:8080/mcp and follow [MCP tool discovery](/feat/en/ai/mcp-tools/) without a model. Expect greeting in the list. Call with a name (the example uses Xiao Ming) and verify the actual tool result, not just discovery. The annotation Param in annotation.mcp differs from HTTP Param and MyBatis Param.
+## Default and explicit services
+Without @McpEndpoint, annotated methods can be discovered on the default /mcp server when enabled; only Tool is enabled by default. Disable it with:
+```yaml title="feat.yml"
+server:
+  mcp:
+    server:
+      enable: false
+```
+Declare an explicit endpoint to publish prompts, resources and tools together, or to separate services. The required streamableEndpoint specifies the route; Tool, Prompt, Resource and Logging switches default to enabled.
+```java title="UserMcpController.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.ai.mcp.enums.PromptType;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.mcp.McpEndpoint;
+import tech.smartboot.feat.cloud.annotation.mcp.Param;
+import tech.smartboot.feat.cloud.annotation.mcp.Prompt;
+import tech.smartboot.feat.cloud.annotation.mcp.Resource;
+import tech.smartboot.feat.cloud.annotation.mcp.Tool;
+
+@Controller
+@McpEndpoint(
+        name = "user-service",
+        title = "User Service",
+        streamableEndpoint = "/mcp/user"
+)
+public class UserMcpController {
+
+    @Tool(name = "findUser", description = "根据用户 ID 查询用户")
+    public String findUser(
+            @Param(required = true, description = "用户 ID") Long userId) {
+        return "用户编号：" + userId;
+    }
+
+    @Prompt(name = "userSummary", description = "生成用户摘要",
+            type = PromptType.TEXT)
+    public String userSummary(
+            @Param(required = true, description = "用户资料") String profile) {
+        return "请根据以下资料生成简洁的用户摘要：" + profile;
+    }
+
+    @Resource(
+            uri = "docs://user/fields",
+            name = "用户字段说明",
+            description = "用户资料字段定义",
+            mimeType = "text/plain",
+            isText = true
+    )
+    public String userFields() {
+        return "id: 用户编号\nname: 用户姓名";
+    }
+}
+```
+Tool performs a callable capability, Prompt provides message templates, Resource exposes data. Group by client task boundary rather than annotation type.
+
+Tool inputs map to Schema; verify required fields and types yourself. Custom Java results serialize to structured content; do not return unsupported java.* types such as Map directly. AsyncResponse and CompletableFuture supported for async tools. Schema is not authorization.
+## Dynamic registration
+Use an explicitly managed McpServer only if capabilities truly change at runtime. Set endpoint and capabilities before registering.
+```java title="DynamicMcpController.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.ai.mcp.server.McpServer;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.PostConstruct;
+import tech.smartboot.feat.cloud.annotation.mcp.McpEndpoint;
+
+@Controller
+@McpEndpoint(streamableEndpoint = "/mcp/dynamic")
+public class DynamicMcpController {
+    @Autowired
+    private McpServer mcpServer;
+
+    @PostConstruct
+    public void init() {
+        // 动态注册时，显式设置端点、服务信息和能力开关
+        mcpServer.getOptions().setMcpEndpoint("/mcp/dynamic").toolEnable();
+        mcpServer.getOptions().getImplementation()
+                .setName("dynamic-tools")
+                .setTitle("Dynamic Tools")
+                .setVersion("1.0.0");
+        // mcpServer.addTool(...) 注册动态工具
+    }
+}
+```
+Enable the actual tool/prompt/resource category and use addTool/addPrompt/addResource. Application code owns registration timing, duplicates and update policy.

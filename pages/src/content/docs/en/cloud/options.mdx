@@ -1,0 +1,76 @@
+---
+title: "Application configuration and profiles"
+description: "Distinguish compile-time YAML, runtime placeholders and startup options."
+---
+
+| Need | Where | Effective when |
+|---|---|---|
+| Loading scope, external beans, static locations | CloudOptions | startup |
+| Defaults and environment differences | feat.yml and feat-env.yml | compile |
+| Select an existing profile | feat.profiles.active / FEAT_PROFILES_ACTIVE | startup |
+| Deployment credentials | Supported placeholders | runtime |
+
+## Compile and activate a profile
+Add these files under src/main/resources in the quick start.
+```yaml title="feat.yml"
+server:
+  host: 127.0.0.1
+  port: 8080
+```
+```yaml title="feat-prod.yml"
+server:
+  port: 8081
+```
+Run mvn clean compile, inspect generated FeatApplication and FeatApplicationProd. Start without profile and call port 8080 /hello; stop, set -Dfeat.profiles.active=prod and call port 8081 /hello. Both should return hello Feat Cloud.
+```bash
+java -Dfeat.profiles.active=prod -jar app.jar
+FEAT_PROFILES_ACTIVE=prod java -jar app.jar
+```
+System property takes precedence over environment variable. Unknown profiles do not automatically fall back. feat.yml takes precedence over feat.yaml; environment names use letters and digits. Objects merge recursively, arrays and values replace. Rebuild after YAML change; restart suffices for switching prebuilt profile.
+
+## Server configuration
+General AOT binding handles int and String fields (port, host, threadNum, headerLimiter, readBufferSize, writeBufferSize). autoSSL, session.store-type, session.timeout, gzip and gzipThreshold have separate literal-reading logic and do not support runtime placeholders. Use options.debug(true) for debugging, not a YAML server key.
+
+## Runtime placeholders
+Use full-value placeholders in supported fields to keep deployment secrets out of source.
+```yaml
+feat:
+  datasource:
+    username: ${db.username}
+    password: ${db.password}
+```
+Lookup order: JVM property, uppercase environment variable with dots replaced by underscores, default text. A missing value becomes null for strings and 0 for integer parsing. Whole values work; embedded placeholders are not expanded.
+```yaml
+# 不会替换
+url: jdbc:mysql://${db.host}/app
+
+# 将完整值作为占位符
+url: ${db.url}
+```
+Avoid nonzero defaults in runtime integer placeholders; use literal YAML integers if required. Arbitrary YAML read by application code is not automatically substituted.
+
+## CloudOptions
+These startup fragments are alternatives. Combine settings in a single callback and listen once.
+```java
+import tech.smartboot.feat.cloud.FeatCloud;
+
+FeatCloud.cloudServer(options -> {
+    options.setPackages("com.example.controller", "com.example.service");
+}).listen();
+```
+setPackages selects generated CloudService class names by prefix, not annotation processing scope or strict package boundary.
+```java
+import tech.smartboot.feat.cloud.FeatCloud;
+
+// dataSource 为应用已创建的数据源实例
+FeatCloud.cloudServer(options -> {
+    options.registerBean("dataSource", dataSource);
+}).listen();
+```
+Register externally created objects under unique bean names.
+```java
+FeatCloud.cloudServer(options -> {
+    options.setStaticLocations("classpath:public");
+}).listen();
+```
+Default static location is classpath:static. Filesystem locations are supported; setting static locations creates a Router, so ensure your custom Router is the final intended one.

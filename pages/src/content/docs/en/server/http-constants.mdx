@@ -1,0 +1,65 @@
+---
+title: "HTTP status and header constants"
+description: "Use correctly typed HTTP constants and distinguish illegal calls from preferred style."
+---
+
+Package: tech.smartboot.feat.core.common. HttpStatus is an object with code and reason. HeaderName represents standardized names; HeaderValue groups standard String values. String header name overloads also exist; use constants where convenient.
+## Status codes
+```java
+void setHttpStatus(HttpStatus httpStatus);
+void setHttpStatus(int httpStatus, String reasonPhrase);
+```
+```java
+import tech.smartboot.feat.core.common.HttpStatus;
+
+ctx.Response.setHttpStatus(HttpStatus.CREATED);      // 201
+ctx.Response.setHttpStatus(HttpStatus.NOT_FOUND);    // 404
+ctx.Response.setHttpStatus(HttpStatus.FORBIDDEN);    // 403
+```
+```java
+int code = HttpStatus.OK.value();                       // 200
+String reason = HttpStatus.NOT_FOUND.getReasonPhrase(); // "Not Found"
+
+// 非标准状态码：用双参数重载，不要 new HttpStatus(599)
+response.setHttpStatus(599, "Custom Status");
+```
+```java
+import tech.smartboot.feat.core.common.HttpStatus;
+import tech.smartboot.feat.core.common.exception.HttpException;
+
+throw new HttpException(HttpStatus.FORBIDDEN, "没有权限");
+```
+There is no setHttpStatus(int) overload. Custom statuses use int plus reason or new HttpStatus(code, reason). valueOf(int) may return null for unlisted values. RestResult business code is separate.
+## Header names
+```java
+import tech.smartboot.feat.core.common.HeaderName;
+
+// 服务端
+String ua = context.Request.getHeader(HeaderName.USER_AGENT);
+context.Response.setHeader(HeaderName.CONTENT_TYPE, "text/plain; charset=utf-8");
+
+// 客户端
+client.get("/users")
+        .header(header -> header.set(HeaderName.ACCEPT, "application/json"))
+        .submit();
+```
+```java
+HeaderName.CONTENT_TYPE.getName();       // "Content-Type"
+HeaderName.CONTENT_TYPE.getLowCaseName(); // "content-type"
+```
+```java
+String token = context.Request.getHeader("X-Token");
+```
+Read or write custom name strings where appropriate. Standard names are safer and reduce typos, but strings are not inherently illegal.
+## Header values
+```java
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+
+context.Response.setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON);
+
+request.addHeader(HeaderName.UPGRADE, HeaderValue.Upgrade.WEBSOCKET);
+request.setHeader(HeaderName.CONNECTION, HeaderValue.Connection.UPGRADE);
+```
+Prefer HeaderValue.ContentType.APPLICATION_JSON and other standard values where available; custom values remain Strings.
+For AI: use HttpStatus constants or the two-argument overload, HeaderName for standard headers, and grouped HeaderValue constants. Core HttpHandler receives HttpRequest; RouterHandler receives Context.

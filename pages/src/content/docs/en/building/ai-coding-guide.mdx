@@ -1,0 +1,77 @@
+---
+title: "Develop Feat Cloud with AI"
+description: "Give assistants versioned documentation, actual API constraints and executable acceptance criteria."
+---
+
+Use the [English AGENTS.md template](/feat/feat-cloud-AGENTS-en.md) in the application repository. Start from the [English machine-readable index](/feat/en/llms.txt), select relevant sections and consult the [full English text](/feat/en/llms-full.txt) when crossing modules. For existing projects, inspect POM versions/scopes, JDK, Maven, existing files, Profile and tests first. Do not overwrite working code or mix a released runtime with a snapshot starter.
+
+## Avoid Spring assumptions
+| Requirement | Feat Cloud | Do not assume |
+|---|---|---|
+| HTTP controller | @Controller | @RestController |
+| Mapping | @RequestMapping(value = "/x", method = RequestMethod.GET) | @GetMapping, @PostMapping, class-level @RequestMapping |
+| Path parameter | @PathParam("id"), /:id or /&#123;id&#125; | @PathVariable |
+| Query, form, JSON field | @Param("name") | @RequestParam |
+| Managed object | @Bean on class or factory method | @Service, @Component |
+| Injection | @Autowired field with matching setter | Constructor or setter annotation |
+| Configuration | @Value with a placeholder, feat.yml | application.yml |
+| Request context | tech.smartboot.feat.router.Context | Servlet types |
+| Start | FeatCloud.cloudServer().listen() | SpringApplication |
+| HTTP status | setHttpStatus(HttpStatus.CREATED) | single int overload |
+| Standard headers | HeaderName and HeaderValue | String overloads are legal; constants are preferred |
+
+Check [annotations](/feat/en/reference/annotations/), [configuration](/feat/en/reference/configuration/) and [API limits](/feat/en/reference/api-limits/). For optional numeric parameters use boxed Java types and validate null. Do not assume a global exception handler, automatic transactions or Spring APIs.
+
+## Bean injection
+Field names identify beans. Prefer setters with matching name and type; the following examples show the pattern.
+```java title="TaskService.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean
+public class TaskService {
+    public void createTask() {
+        // 业务逻辑
+    }
+}
+```
+```java title="TaskController.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Controller;
+
+@Controller
+public class TaskController {
+    @Autowired
+    private TaskService taskService;
+
+    public void setTaskService(TaskService taskService) {
+        this.taskService = taskService;
+    }
+}
+```
+## Work in verified increments
+Plan files and tests; run one HTTP route before adding database, authentication or integrations. Rebuild compile-time inputs:
+```bash
+mvn clean compile
+```
+Inspect generated classes and SPI, startup logs, route and profile. Execute successful and failing HTTP requests with timeouts. Test cross-user accesses, rollback and shared state where applicable; report only checks actually performed.
+
+## Reusable assistant prompt
+```text
+Implement the requested business feature in the existing Feat Cloud project.
+Read the project's AGENTS.md and the official English llms.txt. Verify the
+actual dependency version, JDK, Maven, files and API declarations before coding.
+Preserve existing code; plan changes and acceptance checks first.
+Use @Controller, @RequestMapping, @Bean, field @Autowired with matching
+setter, feat.yml and valid @Value placeholders. Use real Feat HTTP types.
+Do not invent Spring, Servlet or automatic transaction features.
+Keep credentials out of source; do not bypass Cloud licensing.
+Run mvn clean compile and relevant tests. Test positive and negative HTTP
+requests and report actual results, unavailable checks and documented limitations.
+```
+Use the [two-user reference task](/feat/en/building/task-app/) for authentication and persistence checks. Record the first failing command and distinguish documentation gaps from framework defects.
+
+Enterprise use of Feat Cloud requires a Feat Cloud License through sponsorship. Core and AI are Apache 2.0. Do not modify or bypass licensing.

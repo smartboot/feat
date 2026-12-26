@@ -1,3 +1,4 @@
+import { englishExportsFor, englishTopics } from './ai-docs-en.mjs'
 import { checkExports } from './check-ai-docs.mjs'
 import { sidebar } from '../sidebar.mjs'
 // Run from pages/ with Node 24. No network or installed packages required.
@@ -19,9 +20,10 @@ for (const path of globSync('**/*.{md,mdx}', { cwd: 'src/content/docs' }).sort()
   const title = field('title')
   const route = field('slug') ?? path.replace(/\.mdx?$/, '').replace(/(^|\/)index$/, '')
   check(title && field('description'), path + ': missing title or description')
-  check(!titles.has(title), path + ': ambiguous llms-full heading: ' + title)
+  const localizedTitle = (route.startsWith('en/') ? 'en:' : 'zh:') + title
+  check(!titles.has(localizedTitle), path + ': ambiguous llms-full heading: ' + title)
   check(!docs.has(route), path + ': duplicate route ' + route)
-  titles.add(title)
+  titles.add(localizedTitle)
   docs.set(route, { source, title, path })
 }
 const listed = new Set()
@@ -31,15 +33,16 @@ function visit(items) {
       visit(item.items)
       continue
     }
-    if (item.link.startsWith('https://')) continue
-    const route = item.link.replace(/^\/|\/$/g, '')
+    if (item.link?.startsWith('https://')) continue
+    const route = item.slug ?? item.link.replace(/^\/|\/$/g, '')
+    check(docs.has('en/' + route), 'Missing English counterpart: ' + route)
     check(docs.has(route), 'Unknown sidebar route: ' + route)
     check(!listed.has(route), 'Duplicate sidebar route: ' + route)
     listed.add(route)
   }
 }
 visit(sidebar)
-for (const route of docs.keys()) check(listed.has(route), 'Missing sidebar route: ' + route)
+for (const route of docs.keys()) check(listed.has(route.replace(/^en\//, '')), 'Missing sidebar route: ' + route)
 
 // Custom lesson links override sidebar order. Verify both source and rendered destinations.
 for (const [route, { source, path }] of docs) {
@@ -57,10 +60,36 @@ for (const [route, { source, path }] of docs) {
   }
 }
 
+// Keep localized runtime examples aligned with the original; historical snippets
+// in release notes are intentionally not current tutorials.
+const runnableFences = /^([ \t]*)(`{3,}|~{3,})(?:java|xml|yaml|yml|bash|shell|sql|json|properties|http)\b[^\n]*\n[\s\S]*?^\1\2[ \t]*$/gm
+for (const route of listed) {
+  if (route === 'guides/version_history') continue
+  const original = docs.get(route)?.source.match(runnableFences) ?? []
+  const english = docs.get('en/' + route)?.source.match(runnableFences) ?? []
+  check(JSON.stringify(original) === JSON.stringify(english), 'English runnable examples differ: ' + route)
+}
+
+const englishEntries = [...docs].map(([id, {source, title}]) => {
+  const [, meta, body] = source.match(/^\s*---\n([\s\S]*?)\n---\n([\s\S]*)$/)
+  return { id, data: { title, description: meta.match(/^description: (.+)$/m)?.[1].replace(/^"|"$/g, '') }, body }
+})
+const englishFiles = ['llms.txt', 'llms-full.txt', 'llms-small.txt', ...englishTopics.map(t => '_llms-txt/' + t.slug + '.txt')]
+const generatedEnglish = new Map(englishFiles.map(name => [name, englishExportsFor(englishEntries, name)]))
+const covered = new Set()
+for (const name of englishFiles.filter(name => name.startsWith('_llms-txt/'))) {
+  const content = generatedEnglish.get(name)
+  const markers = [...content.matchAll(/^Source: https:\/\/smartboot\.tech\/feat\/en\/(.+)\/$/gm)]
+  check(markers.length > 0, 'Empty English topic: ' + name)
+  for (const [, route] of markers) covered.add(route)
+}
+for (const route of listed) check(covered.has(route), 'English topic coverage: ' + route)
+check(Buffer.byteLength(generatedEnglish.get('llms-small.txt')) <= 32 * 1024, 'English quick-reference size budget')
+
 const page = route => docs.get(route)?.source ?? ''
-const agents = ['../AGENTS.md', 'public/feat-cloud-AGENTS.md']
+const agents = ['../AGENTS.md', 'public/feat-cloud-AGENTS.md', 'public/feat-cloud-AGENTS-en.md']
 const inputs = [...docs.values(), ...agents.map(path => ({ path, source: read(path) }))]
-const assets = new Set(['hello-cloud.zip', 'task-app.zip', 'task-app-auth.zip', 'llms.txt', 'llms-full.txt', 'llms-small.txt', 'feat-cloud-AGENTS.md'])
+const assets = new Set(['hello-cloud.zip', 'task-app.zip', 'task-app-auth.zip', 'llms.txt', 'llms-full.txt', 'llms-small.txt', 'feat-cloud-AGENTS.md', 'feat-cloud-AGENTS-en.md', 'en/llms.txt', 'en/llms-full.txt', 'en/llms-small.txt'])
 for (const { path, source } of inputs) {
   // Ignore literal URLs and intentional counterexamples in fenced code.
   const prose = source.replace(/^\x60{3}[^\n]*\n[\s\S]*?^\x60{3}\s*$/gm, '')
@@ -120,10 +149,25 @@ for (const route of ['ai', 'ai/chat', 'ai/agent', 'ai/memory', 'ai/mcp-tools']) 
 }
 
 if (process.argv.includes('--dist')) {
-  checkExports(docs, read, check)
+  checkExports(new Map([...docs].filter(([route]) => !route.startsWith('en/'))), read, check)
+  check(read('dist/feat-cloud-AGENTS-en.md') === read('public/feat-cloud-AGENTS-en.md'), 'published English template differs')
+  for (const name of englishFiles) {
+    const actual = read('dist/en/' + name)
+    const expected = generatedEnglish.get(name)
+    const markers = text => text.match(/^Source: .+$/gm) ?? []
+    check(JSON.stringify(markers(actual)) === JSON.stringify(markers(expected)), 'English export page order differs: ' + name)
+    check(JSON.stringify(actual.match(runnableFences) ?? []) === JSON.stringify(expected.match(runnableFences) ?? []), 'English export code differs: ' + name)
+  }
+  const fullEnglish = read('dist/en/llms-full.txt')
+  for (const route of listed) {
+    check(fullEnglish.includes('Source: https://smartboot.tech/feat/en/' + route + '/'), 'Missing English full export: ' + route)
+    check(/<html[^>]*lang="en"/.test(read(join('dist/en', route, 'index.html'))), 'English page language: ' + route)
+  }
+  check(!fullEnglish.includes('来源：https://smartboot.tech/feat/'), 'English full export contains Chinese page source markers')
+  check(!read('dist/llms-full.txt').includes('Source: https://smartboot.tech/feat/en/'), 'Chinese full export contains English pages')
   check(read('dist/feat-cloud-AGENTS.md') === read(agents[1]), 'published application template differs')
 }
 if (failures.length) {
   console.error(failures.join('\n'))
   process.exitCode = 1
-} else console.log('Checked ' + docs.size + ' docs, two AGENTS files and examples for ' + version)
+} else console.log('Checked ' + docs.size + ' docs, three AGENTS files and examples for ' + version)

@@ -1,0 +1,78 @@
+---
+title: "Cloud configuration reference"
+description: "Locate YAML keys, defaults and effective conditions."
+---
+
+```yaml
+server:
+  port: 8080
+  session:
+    timeout: 1800
+```
+Prefer feat.yml in src/main/resources; feat.yaml fallback. Rebuild then restart. Select a prebuilt profile using -Dfeat.profiles.active=prod.
+
+| Scope | Constraints |
+|---|---|
+| [Server](/feat/en/cloud/options/) | general int and String fields accept whole placeholders; not all booleans or session parameters do |
+| [Session](/feat/en/cloud/session/) | store-type redis requires feat.redis.address literal host:port |
+| [MyBatis](/feat/en/cloud/mybatis/) | feat.mybatis.path is XML, initial-sql startup script; datasource block is not a mapper config |
+| [Gzip](/feat/en/cloud/http/) | server.gzip enables global threshold |
+| [MCP](/feat/en/cloud/mcp/) | server.mcp.server.enable controls default server |
+| [License](/feat/en/sponsors/) | configure obtained license privately |
+
+Directly read fixed paths and dynamic expressions are listed by the generated master inventory; they are not a guarantee of every value or runtime behavior. Empty Value uses field name; nonempty paths require placeholders.
+{/* generated:start */}
+
+## Release [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) and master
+
+The extracted declarations and configuration keys match.
+
+The following describes master. Differences are shown separately and cover only listed declarations, not method behavior or binary compatibility.
+
+## Server fields
+
+[ServerOptions](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/ServerOptions.java) initial values. Mappable types come from CloudOptionsSerializer.availableTypes; arrays are checked by element type.
+
+| YAML path | Type | Java initial value |
+|---|---|---|
+| `server.port` | `int` | `8080` |
+| `server.host` | `String` | `"0.0.0.0"` |
+| `server.readBufferSize` | `int` | `8 * 1024` |
+| `server.writeBufferSize` | `int` | `8 * 1024` |
+| `server.threadNum` | `int` | `Math.max(Runtime.getRuntime().availableProcessors(), 2)` |
+| `server.headerLimiter` | `int` | `100` |
+
+## Keys explicitly read by processors
+
+| YAML path | Reader |
+|---|---|
+| `feat.datasource` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java), [DataSourceSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/DataSourceSerializer.java) |
+| `feat.datasource.driver` | [DataSourceSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/DataSourceSerializer.java) |
+| `feat.datasource.password` | [DataSourceSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/DataSourceSerializer.java) |
+| `feat.datasource.url` | [DataSourceSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/DataSourceSerializer.java) |
+| `feat.datasource.username` | [DataSourceSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/DataSourceSerializer.java) |
+| `feat.mybatis` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
+| `feat.mybatis.initial-sql` | [MybatisSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/MybatisSerializer.java) |
+| `feat.mybatis.path` | [MapperSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/MapperSerializer.java), [MybatisSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/MybatisSerializer.java) |
+| `feat.redis` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
+| `feat.redis.address` | [RedisunSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/RedisunSerializer.java) |
+| `feat.redis.database` | [RedisunSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/RedisunSerializer.java) |
+| `feat.redis.password` | [RedisunSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/RedisunSerializer.java) |
+| `feat.redis.username` | [RedisunSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/RedisunSerializer.java) |
+| `license` | [LicenseLoader](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/license/LicenseLoader.java) |
+| `server.autoSSL` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
+| `server.gzip` | [ControllerSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/ControllerSerializer.java) |
+| `server.gzipThreshold` | [ControllerSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/ControllerSerializer.java) |
+| `server.mcp.server.enable` | [ControllerSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/ControllerSerializer.java) |
+| `server.session.store-type` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
+| `server.session.timeout` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
+
+## Dynamic reads
+
+These are source expressions, not literal YAML keys. Server fields are expanded above. paramName comes from a business field or @Value path; name is a reader parameter. Fixed arguments appear above.
+
+- [AbstractSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/AbstractSerializer.java) → `name`
+- [AbstractSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/AbstractSerializer.java) → `paramName`
+- [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) → `"$.server." + field.getName()`
+
+{/* generated:end */}

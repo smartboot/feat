@@ -1,0 +1,166 @@
+---
+title: "Router and request handling"
+description: "Register paths, methods, interceptors, async handlers and sessions."
+prev:
+  label: "Feat Core server quick start"
+  link: /feat/en/server/
+next:
+  label: "HTTP request pipeline"
+  link: /feat/en/server/request-pipeline/
+---
+
+## Router quick start
+Run in the [Core project](/feat/en/server/). Stop an existing process on 8080.
+```java title="RouterQuickStart.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.router.Router;
+
+public class RouterQuickStart {
+    public static void main(String[] args) {
+        Router router = new Router();
+        router.route("/users", ctx -> ctx.Response.write("User list"));
+        router.route("/users/:id", "GET", ctx ->
+                ctx.Response.write("User ID: " + ctx.pathParam("id")));
+
+        Feat.httpServer().httpHandler(router).listen(8080);
+    }
+}
+```
+GET /users/42 returns User ID: 42; POST to the same path returns 404. A Router matches paths and methods separately.
+```java
+router.route("/articles", "GET", ctx -> ctx.Response.write("Article list"));
+router.route("/articles", "POST", ctx -> {
+    ctx.Response.setHttpStatus(HttpStatus.CREATED);
+    ctx.Response.write("Article created");
+});
+router.route("/preview", new String[]{"GET", "POST"},
+        ctx -> ctx.Response.write("Preview"));
+```
+Import HttpStatus from tech.smartboot.feat.core.common; setHttpStatus has no single-integer overload.
+## Path parameters
+```java
+router.route("/users/:id/orders/:orderId", ctx -> {
+    String user = ctx.pathParam("id");
+    String order = ctx.pathParam("orderId");
+    ctx.Response.write("user=" + user + ", order=" + order);
+});
+```
+Use colon or brace segments for named path parameters. Exact paths, named segments and wildcard patterns have different semantics. Avoid ambiguous overlapping route patterns and do not depend on accidental registration order. HTTP/1.x selects the handler at header completion; HTTP/2 follows a separate path.
+## Interceptors
+Register before/after checks under a matching path. Call the chain only when authorized; use response and future correctly.
+```java
+router.addInterceptor("/admin/*", (context, future, chain) -> {
+    String token = context.Request.getHeader("X-Token");
+
+    if (!"expected-token".equals(token)) {
+        context.Response.setHttpStatus(HttpStatus.FORBIDDEN);
+        context.Response.write("Forbidden");
+        return;
+    }
+
+    chain.proceed(context, future);
+});
+```
+```java
+import java.util.Arrays;
+
+router.addInterceptor("/*", (context, future, chain) -> {
+    System.out.println(
+        context.Request.getMethod() + " " +
+        context.Request.getRequestURI()
+    );
+    chain.proceed(context, future);
+});
+
+router.addInterceptors(
+    Arrays.asList("/api/*", "/admin/*"),
+    (context, future, chain) -> {
+        context.Response.setHeader("X-Request-Checked", "true");
+        chain.proceed(context, future);
+    }
+);
+```
+An interceptor must synchronously decide whether to advance or short circuit; do not retain the chain for later asynchronous continuation.
+## Async request handling
+When a handler completes later, implement the overload with a CompletableFuture. Complete after all response writes; handle rejection and exceptional paths.
+```java
+import tech.smartboot.feat.router.Context;
+import tech.smartboot.feat.router.RouterHandler;
+
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+
+ExecutorService executor = Executors.newFixedThreadPool(8);
+
+router.route("/report", new RouterHandler() {
+    @Override
+    public void handle(Context context) {
+        // Router 会调用下面的异步重载；这里是接口要求实现的同步方法。
+    }
+
+    @Override
+    public void handle(Context context, CompletableFuture<Void> future) {
+        try {
+            executor.execute(() -> {
+                try {
+                    String report = "Report ready"; // 替换为实际的报表查询
+                    context.Response.write(report);
+                    future.complete(null);
+                } catch (Exception e) {
+                    future.completeExceptionally(e);
+                    return;
+                }
+            });
+        } catch (RejectedExecutionException e) {
+            context.Response.setHttpStatus(HttpStatus.SERVICE_UNAVAILABLE);
+            future.complete(null);
+        }
+    }
+});
+```
+See [async](/feat/en/server/async/) for worker pools and deadlines. Do not write after completing the request.
+## Sessions
+Use the session API to store small string state and invalidate it at logout.
+```java
+import tech.smartboot.feat.core.server.Session;
+import tech.smartboot.feat.router.session.LocalSessionManager;
+
+router.route("/login", context -> {
+    Session session = context.session();
+    session.put("user", "alice");
+    context.Response.write("Login success");
+});
+
+router.route("/profile", context -> {
+    Session session = context.session();
+    String user = session.get("user");
+
+    if (user == null) {
+        context.Response.setHttpStatus(HttpStatus.UNAUTHORIZED);
+        context.Response.write("Please login");
+        return;
+    }
+
+    context.Response.write("Hello " + user);
+});
+
+router.route("/logout", context -> {
+    context.session().invalidate();
+    context.Response.write("Logged out");
+});
+```
+```bash
+curl -i -c cookies.txt http://localhost:8080/login
+curl -i -b cookies.txt http://localhost:8080/profile
+curl -i -b cookies.txt http://localhost:8080/logout
+```
+Use the same cookie file for each request; check status, body and Set-Cookie. Default local state is lost on restart, and separate nodes do not share it. Timeout is in seconds.
+```java
+LocalSessionManager sessionManager = new LocalSessionManager();
+sessionManager.getOptions().setTimeout(10 * 60);
+
+router.setSessionManager(sessionManager);
+```
+Keep session manager lifecycle with the application. Use [Cloud Redis sessions](/feat/en/cloud/session/) when using Cloud, or provide a suitable Core SessionManager. See [request pipeline](/feat/en/server/request-pipeline/) for routing and errors.

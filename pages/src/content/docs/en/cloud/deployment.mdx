@@ -1,0 +1,93 @@
+---
+title: "Package and deploy Feat Cloud"
+description: "Verify the executable JAR, SPI manifest, JRE container and native build."
+prev:
+  label: "Automated HTTP testing"
+  link: /feat/en/practices/testing/
+next:
+  label: "Production architecture and operations"
+  link: /feat/en/cloud/production-architecture/
+---
+
+Use the [task application ZIP](/feat/task-app.zip) or complete the [task walkthrough](/feat/en/building/). First verify a standard JVM build; Native Image is a separate optimization.
+
+## Fat JAR
+Merge the build configuration into the existing POM. Preserve the compiler/runtime dependencies and exec/test plugins. Shade must append META-INF/services/tech.smartboot.feat.cloud.CloudService from dependencies as well as the application, not overwrite it.
+```xml title="pom.xml"
+<build>
+    <finalName>app</finalName>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-shade-plugin</artifactId>
+            <version>3.5.0</version>
+            <executions>
+                <execution>
+                    <phase>package</phase>
+                    <goals><goal>shade</goal></goals>
+                    <configuration>
+                        <transformers>
+                            <transformer implementation="org.apache.maven.plugins.shade.resource.AppendingTransformer">
+                                <resource>META-INF/services/tech.smartboot.feat.cloud.CloudService</resource>
+                            </transformer>
+                            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                <mainClass>com.example.tasks.Bootstrap</mainClass>
+                            </transformer>
+                        </transformers>
+                    </configuration>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+```sh
+mvn clean package
+java -jar target/app.jar
+```
+Request /hello and task routes after starting outside the IDE.
+```sh
+cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
+unzip -p target/app.jar META-INF/services/tech.smartboot.feat.cloud.CloudService
+unzip -p target/app.jar META-INF/MANIFEST.MF
+```
+Compare the generated service file to the packaged JAR. Missing implementations can produce a running server with missing routes. Verify profile, working directory and persisted database across restarts.
+
+## JRE container
+Build from the project root with target/app.jar.
+```dockerfile title="Dockerfile"
+FROM eclipse-temurin:21-jre
+WORKDIR /app
+COPY target/app.jar app.jar
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+```sh
+docker build -t feat-cloud-demo:jre .
+docker run -d --name cloud-jre -p 127.0.0.1:9080:8080 feat-cloud-demo:jre
+docker logs cloud-jre
+```
+Request http://127.0.0.1:9080/hello; remove the container when finished. Provide persistent mounts and runtime secrets independently of the image.
+
+## Native Image
+Only attempt this after JVM verification. Third-party reflection, dynamic proxies, resources, JNI and architecture-specific runtime dependencies may need configuration.
+```dockerfile title="Dockerfile.native"
+FROM container-registry.oracle.com/graalvm/native-image:21 AS builder
+WORKDIR /app
+COPY target/app.jar app.jar
+RUN native-image --no-fallback -jar app.jar app
+
+FROM debian:bookworm-slim
+WORKDIR /app
+COPY --from=builder /app/app /app/app
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["/app/app"]
+```
+```sh
+docker build -f Dockerfile.native -t feat-cloud-demo:native .
+docker run -d --name cloud-native -p 127.0.0.1:9081:8080 feat-cloud-demo:native
+docker logs cloud-native
+```
+Verify http://127.0.0.1:9081/hello and repeat the same business checks. Do not assume that success in the JVM guarantees native compatibility. Compare Docker context, target file, profile and generated SPI when debugging. Next: [production architecture and rollback](/feat/en/cloud/production-architecture/).

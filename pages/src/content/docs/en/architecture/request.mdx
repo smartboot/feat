@@ -1,0 +1,23 @@
+---
+title: "Lifecycle of an HTTP request"
+description: "Use the same URI with different methods and understand connection reuse."
+---
+
+Start [RouterQuickStart](/feat/en/server/router/).
+```bash
+curl -i http://localhost:8080/users/42
+curl -i -X POST http://localhost:8080/users/42
+```
+Both requests match the same path; only GET has the corresponding registered method. The default handler gives POST a 404.
+```mermaid
+flowchart TD
+    A["Decode request line and headers"] --> B["Router matches URI path"]
+    B --> C{"Handler for HTTP method?"}
+    C -->|GET| D["Read path parameter 42"]
+    C -->|POST| E["Fall back to default handler"]
+    D --> F["200 · User ID: 42"]
+    E --> G["404"]
+```
+Router.onHeaderComplete selects a handler; getRouterUnit selects a method-specific operation. If an unrestricted handler exists, results differ. Record both URL and method.
+## Completion and reuse
+HttpMessageProcessor passes a Future. If unfinished when the handler returns, the framework waits for completion. An exception takes the error path. Keeping a connection depends on the protocol allowing reuse, open response, and request body being consumed; prematurely rejected uploads may close the connection. Read [pipeline](/feat/en/server/request-pipeline/) and [upgrades](/feat/en/server/upgrade/) for different protocol behavior.

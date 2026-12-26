@@ -1,0 +1,107 @@
+---
+title: "Chat models and streaming"
+description: "Handle normal responses, incremental text, cancellation, errors and conversation history."
+prev:
+  label: "Feat AI quick start"
+  link: /feat/en/ai/
+next:
+  label: "Agents and tool calls"
+  link: /feat/en/ai/agent/
+---
+
+Follow [AI quick start](/feat/en/ai/) for base URL, key and model ID. Feat AI 2.5.0 returns futures for chat and chatStream.
+## Configure a model
+```java
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.chat.ChatModel;
+
+ChatModel model = FeatAI.chatModel(opts -> opts
+        .model(System.getenv("DEMO_MODEL"))
+        .system("用简短的中文回答")
+        .extraBody(body -> body.put("temperature", 0.3)));
+```
+Use baseUrl and apiKey to override environment defaults only for the intended service. system sets the prompt; extraBody supplies provider-specific parameters. debug may expose complete request and response content; use test data only.
+## Responses API
+```java
+import tech.smartboot.feat.ai.chat.provider.openai.OpenAiResponsesProvider;
+
+ChatModel responses = FeatAI.chatModel(opts -> opts
+        .model(System.getenv("DEMO_MODEL"))
+        .specProvider(OpenAiResponsesProvider::new));
+```
+Use this provider only when the service implements OpenAI Responses rather than Chat Completions.
+## Complete response
+```java
+model.chat("你好").whenComplete((reply, error) -> {
+    if (error != null) {
+        System.err.println(error.getClass().getSimpleName());
+    } else if (!reply.isSuccess()) {
+        System.err.println(reply.getError());
+    } else {
+        System.out.println(reply.getContent());
+    }
+});
+```
+The Future may complete normally with an unsuccessful ChatResponse. Check isSuccess and getError. Avoid blocking I/O callbacks.
+## Streaming
+```java title="StreamDemo.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.chat.ChatModel;
+import tech.smartboot.feat.ai.chat.ChatStreamListener;
+import tech.smartboot.feat.ai.chat.entity.ChatResponse;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+public class StreamDemo {
+    public static void main(String[] args) throws Exception {
+        ChatModel model = FeatAI.chatModel(o -> o.model(System.getenv("DEMO_MODEL")));
+        CompletableFuture<ChatResponse> stream = model.chatStream(
+                "用三句话说明 Java Future", new ChatStreamListener() {
+                    @Override
+                    public void onStreamResponse(String text) {
+                        System.out.print(text);
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        System.err.println(error.getClass().getSimpleName());
+                    }
+                });
+        try {
+            ChatResponse result = stream.get(90, TimeUnit.SECONDS);
+            System.out.println("\nfinishReason=" + result.getFinishReason());
+        } catch (TimeoutException e) {
+            stream.cancel(true);
+            throw e;
+        }
+    }
+}
+```
+Print text increments, then inspect terminal response; do not append the aggregated text to already displayed fragments. onStreamResponse handles text, onReasoning optional reasoning increments, onChunk structured data, onCompletion aggregation and onError failure. Avoid duplicate consumption and duplicate retries.
+## Error and cancellation contract
+HTTP errors may produce a normal unsuccessful response for ordinary chat. Failure to establish SSE can trigger an exceptional future and error callback. A truncated stream that closes normally may be reported as success with partial text; validate provider termination and business data. Cancellation on the original future (cancel(true)) closes the upstream request when successful; do not rely solely on subsequent callbacks to clean up.
+
+## Conversation history
+```java
+import tech.smartboot.feat.ai.chat.entity.ChatResponse;
+import tech.smartboot.feat.ai.chat.entity.Message;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.TimeUnit;
+
+List<Message> history = new ArrayList<>();
+history.add(Message.ofUser("我的项目代号是青松。"));
+ChatResponse first = model.chat(history, null).get(90, TimeUnit.SECONDS);
+if (!first.isSuccess()) {
+    throw new IllegalStateException(first.getError());
+}
+history.add(Message.ofAssistant(first.getContent()));
+history.add(Message.ofUser("项目代号是什么？"));
+ChatResponse next = model.chat(history, null).get(90, TimeUnit.SECONDS);
+if (!next.isSuccess()) {
+    throw new IllegalStateException(next.getError());
+}
+System.out.println(next.getContent());
+```
+Maintain history per session and pass it with model.chat(history, null); the second argument is the tool list. For streaming use chatStream(history, null, listener). The example asks the model to remember the name Qing Song. Next: [Agent tools](/feat/en/ai/agent/).

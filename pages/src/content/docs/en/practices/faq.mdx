@@ -1,0 +1,28 @@
+---
+title: "Troubleshooting and FAQ"
+description: "Locate frequent errors in build, configuration, networking, deployment and AI."
+---
+
+Start by locating the stage: build without route → [generated services](/feat/en/cloud/runtime/); only fat JAR fails → [SPI manifest](/feat/en/cloud/deployment/); only a specific environment fails → [profiles](/feat/en/cloud/options/).
+## Development
+| Symptom | Check |
+|---|---|
+| Controller 404 | Startup log, method, URI, prefix, Controller, RequestMapping, starter, setPackages, clean compile |
+| YAML change ignored | Rebuild and run new JAR |
+| Autowired null or bean not ready | Name, setter, load scope, initialization order; see [beans](/feat/en/cloud/bean/) |
+| JSON mapping fails | Content-Type, JSON shape, property names and setters; [binding](/feat/en/cloud/http/) |
+| Missing numeric parameter causes NPE | Use boxed type and handle null |
+
+## Configuration and deployment
+Unknown profile may not load generated services; use -Dfeat.profiles.active before -jar or FEAT_PROFILES_ACTIVE. @Value requires placeholder syntax. Runtime values only work for supported keys. Fat JAR needs an appended CloudService SPI manifest. Redis Session requires server.session.store-type=redis and feat.redis.address; not host/port. Verify identical DB and cookie. For Native-only failures, first reproduce on JRE, check resources, reflection, proxies and dependency support.
+
+## Network and AI
+- HTTPS and ALPN: [TLS](/feat/en/server/https/) and [upgrades](/feat/en/server/upgrade/).
+- 413/large uploads: [multipart](/feat/en/server/file-upload/) and [request limits](/feat/en/server/serveroptions/).
+- Slow endpoints: [async](/feat/en/server/async/), [performance](/feat/en/practices/performance/); do not block I/O.
+- Real client IP behind proxy: PROXY protocol is not X-Forwarded-For; only trust verified proxies.
+- Model errors: [AI quick start](/feat/en/ai/); stream from 2.5.0 returns a Future; [chat](/feat/en/ai/chat/).
+- Tool calling: [local AgentTool](/feat/en/ai/agent/), [remote MCP](/feat/en/ai/mcp-tools/), [publish tool](/feat/en/cloud/mcp/).
+
+## Security
+Built-in WAF supports method and URI rules. BasicAuth needs HTTPS. Static handler checks decoded/canonical paths; custom file endpoints need own authorization and containment. See [security](/feat/en/practices/security/).

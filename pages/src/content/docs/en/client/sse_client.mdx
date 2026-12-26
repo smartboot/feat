@@ -1,0 +1,95 @@
+---
+title: "Server-sent events client"
+description: "Subscribe to SSE, handle event dispatch, close streams and resume by ID."
+---
+
+## Local server
+Stop previous port 8080 examples. Run this test service in the Core project.
+```java title="SimpleSseServer.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.server.upgrade.sse.SSEUpgrade;
+import tech.smartboot.feat.core.server.upgrade.sse.SseEmitter;
+import java.io.IOException;
+
+public class SimpleSseServer {
+    public static void main(String[] args) {
+        Feat.httpServer().httpHandler(req -> {
+            if (!"/events".equals(req.getRequestURI())) {
+                req.getResponse().write("use /events");
+                return;
+            }
+            req.upgrade(new SSEUpgrade() {
+                @Override
+                public void onOpen(SseEmitter emitter) throws IOException {
+                    emitter.send(SseEmitter.event().name("ready").id("1").data("OK"));
+                    emitter.send(SseEmitter.event().name("progress").id("2").data("50%"));
+                }
+            });
+        }).listen(8080);
+    }
+}
+```
+## Client
+```java title="SseClientDemo.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+import tech.smartboot.feat.core.client.HttpClient;
+import tech.smartboot.feat.core.client.HttpRest;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+public class SseClientDemo {
+    public static void main(String[] args) throws Exception {
+        HttpClient client = Feat.httpClient("http://localhost:8080");
+        CompletableFuture<Void> done = new CompletableFuture<>();
+        try {
+            HttpRest request = client.get("/events");
+            try {
+                request.header(h -> h.set(HeaderName.ACCEPT, HeaderValue.ContentType.EVENT_STREAM))
+                        .onSSE(sse -> sse
+                                .onOpen(r -> System.out.println("HTTP " + r.statusCode()))
+                                .onEvent("ready", e -> System.out.println("ready " + e.getData()))
+                                .onData(e -> {
+                                    System.out.println("default " + e.getId() + " " + e.getData());
+                                    done.complete(null);
+                                }))
+                        .onSuccess(r -> done.completeExceptionally(
+                                new IOException("Non-SSE response: " + r.statusCode())))
+                        .onFailure(done::completeExceptionally)
+                        .submit();
+                done.get(5, TimeUnit.SECONDS);
+            } finally {
+                request.close();
+            }
+        } finally {
+            client.close();
+        }
+    }
+}
+```
+Expect:
+```text
+HTTP 200
+ready OK
+default 2 50%
+```
+The example waits for events with an independent Future and closes request and client in finally. Default event handler aliases onEvent("message"); named handlers match their name and registration replaces the previous same-name handler. Without a matching/default handler the event can be ignored.
+```java
+sse.onData(event -> {
+    String id = event.getId();
+    String data = event.getData();
+    executor.execute(() -> System.out.println(id + " " + data));
+});
+```
+SSE expects status 200 and Content-Type starting with text/event-stream. A normal HTTP response instead goes to onSuccess; inspect it for authorization and routing errors. Exceptional completion invokes onFailure, while onClose is a normal completion callback, not a universal network-close callback.
+## Resume
+```java
+client.get("/events")
+        .header(h -> h.set(HeaderName.ACCEPT, HeaderValue.ContentType.EVENT_STREAM).set("Last-Event-ID", "2"))
+        .onSSE(sse -> sse.onData(e -> System.out.println(e.getData())))
+        .onFailure(Throwable::printStackTrace)
+        .submit();
+```
+Store last successfully processed event ID and reconnect manually. The server must support replay; the local example starts at the beginning. Use deadlines and clean up subscription state; shared client closes at shutdown.

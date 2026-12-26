@@ -1,0 +1,51 @@
+---
+title: "Embeddings"
+description: "Verify single and batch vectors and check dimensions before indexing."
+prev:
+  label: "Feat AI quick start"
+  link: /feat/en/ai/
+next:
+  label: "Agent memory"
+  link: /feat/en/ai/memory/
+---
+
+Use the same model for documents and queries in retrieval-augmented applications. Add [Feat AI](/feat/en/ai/) and start Ollama.
+```bash
+unset FEAT_AI_API_KEY
+ollama pull nomic-embed-text
+ollama list
+```
+For Gitee AI use EmbeddingModelVendor.GiteeAI.bce_embedding_base_v1 and matching key. For a compatible custom service configure base URL and actual model ID; vendor constants set both model and address.
+```java title="EmbeddingDemo.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.embedding.EmbeddingModel;
+import tech.smartboot.feat.ai.embedding.EmbeddingModelVendor;
+import java.util.Arrays;
+import java.util.List;
+
+public class EmbeddingDemo {
+    public static void main(String[] args) {
+        EmbeddingModel model = FeatAI.embedding(o ->
+                o.model(EmbeddingModelVendor.Ollama.nomic_embed_text));
+        int dimension = model.embed("任务查询").length;
+        List<String> texts = Arrays.asList("查询任务", "创建订单");
+        List<float[]> vectors = model.embed(texts);
+        if (dimension == 0 || vectors.size() != texts.size()) {
+            throw new IllegalStateException("Invalid embedding response");
+        }
+        for (float[] vector : vectors) {
+            if (vector == null || vector.length != dimension) {
+                throw new IllegalStateException("Inconsistent embedding dimension");
+            }
+        }
+        System.out.println("count=" + vectors.size() + ", dimension=" + dimension);
+    }
+}
+```
+Expect count=2 and measured dimension. Batch results are reordered by index to match the original inputs. Correct shape is not evidence of retrieval quality; evaluate known queries.
+## Boundaries
+- SDK currently sends fixed dimensions=1 to /v1/embeddings. Verify provider behavior and actual vector length before indexing.
+- Match collection dimension and VectorMemory vectorDimension (default 1024).
+- Changing models may change vector space even at the same dimension; rebuild and test index.
+- embed is synchronous, including batch; offload blocking calls.
+Next: [Vector memory and session isolation](/feat/en/ai/memory/).

@@ -1,0 +1,104 @@
+---
+title: "Feat Cloud quick start"
+description: "Build, run and verify your first Feat Cloud endpoint."
+prev:
+  label: "Introduction to Feat"
+  link: /feat/en/guides/
+next:
+  label: "Your first business application"
+  link: /feat/en/building/first-business-application/
+---
+
+**[Download the complete starter project (ZIP)](/feat/hello-cloud.zip).** Unzip and enter hello-cloud, then proceed to Run the application.
+
+Recommended: JDK 17, Maven 3.6.3+, port 8080. For enterprise use, review [Cloud licensing](/feat/en/sponsors/).
+
+## Create a Maven project
+Save this complete POM as pom.xml. The ZIP already includes it. feat-cloud is the runtime and feat-cloud-starter generates routes and wiring at compile time. Keep both versions equal.
+```xml title="pom.xml"
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>com.example</groupId>
+  <artifactId>hello-cloud</artifactId>
+  <version>1.0.0</version>
+  <properties>
+    <feat.version>2.5.0</feat.version>
+    <maven.compiler.source>8</maven.compiler.source>
+    <maven.compiler.target>8</maven.compiler.target>
+    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+  </properties>
+  <dependencies>
+    <dependency>
+        <groupId>tech.smartboot.feat</groupId>
+        <artifactId>feat-cloud</artifactId>
+        <version>${feat.version}</version>
+    </dependency>
+
+    <dependency>
+        <groupId>tech.smartboot.feat</groupId>
+        <artifactId>feat-cloud-starter</artifactId>
+        <version>${feat.version}</version>
+        <scope>provided</scope>
+    </dependency>
+  </dependencies>
+  <build>
+    <plugins>
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>exec-maven-plugin</artifactId>
+        <version>3.5.0</version>
+        <configuration>
+          <executable>java</executable>
+          <arguments>
+            <argument>-cp</argument>
+            <classpath/>
+            <argument>com.example.tasks.Bootstrap</argument>
+          </arguments>
+        </configuration>
+      </plugin>
+    </plugins>
+  </build>
+</project>
+```
+For an existing project, merge properties, dependencies and plugins into the existing sections rather than duplicating build.
+
+## Write your first endpoint
+Create src/main/java/com/example/tasks/Bootstrap.java.
+```java title="Bootstrap.java"
+package com.example.tasks;
+
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+
+@Controller
+public class Bootstrap {
+
+    @RequestMapping("/hello")
+    public String helloWorld() {
+        return "hello Feat Cloud";
+    }
+
+    public static void main(String[] args) {
+        FeatCloud.cloudServer().listen();
+    }
+}
+```
+## Run the application
+Run from the project root; rebuild after changing annotations.
+```bash
+mvn clean compile exec:exec
+```
+Open [http://localhost:8080/hello](http://localhost:8080/hello). The body should be hello Feat Cloud. No route is registered for /, so a 404 there is expected.
+```bash
+curl -i http://localhost:8080/hello
+```
+Alternatively, import the Maven project in your IDE, execute mvn clean compile, then run Bootstrap.main().
+
+| Symptom | Check |
+|---|---|
+| Connection refused | Process still running and port available |
+| 404 on /hello | Startup route log, generated classes in target/generated-sources/annotations, starter and annotation processing |
+| Previous behavior persists | Stop the old process and rebuild, not just restart the old artifact |
+
+Continue with [your first business application](/feat/en/building/first-business-application/) or [request binding](/feat/en/cloud/http/).

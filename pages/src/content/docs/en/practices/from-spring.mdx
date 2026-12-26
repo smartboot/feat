@@ -1,0 +1,66 @@
+---
+title: "Migrate from Spring Boot"
+description: "Compare supported annotations, configuration, return types and unsupported expectations."
+---
+
+| Spring concept | Feat Cloud |
+|---|---|
+| RestController | Controller |
+| GetMapping / PostMapping | RequestMapping with RequestMethod |
+| PathVariable | PathParam |
+| RequestParam | Param |
+| Service / Component / Configuration | Bean |
+| Autowired constructors | Autowired fields, lookup by name, matching setter |
+| Value | Value with placeholder syntax |
+| application.yml | feat.yml and feat-env.yml |
+| Servlet request/response | router.Context |
+| ResponseEntity | direct result / RestResult and response status |
+| AOP | MethodInterceptor and Interceptors or InterceptorBinding |
+
+## Compare the same request
+GET /users/42 in Spring:
+```java
+@RestController
+@RequestMapping("/users")
+public class UserController {
+
+    @Autowired
+    private UserService userService;
+
+    @GetMapping("/{id}")
+    public ResponseEntity<User> get(@PathVariable Long id) {
+        return ResponseEntity.ok(userService.find(id));
+    }
+}
+```
+Equivalent Feat Cloud:
+```java
+@Controller("users")
+public class UserController {
+
+    @Autowired
+    private UserService userService;
+
+    public void setUserService(UserService userService) {
+        this.userService = userService;
+    }
+
+    @RequestMapping(value = "/:id", method = RequestMethod.GET)
+    public User get(@PathParam("id") Long id) {
+        return userService.find(id);
+    }
+}
+```
+Standard HTTP status constants are Feat objects, not int. Standard HeaderName/Value constants are preferred, String header overloads are legal.
+```java
+// Spring Boot
+response.setStatus(HttpStatus.FORBIDDEN.value());
+response.setHeader(HttpHeaders.CONTENT_TYPE, MediaType.APPLICATION_JSON_VALUE);
+
+// Feat
+response.setHttpStatus(HttpStatus.FORBIDDEN);
+response.setHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.APPLICATION_JSON);
+```
+Cloud executes annotation processing at build time; clean compile after annotation/YAML changes. Profiles must be generated before activation. No automatic Servlet filter chain or Spring transaction propagation; use explicit Router/MethodInterceptor and manual MyBatis sessions. Port configuration, controllers and AOT may require refactoring, not just import replacement.
+
+First migrate a small endpoint with identical HTTP contract, then data, auth, failures, tests and deployment. Retain modules requiring incompatible ecosystem features rather than introducing a fake compatibility layer. Check [technology selection](/feat/en/architecture/selection/).

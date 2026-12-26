@@ -1,0 +1,249 @@
+---
+title: "MyBatis persistence and transactions"
+description: "Replace the in-memory task store with H2 and MyBatis and verify persistence and rollback."
+prev:
+  label: "Your first business application"
+  link: /feat/en/building/first-business-application/
+next:
+  label: "Automated HTTP testing"
+  link: /feat/en/practices/testing/
+---
+
+Continue from [the task API](/feat/en/building/first-business-application/) using JDK 17. Preserve Bootstrap, entity and controller; replace the storage service.
+```xml title="pom.xml"
+<dependency>
+    <groupId>org.mybatis</groupId>
+    <artifactId>mybatis</artifactId>
+    <version>3.5.15</version>
+</dependency>
+
+<dependency>
+    <groupId>com.h2database</groupId>
+    <artifactId>h2</artifactId>
+    <version>2.2.224</version>
+</dependency>
+```
+## Configure MyBatis
+Merge these keys into feat.yml in src/main/resources.
+```yaml title="feat.yml"
+feat:
+  mybatis:
+    path: mybatis/mybatis-config.xml
+    initial-sql: mybatis/ddl/schema.sql
+```
+Save the XML at mybatis/mybatis-config.xml.
+```xml title="mybatis-config.xml"
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE configuration
+        PUBLIC "-//mybatis.org//DTD Config 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-config.dtd">
+<configuration>
+    <settings>
+        <setting name="logImpl" value="STDOUT_LOGGING"/>
+    </settings>
+    <environments default="h2_file">
+        <environment id="h2_file">
+            <transactionManager type="JDBC"/>
+            <dataSource type="POOLED">
+                <property name="driver" value="org.h2.Driver"/>
+                <property name="url" value="jdbc:h2:file:./feat-demo"/>
+                <property name="username" value="sa"/>
+                <property name="password" value=""/>
+            </dataSource>
+        </environment>
+    </environments>
+    <mappers>
+        <package name="com.example.tasks.mapper"/>
+    </mappers>
+</configuration>
+```
+Save schema.sql at mybatis/ddl/schema.sql. Initialization runs on each startup.
+```sql title="schema.sql"
+CREATE TABLE IF NOT EXISTS task_info (
+    id VARCHAR(64) PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    completed BOOLEAN NOT NULL DEFAULT FALSE
+);
+```
+Do not drop existing tables at startup. CREATE TABLE IF NOT EXISTS does not migrate schemas. Feat AOT rebuilds the POOLED datasource; test alternative drivers, type handlers, aliases, plugins and factories separately. Recompile after modifying XML or configuration paths.
+
+## Mapper and service
+Place the files in the existing Java package hierarchy; @Mapper and XML package must agree.
+```java title="mapper/TaskMapper.java"
+package com.example.tasks.mapper;
+
+import com.example.tasks.model.Task;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+import java.util.List;
+
+@Mapper
+public interface TaskMapper {
+
+    @Select("SELECT id, title, completed FROM task_info ORDER BY id")
+    List<Task> selectAll();
+
+    @Select("SELECT id, title, completed FROM task_info WHERE id = #{id}")
+    Task selectById(@Param("id") String id);
+
+    @Insert("INSERT INTO task_info(id, title, completed) VALUES(#{id}, #{title}, #{completed})")
+    int insert(Task task);
+
+    @Update("UPDATE task_info SET title = #{title}, completed = #{completed} WHERE id = #{id}")
+    int update(Task task);
+
+    @Delete("DELETE FROM task_info WHERE id = #{id}")
+    int deleteById(@Param("id") String id);
+}
+```
+```java title="service/TaskService.java"
+package com.example.tasks.service;
+
+import com.example.tasks.mapper.TaskMapper;
+import com.example.tasks.model.Task;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+import java.util.List;
+import java.util.UUID;
+
+@Bean
+public class TaskService {
+
+    @Autowired
+    private TaskMapper taskMapper;
+
+    public void setTaskMapper(TaskMapper taskMapper) {
+        this.taskMapper = taskMapper;
+    }
+
+    public List<Task> findAll() {
+        return taskMapper.selectAll();
+    }
+
+    public Task findById(String id) {
+        return taskMapper.selectById(id);
+    }
+
+    public Task create(String title) {
+        Task task = new Task(UUID.randomUUID().toString(), title, false);
+        taskMapper.insert(task);
+        return task;
+    }
+
+    public Task update(String id, String title, boolean completed) {
+        Task updated = new Task(id, title, completed);
+        return taskMapper.update(updated) > 0 ? updated : null;
+    }
+
+    public boolean delete(String id) {
+        return taskMapper.deleteById(id) > 0;
+    }
+}
+```
+## Verify persistence
+Stop the old process and rebuild.
+```bash
+mvn clean compile exec:exec
+```
+Create a task and record its ID before stopping the service.
+```bash
+curl -sS http://localhost:8080/tasks \
+  -H 'Content-Type: application/json' -d '{"title":"验证持久化"}'
+```
+Restart in the same working directory, replace the ID placeholder, and read it back.
+```bash
+TASK_ID="替换为刚才的任务 ID"
+curl -i "http://localhost:8080/tasks/$TASK_ID"
+```
+Verify update and delete.
+```bash
+curl -i -X PUT "http://localhost:8080/tasks/$TASK_ID" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"已经接入 MyBatis","completed":true}'
+curl -i "http://localhost:8080/tasks/$TASK_ID"
+curl -i -X DELETE "http://localhost:8080/tasks/$TASK_ID"
+```
+The relative H2 file path is relative to the process working directory. Do not run two processes using the same file.
+
+## Session and transaction boundaries
+An injected mapper opens an auto-commit session per method. Multi-step writes requiring atomicity must obtain all mappers from the same SqlSession opened with false; commit once and let exceptions escape. Never mix injected auto-commit mappers into that transaction.
+```java title="TaskTransactionService.java"
+package com.example.tasks.service;
+
+import com.example.tasks.mapper.TaskMapper;
+import com.example.tasks.model.Task;
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean
+public class TaskTransactionService {
+
+    @Autowired
+    private SqlSessionFactory sessionFactory;
+
+    public void setSessionFactory(SqlSessionFactory sessionFactory) {
+        this.sessionFactory = sessionFactory;
+    }
+
+    public void createAndUpdate(Task task) {
+        try (SqlSession session = sessionFactory.openSession(false)) {
+            TaskMapper mapper = session.getMapper(TaskMapper.class);
+            mapper.insert(task);
+            task.setCompleted(true);
+            if (mapper.update(task) != 1) {
+                throw new IllegalStateException("Expected one updated task");
+            }
+            session.commit();
+        }
+    }
+}
+```
+Use a new ID, simulate an exception after insert before commit, and query from an independent session. No record should persist. Remove the failure and verify success. Database rollback does not undo changes to Java object fields.
+```java title="TxTemplate.java"
+package com.example.tasks.service;
+
+import org.apache.ibatis.session.SqlSession;
+import org.apache.ibatis.session.SqlSessionFactory;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+import java.util.function.Function;
+
+@Bean
+public class TxTemplate {
+
+    @Autowired
+    private SqlSessionFactory sessionFactory;
+
+    public void setSessionFactory(SqlSessionFactory sessionFactory) {
+        this.sessionFactory = sessionFactory;
+    }
+
+    public <T> T execute(Function<SqlSession, T> work) {
+        try (SqlSession session = sessionFactory.openSession(false)) {
+            T result = work.apply(session);
+            session.commit();
+            return result;
+        }
+    }
+}
+```
+This template does not implement automatic transaction propagation. Do not swallow exceptions or return a normal failure value within the callback; it may still commit. Convert errors outside the transaction.
+
+## Ownership predicates
+Migrate the schema and backfill owner_id; do not rely on CREATE TABLE IF NOT EXISTS. Include verified owner and task ID on reads, updates and deletes. MyBatis @Param is org.apache.ibatis.annotations.Param, not the Cloud annotation.
+```java
+@Delete("DELETE FROM task_info WHERE owner_id = #{owner} AND id = #{id}")
+int deleteById(@Param("owner") String owner, @Param("id") String id);
+```
+Exactly one affected row means success; zero is a business failure. Test cross-user requests and re-read original data using [the two-user example](/feat/en/building/task-app/). Also test real concurrent business invariants separately; transaction atomicity alone does not prevent every read-modify-write race.
+
+Next: [HTTP tests](/feat/en/practices/testing/).

@@ -1,0 +1,36 @@
+---
+title: "Logging and observability"
+description: "Set log levels, class overrides and safe production log collection."
+---
+
+LoggerFactory uses RunLogger and JUL. Put JVM property before -jar.
+```bash
+java -Dfeat.log.level=CONFIG -jar app.jar
+```
+Levels: SEVERE for error, WARNING for warn, INFO default, CONFIG for debug, FINE for trace. Level.parse accepts JUL names or integer level, not DEBUG or TRACE.
+```java title="LogProbe.java"
+import tech.smartboot.feat.core.common.logging.Logger;
+import tech.smartboot.feat.core.common.logging.LoggerFactory;
+
+public class LogProbe {
+    public static void main(String[] args) {
+        Logger log = LoggerFactory.getLogger(LogProbe.class);
+        log.info("ready");
+        log.debug("request {}", 42);
+    }
+}
+```
+Expect ready at default level; when CONFIG is set, also request 42. To scope a class use -Dfeat.log.level.LogProbe=CONFIG (fully qualified name if packaged). The global level initializes first; refresh checks at least roughly five seconds apart occur only after a log passes the current level filter. A filtered debug-only call won't refresh. Use global level for startup diagnostics.
+## Collect
+Default JUL ConsoleHandler uses stderr. Redirect both stdout and stderr:
+```bash
+java -jar app.jar >> app.log 2>&1
+```
+Collect both streams in containers or systemd and configure retention. SLF4J may be used by your application, but adding Logback does not automatically replace Feat logging.
+## Raw traffic
+```java
+Feat.httpServer(options -> options.debug(true))
+    .httpHandler(request -> request.getResponse().write("hello"))
+    .listen(8080);
+```
+debug(true) installs StreamMonitorPlugin independently of feat.log.level. Raw messages can contain tokens, cookies and private payloads. Enable only in local test and remove afterward.

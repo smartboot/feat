@@ -1,0 +1,34 @@
+---
+title: "Release history and migration"
+description: "Review release changes and compatibility before upgrading."
+---
+
+Feat uses major.minor.patch versions. Major releases can break compatibility; minor releases add features and patch releases fix bugs. See [GitHub tags](https://github.com/smartboot/feat/tags) for original release artifacts. Older SDK snippets are historical, not examples for current development.
+
+## v2.5.0 (2026-12-19)
+**Core:** rejects invalid control characters in response headers; static resource traversal protection; SecureRandom session IDs; refactored session lifecycle; reset/chunked output fixes; RequestBody.write instead of transferFrom; shared HttpUrl parsing, request future exceptional close fix, WebSocket custom headers, ByteTree depth fix, static gzip negotiation and response closing fixes; BasicAuth async support. smart-socket 2.2.0.
+
+**Cloud:** breaking method interception change: replace @Interceptor/@AroundInvoke and InterceptorFunction with MethodInterceptor.intercept and @Bean. @Interceptors remains. New @InterceptorBinding supports reusable cross-module trigger annotations; invalid final beans/interfaces fail compilation or missing runtime registration fails startup. Nested controllers/beans rejected at compile time; AOT boolean getter/MyBatis import/resource fixes; Redis shutdown cleanup; Controller may return RouterHandler; boolean config and external beans improvements.
+
+**AI:** chatStream now returns CompletableFuture of ChatResponse, supports cancel(true), onChunk(ChatChunk), includeUsage and Responses provider. Added tool-role messages and incubating Agent Harness. MCP aligned with 2025-11-25 and retains 2025-06-18; latest 2026-07-28 is not supported. Adds icon metadata, elicitation/sampling, cursors and subscriptions. IDs now accept strings, protocol header automatically sent and corrected error codes.
+
+Upgrade matching artifacts to 2.5.0. Update custom RequestBody and SessionManager implementations (getSession(String), createSession). JsonRpc.getId returns Object rather than Integer; convert carefully, do not discard string IDs. INTERNAL_ERROR now -32603; asyncRequest throws rather than returning null. Default MCP pagination is off; setPageSize to enable. For Responses API set specProvider(OpenAiResponsesProvider::new); configure loop and toolRuntime for Harness. Recompile and rerun tests. See [v2.5.0 source](https://github.com/smartboot/feat/tree/v2.5.0).
+
+## Previous releases
+This English guide summarizes previous releases; detailed changelogs and historical examples remain in the [original release history](/feat/guides/version_history/).
+
+| Version | Key changes and migration |
+|---|---|
+| [2.4.0](https://github.com/smartboot/feat/tree/v2.4.0) | See historical changelog for configuration and framework changes preceding 2.5.0. |
+| [2.3.0](https://github.com/smartboot/feat/tree/v2.3.0) | Fix body reads; interceptor introduction; Bean order default Byte.MAX_VALUE; smart-socket 2.1.3. Old interceptor API is replaced in 2.5.0. |
+| [2.2.0](https://github.com/smartboot/feat/tree/v2.2.0) | HttpOptions.maxConnections, persistent connection fixes, protocol upgrade and HTTP/2 cookies. |
+| [2.1.0](https://github.com/smartboot/feat/tree/v2.1.0) | smart-socket 2.0.0, fluent request size option, upload names, Anthropic and image messages, MCP Streamable HTTP, remove feat-cloud-aot-vm. |
+| [2.0.0](https://github.com/smartboot/feat/tree/v2.0.0) | Licensing changes; use current module-specific licensing policy. |
+| [1.5.0](https://github.com/smartboot/feat/tree/v1.5.0) | Gzip streaming, Redis sessions, MyBatis, task packaging, brace path params, ReAct Agent; AsyncResponse.complete return type and final ApplicationContext. |
+| [1.4.0](https://github.com/smartboot/feat/tree/v1.4.0) | SSE, HTTP connection reuse, dcz, charset, autoSSL and early Agent capabilities. |
+| [1.3.0](https://github.com/smartboot/feat/tree/v1.3.0) | See detailed historical notes. |
+| [1.2.0](https://github.com/smartboot/feat/tree/v1.2.0) | See detailed historical notes. |
+| [1.1.0](https://github.com/smartboot/feat/tree/v1.1.0) | Method routes, logger levels, FeatUtils, configuration injection and ByteTree. |
+| [1.0.0](https://github.com/smartboot/feat/tree/v1.0.0) | Initial release: Core HTTP/1.x, HTTP/2, WebSocket, SSE, routing, static hosting; Cloud/AI. |
+
+When migrating from older versions, follow the current [API constraints](/feat/en/reference/api-limits/), [configuration](/feat/en/reference/configuration/) and [tests](/feat/en/practices/testing/). Do not copy obsolete code blocks from old release announcements into a new project.
