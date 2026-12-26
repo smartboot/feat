@@ -17,6 +17,12 @@ connection sees no preceding span, checks the trace ID seen by framework-owned J
 serialization even when a worker has an unrelated ambient span, exercises cancelled
 and failed serialization,
 and verifies exactly-once observation of disconnected/unfinished requests on shutdown.
+It checks `http.server.active_requests` as a non-monotonic UpDownCounter (unit
+`{request}`), including 3 -> 2 -> 0 across normal completion, disconnect and shutdown, verifies
+HTTP protocol version and excludes raw path/query from metric attributes.
+A rejecting OTLP receiver returns HTTP 503 to the official exporters and then
+recovers; tests assert intact application responses, configured exporter headers,
+continued export and independent metrics for an unsampled remote parent.
 A separate test delays the response to a periodic metric export until shutdown
 has recorded pending requests; the final histogram must still contain both requests.
 Dynamic profiles verify that runtime signal flags can enable or disable tracing
