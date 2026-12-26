@@ -149,6 +149,38 @@ for (const route of ['ai', 'ai/chat', 'ai/agent', 'ai/memory', 'ai/mcp-tools']) 
 }
 
 if (process.argv.includes('--dist')) {
+  // Both landing pages must be real homepages, not redirects to the tutorial.
+  for (const [prefix, lang, other] of [['', 'zh-CN', 'en/'], ['en/', 'en', '']]) {
+    const html = read(join('dist', prefix, 'index.html'))
+    const url = 'https://smartboot.tech/feat/' + prefix
+    check(html.includes('lang="' + lang + '"') && html.includes('data-locale="' + lang + '"'), 'Homepage locale: ' + lang)
+    check(!/http-equiv="refresh"/i.test(html), 'Homepage must not redirect: ' + lang)
+    const main = html.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)?.[1] ?? ''
+    if (prefix) {
+      check(main.includes('Build lighter') && !/\p{Script=Han}/u.test(main), 'Untranslated English homepage content')
+      check(html.includes('Copy full code') && html.includes('Pause animation'), 'English interactive homepage labels')
+    }
+    check(html.includes('rel="canonical" href="' + url + '"'), 'Homepage canonical: ' + lang)
+    for (const [locale, target] of [['zh-CN', ''], ['en', 'en/']]) {
+      check(html.includes('hreflang="' + locale + '" href="https://smartboot.tech/feat/' + target + '"'), 'Homepage alternate: ' + lang + ' -> ' + locale)
+    }
+    const anchors = html.match(/<a\b[^>]*>/g) ?? []
+    check(anchors.some(tag => /class="language(?: |")/.test(tag) && tag.includes('href="/feat/' + other + '"')), 'Homepage language switch: ' + lang)
+    for (const route of ['guides/', 'cloud/', 'server/', 'ai/', 'building/ai-coding-guide/', 'appendix/benchmark/', 'building/first-business-application/', 'sponsors/', 'llms.txt']) {
+      check(anchors.some(tag => tag.includes('href="/feat/' + prefix + route + '"')), 'Homepage localized link: ' + prefix + route)
+    }
+    for (const anchor of anchors) {
+      const target = anchor.match(/href="\/feat\/([^"]*)"/)?.[1]
+      if (target === undefined || /class="language(?: |")/.test(anchor)) continue
+      check(!target || target === 'en/' || docs.has(target.replace(/\/$/, '')) || assets.has(target), 'Broken homepage link: ' + target)
+      check(prefix ? target.startsWith(prefix) : !target.startsWith('en/'), 'Cross-language homepage link: ' + target)
+    }
+    const guide = read(join('dist', prefix, 'guides', 'index.html'))
+    check((guide.match(/<a\b[^>]*>/g) ?? []).some(tag => tag.includes('class="site-title ') && tag.includes('href="/feat/' + prefix + '"')), 'Documentation home link: ' + lang)
+    for (const id of ['examples', 'performance', 'sample-0', 'sample-1', 'sample-2']) {
+      check(html.includes('id="' + id + '"'), 'Missing homepage section: ' + lang + ' ' + id)
+    }
+  }
   checkExports(new Map([...docs].filter(([route]) => !route.startsWith('en/'))), read, check)
   check(read('dist/feat-cloud-AGENTS-en.md') === read('public/feat-cloud-AGENTS-en.md'), 'published English template differs')
   for (const name of englishFiles) {
