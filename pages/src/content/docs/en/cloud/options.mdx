@@ -56,6 +56,8 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 
 The MVP observes finite HTTP/1.x annotation-based Cloud handlers, including AsyncResponse. The SDK exports server spans and `http.server.request.duration` (seconds; aggregate counts/errors by status and error.type). It does not include early rejection, network flush, custom RouterHandler factories, MCP, HTTP client, HTTP/2 or streaming upgrades. For user-owned asynchronous tasks, explicitly capture and wrap OTel Context. See the [tested example](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud).
 
+Generated `FeatApplication*` classes register `OtlpRuntime` as the container bean `otlpRuntime`; to create custom spans, inject it in a `@Bean` / `@Controller` with `@Autowired private OtlpRuntime otlpRuntime;` (the field name must match the bean name). The `traces` / `metrics` switches are `@Value`-injected (`${feat.observability.otlp.traces}` / `${feat.observability.otlp.metrics}`) and the generated code resolves them per profile and calls the setters: a YAML literal is baked in at compile time, while a `${...}` placeholder is resolved at startup as system property, then environment variable, then default. The SDK is only built when the container runs the `@PostConstruct` lifecycle callback (`OtlpRuntime#start()`); the constructor opens no connections and starts no exporter, and that happens before routes are registered, so the SDK is ready by the time the first request arrives. On shutdown the generated `destroy()` calls its `close()` to release the SDK.
+
 ## Runtime placeholders
 Use full-value placeholders in supported fields to keep deployment secrets out of source.
 ```yaml

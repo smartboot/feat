@@ -8,15 +8,20 @@ import javax.annotation.processing.ProcessingEnvironment;
 /** Compile-time flags only; AOT deliberately has no dependency on the optional Starter. */
 final class OtlpConfig {
     static final String TYPE = "tech.smartboot.feat.otlp.OtlpRuntime";
-    static final String BEAN = "__feat_otlp_runtime";
+    static final String BEAN = "otlpRuntime";
     final boolean enabled;
     final boolean traces;
     final boolean metrics;
+    /** Raw YAML values of the signal keys (may be a {@code ${}} placeholder or absent). */
+    final Object tracesValue;
+    final Object metricsValue;
 
     OtlpConfig(ProcessingEnvironment env, String config) {
         enabled = flag(JSONPath.eval(config, "$.feat.observability.otlp.enabled"), "enabled", false);
-        traces = enabled && flag(JSONPath.eval(config, "$.feat.observability.otlp.traces"), "traces", true);
-        metrics = enabled && flag(JSONPath.eval(config, "$.feat.observability.otlp.metrics"), "metrics", false);
+        tracesValue = JSONPath.eval(config, "$.feat.observability.otlp.traces");
+        metricsValue = JSONPath.eval(config, "$.feat.observability.otlp.metrics");
+        traces = enabled && flag(tracesValue, "traces", true);
+        metrics = enabled && flag(metricsValue, "metrics", false);
         if (!enabled) {
             return;
         }
@@ -35,8 +40,17 @@ final class OtlpConfig {
         if (value == null) {
             return fallback;
         }
-        if (!(value instanceof Boolean)) {
+        if (!(value instanceof Boolean) && !(value instanceof String)) {
             throw new FeatException("feat.observability.otlp." + key + " must be a YAML boolean");
+        }
+        if (value instanceof String) {
+            String text = (String) value;
+            if (text.startsWith("${") && text.endsWith("}")) {
+                // External placeholder: the runtime value decides, assume the fallback for
+                // the "at least one signal" check.
+                return fallback;
+            }
+            return Boolean.parseBoolean(text);
         }
         return (Boolean) value;
     }

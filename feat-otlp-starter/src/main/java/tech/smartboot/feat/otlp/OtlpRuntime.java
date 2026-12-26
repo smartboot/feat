@@ -11,6 +11,10 @@ import io.opentelemetry.context.Scope;
 import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.annotation.PostConstruct;
+import tech.smartboot.feat.cloud.annotation.PreDestroy;
+import tech.smartboot.feat.cloud.annotation.Value;
 import tech.smartboot.feat.core.common.HttpProtocol;
 import tech.smartboot.feat.core.common.exception.HttpException;
 import tech.smartboot.feat.core.server.HttpRequest;
@@ -33,9 +37,11 @@ import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Optional application-owned SDK. Generated Cloud services install this only for an enabled profile.
- * The observation boundary is a Cloud route handler, not the entire network request.
+ * Optional OpenTelemetry application SDK. Declared as the {@link Bean}-annotated
+ * {@code otlpRuntime} bean so the Cloud container creates and destroys it. The
+ * observation boundary is a Cloud route handler, not the entire network request.
  */
+@Bean("otlpRuntime")
 public final class OtlpRuntime implements AutoCloseable {
     private static final Logger LOGGER = Logger.getLogger(OtlpRuntime.class.getName());
     private static final String SCOPE = "tech.smartboot.feat.cloud";
@@ -53,18 +59,43 @@ public final class OtlpRuntime implements AutoCloseable {
         }
     };
 
-    private final OpenTelemetrySdk sdk;
-    private final Tracer tracer;
-    private final DoubleHistogram duration;
+    private OpenTelemetrySdk sdk;
+    private Tracer tracer;
+    private DoubleHistogram duration;
     private final Map<HttpRequest, Observation> pending = new ConcurrentHashMap<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean warned = new AtomicBoolean();
 
     /**
-     * Initialize only the compile-time-selected signals. All transport and sampling
-     * configuration is delegated to the official SDK.
+     * Signals selected by {@code feat.observability.otlp.traces} /
+     * {@code feat.observability.otlp.metrics} through Feat Cloud's {@code @Value}
+     * injection. The generated {@code FeatApplication*} resolves those keys from the
+     * merged profile config and calls {@link #setTraces(boolean)} /
+     * {@link #setMetrics(boolean)} after construction. Both fields keep their
+     * default initial value until the setter runs.
      */
-    public static OtlpRuntime start(boolean traces, boolean metrics) {
+    @Value("${feat.observability.otlp.traces:true}")
+    private boolean traces;
+
+    @Value("${feat.observability.otlp.metrics:false}")
+    private boolean metrics;
+
+    /**
+     * Build the OpenTelemetry SDK for the configured signals. Called by Feat Cloud's
+     * container as the bean's {@link PostConstruct} lifecycle callback (after the
+     * {@code @Value} setters have run, and before routes are registered). Idempotent:
+     * repeated calls return the already created instance, so both container-managed
+     * and manual startup paths are safe. All transport and sampling configuration is
+     * delegated to the official SDK.
+     */
+    @PostConstruct
+    public synchronized OtlpRuntime start() {
+        if (sdk != null) {
+            if (closed.get()) {
+                throw new IllegalStateException("OtlpRuntime has already been closed");
+            }
+            return this;
+        }
         OpenTelemetrySdk sdk = AutoConfiguredOpenTelemetrySdk.builder()
                 .disableShutdownHook()
                 .addPropertiesSupplier(() -> {
@@ -87,23 +118,45 @@ public final class OtlpRuntime implements AutoCloseable {
                 })
                 .build().getOpenTelemetrySdk();
         try {
-            return new OtlpRuntime(sdk, traces, metrics);
+            this.sdk = sdk;
+            this.tracer = traces ? sdk.getTracer(SCOPE) : null;
+            this.duration = metrics ? sdk.getMeter(SCOPE)
+                    .histogramBuilder("http.server.request.duration")
+                    .setUnit("s")
+                    .setDescription("Duration of Feat Cloud HTTP route handling")
+                    .setExplicitBucketBoundariesAdvice(Arrays.asList(0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
+                            0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0))
+                    .build() : null;
         } catch (RuntimeException | Error error) {
             sdk.close();
             throw error;
         }
+        return this;
     }
 
-    OtlpRuntime(OpenTelemetrySdk sdk, boolean traces, boolean metrics) {
-        this.sdk = sdk;
-        this.tracer = traces ? sdk.getTracer(SCOPE) : null;
-        this.duration = metrics ? sdk.getMeter(SCOPE)
-                .histogramBuilder("http.server.request.duration")
-                .setUnit("s")
-                .setDescription("Duration of Feat Cloud HTTP route handling")
-                .setExplicitBucketBoundariesAdvice(Arrays.asList(0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
-                        0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0))
-                .build() : null;
+    /**
+     * Publish the compile-time-selected signals to the generated setter calls. Kept
+     * for callers that build an {@link OtlpRuntime} manually.
+     */
+    public OtlpRuntime traces(boolean traces) {
+        this.traces = traces;
+        return this;
+    }
+
+    /** @see #traces(boolean) */
+    public OtlpRuntime metrics(boolean metrics) {
+        this.metrics = metrics;
+        return this;
+    }
+
+    /** Setter used by the generated {@code @Value} injection. */
+    public void setTraces(boolean traces) {
+        this.traces = traces;
+    }
+
+    /** Setter used by the generated {@code @Value} injection. */
+    public void setMetrics(boolean metrics) {
+        this.metrics = metrics;
     }
 
     /**
@@ -394,6 +447,7 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     @Override
+    @PreDestroy
     public void close() {
         if (closed.compareAndSet(false, true)) {
             pending.values().forEach(observation -> observation.finish(null, true));
