@@ -54,7 +54,14 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
-The MVP observes finite HTTP/1.x annotation-based Cloud handlers, including AsyncResponse. The SDK exports server spans and `http.server.request.duration` (seconds; aggregate counts/errors by status and error.type). It does not include early rejection, network flush, custom RouterHandler factories, MCP, HTTP client, HTTP/2 or streaming upgrades. For user-owned asynchronous tasks, explicitly capture and wrap OTel Context. See the [tested example](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud).
+The MVP observes finite HTTP/1.x annotation-based Cloud handlers, including AsyncResponse. The SDK exports server spans and two HTTP metrics:
+
+- `http.server.request.duration`: histogram in seconds, grouped by route template, protocol version, status and error.type. Use it for counts, errors and latency.
+- `http.server.active_requests`: collected when metrics is enabled (an OpenTelemetry development-stage convention); counts unfinished route handlers by method and scheme, including AsyncResponse, decreasing on completion or a detected disconnect; pending async observations are finalized on SDK shutdown. A peer disconnect may not be detected immediately while AIO reads are paused; this is not a real-time TCP connection count. Shutdown does not guarantee draining all synchronous requests.
+
+Spans contain the actual `url.path`; metrics never use raw paths, query strings or user IDs. Query parameters, request headers and bodies are not collected by default. Do not put secrets in URL paths. Collector outages or export errors do not change application HTTP responses; trace sampling does not suppress HTTP metrics.
+
+Instrumentation does not include early rejection, network flush, custom RouterHandler factories, MCP, HTTP client, HTTP/2 or streaming upgrades. For user-owned asynchronous tasks, explicitly capture and wrap OTel Context. See the [tested example](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud).
 
 Generated `FeatApplication*` classes register `OtlpRuntime` as the container bean `otlpRuntime` in enabled profiles. Inject it with `@Autowired private OtlpRuntime otlpRuntime;` and use `getTracer("orders")` or `getMeter("orders")` from the application's `@PostConstruct` callbacks onward. Disabled signals return official OpenTelemetry no-op implementations. The SDK is not ready during constructors or bean factory methods. On shutdown, the SDK stays available during the application's destruction callbacks; pending metrics are flushed on a best-effort basis before the SDK closes.
 

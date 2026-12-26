@@ -6,10 +6,12 @@ import io.opentelemetry.proto.collector.metrics.v1.ExportMetricsServiceRequest;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.common.v1.KeyValue;
 import io.opentelemetry.proto.metrics.v1.HistogramDataPoint;
+import io.opentelemetry.proto.metrics.v1.NumberDataPoint;
 import io.opentelemetry.proto.trace.v1.Span;
 import io.opentelemetry.proto.trace.v1.Status;
 import org.junit.Test;
 import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.cloud.RestResult;
 import tech.smartboot.feat.core.server.HttpServer;
 
 import java.io.BufferedInputStream;
@@ -33,6 +35,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -86,7 +89,7 @@ public class OtlpIntegrationTest {
             port = freePort();
             server = start("prod", port);
             try {
-                assertEquals(TRACE_ID + ":123", get(port, "/orders/123", TRACEPARENT, 200));
+                assertEquals(TRACE_ID + ":123", get(port, "/orders/123?secret=no-export", TRACEPARENT, 200));
                 assertEquals(TRACE_ID + ":456", get(port, "/orders/456", TRACEPARENT, 200));
                 String root = get(port, "/orders/root", null, 200).split(":")[0];
                 assertNotEquals(TRACE_ID, root);
@@ -122,6 +125,10 @@ public class OtlpIntegrationTest {
                 assertEquals(PARENT_ID, hex(span.getParentSpanId()));
                 assertEquals(Span.SpanKind.SPAN_KIND_SERVER, span.getKind());
                 assertEquals("/orders/{id}", attribute(span, "http.route"));
+                assertTrue(attribute(span, "url.path").startsWith("/orders/"));
+                assertFalse(attribute(span, "url.path").contains("?"));
+                assertEquals("", attribute(span, "url.query"));
+                assertEquals("1.1", attribute(span, "network.protocol.version"));
                 assertEquals("200", attribute(span, "http.response.status_code"));
                 assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
             }
@@ -141,6 +148,7 @@ public class OtlpIntegrationTest {
             assertEquals(1L, histogramCount("/orders/async-error", "500"));
             assertEquals(1L, histogramCount("/orders/async/{id}", "200"));
             assertEquals(1L, histogramCount("/orders/missing", "404"));
+            assertEquals(0L, latestActiveRequests());
             assertTrue("service name exported", traces.stream().flatMap(t -> t.getResourceSpansList().stream())
                     .anyMatch(r -> r.getResource().getAttributesList().stream().anyMatch(k -> k.getKey().equals("service.name") && k.getValue().getStringValue().equals("feat-otlp-test"))));
             assertTrue("receiver errors: " + errors, errors.isEmpty());
@@ -161,6 +169,7 @@ public class OtlpIntegrationTest {
             await(() -> !metrics.isEmpty());
             assertTrue("metrics-only profile must not export spans", traces.isEmpty());
             assertEquals(1, histogramCount("/orders/{id}", "200"));
+            assertEquals(0L, latestActiveRequests());
 
             traces.clear();
             metrics.clear();
@@ -241,6 +250,83 @@ public class OtlpIntegrationTest {
         }
         assertTrue(traces.isEmpty());
         assertTrue(metrics.isEmpty());
+    }
+
+    @Test
+    public void exporterFailureRecoveryAndParentSampling() throws Exception {
+        AtomicBoolean healthy = new AtomicBoolean(false);
+        CountDownLatch rejectedTraces = new CountDownLatch(1);
+        CountDownLatch rejectedMetrics = new CountDownLatch(1);
+        com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
+        collector.createContext("/v1/traces", exchange -> receiveOrReject(exchange, true, healthy, rejectedTraces));
+        collector.createContext("/v1/metrics", exchange -> receiveOrReject(exchange, false, healthy, rejectedMetrics));
+        collector.start();
+        String[] keys = {"feat.profiles.active", "otel.exporter.otlp.endpoint", "otel.exporter.otlp.protocol",
+                "otel.exporter.otlp.headers", "otel.exporter.otlp.timeout", "otel.traces.exporter",
+                "otel.metrics.exporter", "otel.bsp.schedule.delay", "otel.metric.export.interval",
+                "otel.traces.sampler", "otel.propagators"};
+        String[] before = new String[keys.length];
+        for (int i = 0; i < keys.length; i++) before[i] = System.getProperty(keys[i]);
+        HttpServer server = null;
+        try {
+            System.setProperty("otel.exporter.otlp.endpoint", "http://127.0.0.1:" + collector.getAddress().getPort());
+            System.setProperty("otel.exporter.otlp.protocol", "http/protobuf");
+            System.setProperty("otel.exporter.otlp.headers", "X-Feat-Test=local-credential");
+            System.setProperty("otel.exporter.otlp.timeout", "1000");
+            System.setProperty("otel.traces.exporter", "otlp");
+            System.setProperty("otel.metrics.exporter", "otlp");
+            System.setProperty("otel.bsp.schedule.delay", "50");
+            System.setProperty("otel.metric.export.interval", "100");
+            System.setProperty("otel.traces.sampler", "parentbased_always_on");
+            System.setProperty("otel.propagators", "tracecontext");
+            int port = freePort();
+            server = start("prod", port);
+            assertEquals(TRACE_ID + ":unavailable", get(port, "/orders/unavailable", TRACEPARENT, 200));
+            assertTrue("trace exporter did not reach rejecting receiver", rejectedTraces.await(5, TimeUnit.SECONDS));
+            assertTrue("metric exporter did not reach rejecting receiver", rejectedMetrics.await(5, TimeUnit.SECONDS));
+            assertEquals(TRACE_ID + ":during", get(port, "/orders/during", TRACEPARENT, 200));
+            // A parent that explicitly disabled sampling must keep its trace ID
+            // in application context but not produce a backend span; metrics are independent.
+            String unsampled = "00-" + TRACE_ID_2 + "-" + PARENT_ID + "-00";
+            assertEquals(TRACE_ID_2 + ":unsampled", get(port, "/orders/unsampled", unsampled, 200));
+            healthy.set(true);
+            assertEquals(TRACE_ID + ":recovered", get(port, "/orders/recovered", TRACEPARENT, 200));
+            await(() -> spans().stream().anyMatch(span -> "/orders/recovered".equals(attribute(span, "url.path"))));
+            await(() -> histogramCount("/orders/{id}", "200") == 4);
+        } finally {
+            healthy.set(true);
+            if (server != null) server.shutdown();
+            collector.stop(0);
+            for (int i = 0; i < keys.length; i++) {
+                if (before[i] == null) System.clearProperty(keys[i]);
+                else System.setProperty(keys[i], before[i]);
+            }
+        }
+        assertFalse("remote unsampled parent must not export", spans().stream()
+                .anyMatch(span -> TRACE_ID_2.equals(hex(span.getTraceId()))));
+        assertEquals(4, histogramCount("/orders/{id}", "200"));
+        assertEquals(0, latestActiveRequests());
+        assertTrue("receiver errors: " + errors, errors.isEmpty());
+    }
+
+    private void receiveOrReject(HttpExchange exchange, boolean trace, AtomicBoolean healthy,
+                                 CountDownLatch rejected) throws IOException {
+        if (!"local-credential".equals(exchange.getRequestHeaders().getFirst("X-Feat-Test"))) {
+            errors.add(new AssertionError("Missing configured OTLP authentication header"));
+            exchange.sendResponseHeaders(401, -1);
+            exchange.close();
+        } else if (!healthy.get()) {
+            try {
+                read(exchange.getRequestBody());
+                exchange.sendResponseHeaders(503, -1);
+                rejected.countDown();
+            } finally {
+                exchange.close();
+            }
+        } else {
+            receive(exchange, trace);
+        }
     }
 
     @Test
@@ -366,7 +452,13 @@ public class OtlpIntegrationTest {
             // pending observations exactly once; late business completions must not
             // create another span or touch a reused request's observation.
             try (Socket disconnected = pendingRequest(port, "disconnected");
-                 Socket unfinished = pendingRequest(port, "unfinished")) {
+                 Socket unfinished = pendingRequest(port, "unfinished");
+                 Socket completed = pendingRequest(port, "completed")) {
+                await(() -> latestActiveRequests() == 3);
+                OrdersController.PENDING.get("completed").complete(RestResult.ok("done"));
+                // Normal delivery is a deterministic completion event. A peer
+                // reset is not necessarily observed while the AIO read is paused.
+                await(() -> latestActiveRequests() == 2);
                 disconnected.setSoLinger(true, 0);
                 disconnected.close();
                 server.shutdown();
@@ -378,10 +470,10 @@ public class OtlpIntegrationTest {
             server.shutdown();
             OrdersController.PENDING.clear();
         }
-        await(() -> spans().size() >= total + 5 && !metrics.isEmpty());
+        await(() -> spans().size() >= total + 6 && !metrics.isEmpty());
         List<Span> spans = spans();
-        assertEquals(total + 5, spans.size());
-        assertEquals(total + 5, spans.stream().map(Span::getSpanId).distinct().count());
+        assertEquals(total + 6, spans.size());
+        assertEquals(total + 6, spans.stream().map(Span::getSpanId).distinct().count());
         for (int i = 1; i <= total; i++) {
             final String trace = String.format("%032x", i);
             List<Span> matching = spans.stream().filter(s -> trace.equals(hex(s.getTraceId()))).collect(Collectors.toList());
@@ -400,8 +492,13 @@ public class OtlpIntegrationTest {
             assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
         }
         List<Span> pending = spans.stream().filter(s -> s.getName().equals("GET /orders/pending/{id}")).collect(Collectors.toList());
-        assertEquals(2, pending.size());
+        assertEquals(3, pending.size());
         for (Span span : pending) {
+            if (attribute(span, "url.path").equals("/orders/pending/completed")) {
+                assertEquals("200", attribute(span, "http.response.status_code"));
+                assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
+                continue;
+            }
             assertEquals("connection_closed", attribute(span, "error.type"));
             assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
             assertEquals("", attribute(span, "http.response.status_code"));
@@ -410,6 +507,8 @@ public class OtlpIntegrationTest {
             assertEquals(total / 3, histogramCount("/orders/isolated/{id}", status));
         }
         assertEquals(2, histogramCount("/orders/pending/{id}", ""));
+        assertEquals(1, histogramCount("/orders/pending/{id}", "200"));
+        assertEquals("shutdown and late completions must balance active requests", 0, latestActiveRequests());
         assertTrue("receiver errors: " + errors, errors.isEmpty());
     }
 
@@ -549,6 +648,11 @@ public class OtlpIntegrationTest {
                 resource.getScopeMetricsList().forEach(scope -> scope.getMetricsList().forEach(metric -> {
                     if (metric.getName().equals("http.server.request.duration")) {
                         assertEquals("s", metric.getUnit());
+                        metric.getHistogram().getDataPointsList().forEach(point -> {
+                            assertEquals("1.1", attribute(point.getAttributesList(), "network.protocol.version"));
+                            assertEquals("", attribute(point.getAttributesList(), "url.path"));
+                            assertEquals("", attribute(point.getAttributesList(), "url.query"));
+                        });
                         points.addAll(metric.getHistogram().getDataPointsList());
                     }
                 }))));
@@ -556,6 +660,31 @@ public class OtlpIntegrationTest {
                 .filter(p -> route.equals(attribute(p.getAttributesList(), "http.route"))
                         && status.equals(attribute(p.getAttributesList(), "http.response.status_code")))
                 .mapToLong(HistogramDataPoint::getCount).max().orElse(0);
+    }
+
+    private long latestActiveRequests() {
+        NumberDataPoint latest = null;
+        for (ExportMetricsServiceRequest request : metrics) {
+            for (io.opentelemetry.proto.metrics.v1.ResourceMetrics resource : request.getResourceMetricsList()) {
+                for (io.opentelemetry.proto.metrics.v1.ScopeMetrics scope : resource.getScopeMetricsList()) {
+                    for (io.opentelemetry.proto.metrics.v1.Metric metric : scope.getMetricsList()) {
+                        if (!metric.getName().equals("http.server.active_requests")) continue;
+                        assertEquals("{request}", metric.getUnit());
+                        assertFalse(metric.getSum().getIsMonotonic());
+                        for (NumberDataPoint point : metric.getSum().getDataPointsList()) {
+                            assertEquals(2, point.getAttributesCount());
+                            assertEquals("GET", attribute(point.getAttributesList(), "http.request.method"));
+                            assertEquals("http", attribute(point.getAttributesList(), "url.scheme"));
+                            assertTrue("active requests must never become negative", point.getAsInt() >= 0);
+                            if (latest == null || point.getTimeUnixNano() >= latest.getTimeUnixNano()) {
+                                latest = point;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return latest == null ? -1 : latest.getAsInt();
     }
 
     private static String attribute(Span s, String key) {
