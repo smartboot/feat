@@ -31,7 +31,7 @@ Feat Cloud 的注解长得很像 Spring Boot，但**工作方式不同**：没�
 | 9 | `@Value("app.name")` | 必须带占位符：`@Value("${app.name}")`。非空路径不带 `${}` 会被 AOT 处理器拒绝 |
 | 10 | `application.yml` / `application-prod.yml` | `feat.yml` / `feat-dev.yml` / `feat-prod.yml`，位于 `src/main/resources` |
 | 11 | 类上 `@RequestMapping("/users")` + 方法 `@RequestMapping("/hello")` | 类级前缀写在 `@Controller("users")` 的值里，方法上只写 `@RequestMapping("/hello")` |
-| 12 | 改完代码重跑 jar 就能生效 | **编译期生成**：改了 `@Controller` / `@Bean` / `@Autowired` / `@Value` / `feat.yml` 之后必须重新构建。只重启旧 jar 不会生效；只改 `feat.yml` 时 `mvn compile` 也可能被判为增量而跳过注解处理器，用 `mvn clean compile` 最稳 |
+| 12 | 改完代码重跑 jar 就能生效 | **编译期生成**：改了 `@Controller` / `@Bean` / `@Autowired` / `@Value` / `feat.yml` 之后必须重新构建。只重启旧 jar 不会生效；开发分支支持 Maven 连续 Java 编译。只修改或新增 YAML 时，3.10.1 可按 [Cloud options](./pages/src/content/docs/cloud/options.mdx) 配置 Compiler Plugin 的 `fileExtensions`；3.13.0 的 YAML-only 变更、删除或重命名 YAML、使用已发布的 2.5.0 时执行 `mvn clean compile` |
 | 13 | `@Autowired private SqlSessionFactory sessionFactory;` 里字段随便起名 | **`@Autowired` 按字段名取 Bean，不看类型**。名字对不上不会注入成 null，而是启动时抛 `bean[xxx] not ready`。字段名必须是类名首字母小写，或者类上显式写 `@Bean("想要的name")`。典型翻车：`TxTemplate` 注入成 `tx` |
 | 14 | Feat Core 里 `setHttpStatus(404)`、`getHeader("Authorization")`、`"application/json"` 这类裸数字 / 裸字符串 | 状态码用 `HttpStatus.NOT_FOUND`、Header 名用 `HeaderName.AUTHORIZATION`、常见值用 `HeaderValue.ContentType.APPLICATION_JSON`（都在 `tech.smartboot.feat.core.common`）。**`setHttpStatus` 没有单参数 `int` 重载**，Header 的 `set/get` 接收 `HeaderName` 对象；自定义状态用 `setHttpStatus(int, String)`，自定义 Header 可用字符串。完整清单见 `pages/src/content/docs/server/http-constants.mdx`。注意这是直接操作 `Context.Response` / `HttpResponse` 时的常量，不是第 7 条说的 Cloud Controller 返回类型 |
 

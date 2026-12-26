@@ -104,3 +104,7 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 - Cloud 新增可选 Starter，配置、编译期裁剪、路由级生命周期及异步传播边界已回写中英文 Cloud options；示例使用真实 HTTP 并解析 OTLP protobuf。
 
 - Bean 生命周期及配置边界：生成代码在本应用业务初始化回调前启动 SDK、销毁回调后关闭；区分编译期 enabled 与运行期信号占位符，说明关闭 Profile 不提供 Bean，并注明最终指标尽力刷新。已同步中英文 Cloud options。
+
+## Cloud 增量编译（开发分支）
+
+- 延后清理 Feat 生成源码与 SPI；区分 Maven 整模块重新编译、无变化跳过，以及只改 YAML 时 3.10.1 支持已有 Compiler Plugin 的 fileExtensions 配置，3.13.0 仍需 clean。删除或重命名 YAML 必须 clean（Maven Resources Plugin 不保证清除旧文件）。已同步中英文 Cloud options。

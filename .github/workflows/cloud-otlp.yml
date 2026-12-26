@@ -57,3 +57,7 @@ jobs:
         run: bash demo/otlp-cloud/check-optional.sh
       - name: Verify generated OTLP Bean lifecycle
         run: bash demo/otlp-cloud/check-bean.sh
+      - name: Verify incremental Cloud AOT compilation
+        run: |
+          bash demo/otlp-cloud/check-incremental.sh
+          COMPILER_VERSION=3.13.0 bash demo/otlp-cloud/check-incremental.sh

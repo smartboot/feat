@@ -40,13 +40,22 @@ import javax.lang.model.element.ElementKind;
 import javax.lang.model.element.TypeElement;
 import javax.tools.FileObject;
 import javax.tools.StandardLocation;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.PrintWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.LocalDateTime;
 import java.time.Year;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -54,6 +63,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 // 该注解表示该处理器支持的 Java 源代码版本
 
@@ -64,110 +74,139 @@ import java.util.stream.Collectors;
 @SupportedSourceVersion(SourceVersion.RELEASE_8)
 public class FeatAnnotationProcessor extends AbstractProcessor {
 
-    @Override
-    public Set<String> getSupportedAnnotationTypes() {
-        Set<String> types = new HashSet<>();
-        types.add(Bean.class.getCanonicalName());
-        types.add(Autowired.class.getCanonicalName());
-        types.add(Controller.class.getCanonicalName());
-        types.add(Mapper.class.getCanonicalName());
-        types.add(McpEndpoint.class.getCanonicalName());
-        return types;
-    }
-
-    FileObject serviceFile;
-    PrintWriter serviceWrite;
-    private Throwable exception = null;
+    private static final String SERVICE_FILE = "META-INF/services/" + CloudService.class.getName();
+    private static final String GENERATED_NOTICE = " * Please do not modify the currently generated code, otherwise it will be overwritten!";
+    private final Set<String> featAnnotations = new HashSet<>(Arrays.asList(
+            Bean.class.getCanonicalName(), Autowired.class.getCanonicalName(), Controller.class.getCanonicalName(),
+            Mapper.class.getCanonicalName(), McpEndpoint.class.getCanonicalName()));
+    private final List<String> applicationClasses = new ArrayList<>();
+    private final Set<String> generatedSources = new HashSet<>();
+    private Throwable exception;
     private final Map<String, String> configs = new LinkedHashMap<>();
     private ApiDocSerializer apiDocSerializer;
     private boolean generated;
 
     @Override
-    public synchronized void init(ProcessingEnvironment processingEnv) {
-        super.init(processingEnv);
-        try {
-            this.configs.putAll(loadFeatConfigs(processingEnv));
-            //清理原service文件。
-            serviceFile = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "META-INF/services/" + CloudService.class.getName());
-            File file = new File(serviceFile.toUri());
-            if (file.isFile()) {
-                System.out.println("delete service file: " + serviceFile.toUri() + " " + (file.delete() ? "success" : "fail"));
-            }
-            serviceFile = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "", "META-INF/services/" + CloudService.class.getName());
-            serviceWrite = new PrintWriter(serviceFile.openWriter());
-            // 初始化 API 文档生成器
-            apiDocSerializer = new ApiDocSerializer(processingEnv);
-//            System.out.println("processor init: " + this);
-        } catch (Throwable e) {
-            throw new FeatException(e);
-        }
+    public Set<String> getSupportedAnnotationTypes() {
+        // Also receive the final round when the last Feat annotation was removed.
+        // Do not claim other processors' annotations.
+        return Collections.singleton("*");
     }
 
     @Override
     public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
-        if (generated || annotations.isEmpty()) {
-            return false;
-        }
-//        System.out.println("annotation process: " + this + " ,annotations: " + annotations);
-
-        for (Element element : roundEnv.getElementsAnnotatedWith(McpEndpoint.class)) {
-            if (element.getAnnotation(Controller.class) == null) {
-                throw new FeatException("@McpEndpoint can only be used with @Controller!");
-            }
-        }
-
         try {
-            //清理 build 目录
-            FileObject preFileObject = processingEnv.getFiler().getResource(StandardLocation.SOURCE_OUTPUT, CloudOptionsSerializer.BUILD_PACKAGE, "feat.java");
-            File buildDir = new File(preFileObject.toUri()).getParentFile();
-            deleteBuildDir(buildDir);
-            preFileObject = processingEnv.getFiler().getResource(StandardLocation.CLASS_OUTPUT, CloudOptionsSerializer.BUILD_PACKAGE, "feat.class");
-            buildDir = new File(preFileObject.toUri()).getParentFile();
-            deleteBuildDir(buildDir);
+            if (roundEnv.processingOver()) {
+                if (!roundEnv.errorRaised()) {
+                    finishGeneration();
+                }
+                return false;
+            }
+            if (generated || annotations.stream().noneMatch(type -> featAnnotations.contains(type.getQualifiedName().toString()))) {
+                return false;
+            }
 
+            for (Element element : roundEnv.getElementsAnnotatedWith(McpEndpoint.class)) {
+                if (element.getAnnotation(Controller.class) == null) {
+                    throw new FeatException("@McpEndpoint can only be used with @Controller!");
+                }
+            }
+
+            configs.putAll(loadFeatConfigs(processingEnv));
+            apiDocSerializer = new ApiDocSerializer(processingEnv);
             for (Map.Entry<String, String> entry : configs.entrySet()) {
                 processProfile(roundEnv, entry.getKey(), entry.getValue());
             }
-            serviceWrite.flush();
+            if (exception != null) {
+                throw exception;
+            }
             generated = true;
         } catch (Throwable e) {
-            exception = e;
-        } finally {
-            serviceWrite.close();
+            e.printStackTrace();
+            throw new FeatException("编译失败！请根据提示修复错误，或者联系开发者：https://gitee.com/smartboot/feat/issues", e);
         }
-
-        // 生成 OpenAPI 文档
-//        try {
-//            apiDocSerializer.generateOpenApiDoc(licenseLoader.getLicense());
-//        } catch (Throwable e) {
-//            exception = e;
-//        }
-
-
-        if (exception != null) {
-            exception.printStackTrace();
-            throw new FeatException("编译失败！请根据提示修复错误，或者联系开发者：https://gitee.com/smartboot/feat/issues", exception);
-        }
-        // 如果不希望后续的处理器继续处理这些注解，返回 true，否则返回 false
         return false;
     }
 
-    private void deleteBuildDir(File dir) {
-        if (!dir.isDirectory()) {
-            return;
-        }
-        File[] files = dir.listFiles();
-        for (File file : files) {
-            if (file.isDirectory()) {
-                deleteBuildDir(file);
+    private void finishGeneration() throws IOException {
+        // Rewrite SPI only after all profiles were generated successfully. An empty
+        // descriptor removes the last provider if there are no Feat annotations left.
+        boolean removed = removeObsoleteSources();
+        if (generated || removed) {
+            FileObject serviceFile = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "", SERVICE_FILE);
+            try (PrintWriter writer = new PrintWriter(serviceFile.openWriter())) {
+                applicationClasses.forEach(writer::println);
+                if (writer.checkError()) {
+                    throw new IOException("Unable to write " + SERVICE_FILE);
+                }
             }
-            file.delete();
         }
+    }
+
+    /**
+     * Maven manages stale class outputs. Only remove obsolete Feat-owned Java sources
+     * in the last processing round, once all current generated types are known.
+     * Never delete an existing source before asking Filer to create that same type.
+     */
+    private boolean removeObsoleteSources() throws IOException {
+        FileObject marker = processingEnv.getFiler().getResource(StandardLocation.SOURCE_OUTPUT, "", "feat-aot-output");
+        if (!"file".equals(marker.toUri().getScheme())) {
+            return false;
+        }
+        Path root = Paths.get(marker.toUri()).getParent();
+        if (!Files.isDirectory(root)) {
+            return false;
+        }
+        List<Path> obsolete;
+        try (Stream<Path> paths = Files.walk(root)) {
+            obsolete = paths.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS))
+                    .filter(path -> isGeneratedSourceName(path.getFileName().toString()))
+                    .filter(path -> !generatedSources.contains(root.relativize(path).toString().replace(File.separatorChar, '/')))
+                    .collect(Collectors.toList());
+        }
+        boolean removed = false;
+        for (Path path : obsolete) {
+            if (isFeatGeneratedSource(path)) {
+                Files.delete(path);
+                removed = true;
+            }
+        }
+        return removed;
+    }
+
+    private boolean isGeneratedSourceName(String name) {
+        return name.matches(".+CloudService[A-Za-z0-9]*\\.java")
+                || name.matches("FeatApplication[A-Za-z0-9]*\\.java")
+                || name.matches("FeatDefaultMcpServerAptLoader[A-Za-z0-9]*\\.java");
+    }
+
+    private boolean isFeatGeneratedSource(Path path) throws IOException {
+        // Recognize the existing Feat header as well, so upgrading does not leave
+        // old timestamped FeatApplication sources behind. Do not touch other processors' files.
+        boolean notice = false;
+        boolean copyright = false;
+        // Header markers are ASCII. Tolerate a different application source encoding
+        // rather than failing compilation while examining another processor's output.
+        try (BufferedReader reader = new BufferedReader(new InputStreamReader(
+                Files.newInputStream(path), StandardCharsets.UTF_8))) {
+            String line;
+            while ((line = reader.readLine()) != null) {
+                notice |= GENERATED_NOTICE.equals(line);
+                copyright |= line.startsWith(" * Copyright (c) 2022-") && line.endsWith(" smartboot.tech All Rights Reserved.");
+                if (line.startsWith("public class ") && line.endsWith(" extends " + AbstractCloudService.class.getSimpleName() + " {")) {
+                    return notice && copyright;
+                }
+                if (line.startsWith("public class ") || line.startsWith("public interface ")) {
+                    return false;
+                }
+            }
+        }
+        return false;
     }
 
     private void processProfile(RoundEnvironment roundEnv, String env, String config) throws Throwable {
         String suffix = environmentSuffix(env);
-        List<BeanUnit> services = new java.util.ArrayList<>();
+        List<BeanUnit> services = new ArrayList<>();
         LicenseLoader licenseLoader = new LicenseLoader(config);
 
         for (Element element : roundEnv.getElementsAnnotatedWith(Bean.class)) {
@@ -221,7 +260,7 @@ public class FeatAnnotationProcessor extends AbstractProcessor {
         services.sort(Comparator.comparingInt(o -> o.order));
         List<String> list = services.stream().map(beanUnit -> beanUnit.name).collect(Collectors.toList());
         String cloudApplicationClass = createAptLoader(new CloudOptionsSerializer(processingEnv, config, list, licenseLoader.getLicense(), env, suffix, configs.size() > 1));
-        serviceWrite.println(cloudApplicationClass);
+        applicationClasses.add(cloudApplicationClass);
     }
 
     private String createAptLoader(Serializer serializer) throws IOException {
@@ -236,7 +275,7 @@ public class FeatAnnotationProcessor extends AbstractProcessor {
         printWriter.println();
         //添加版权注释
         printWriter.println("/**");
-        printWriter.println(" * Please do not modify the currently generated code, otherwise it will be overwritten!");
+        printWriter.println(GENERATED_NOTICE);
         printWriter.println(" * Copyright (c) 2022-" + Year.now().getValue() + " smartboot.tech All Rights Reserved.");
         printWriter.println(" *");
         printWriter.println(" * @Description: " + serializer.className());
@@ -278,6 +317,10 @@ public class FeatAnnotationProcessor extends AbstractProcessor {
         printWriter.println("\t}");
         printWriter.println("}");
         printWriter.close();
+        if (printWriter.checkError()) {
+            throw new IOException("Unable to write " + fullClassName);
+        }
+        generatedSources.add(fullClassName.replace('.', '/') + ".java");
         return fullClassName;
     }
 
