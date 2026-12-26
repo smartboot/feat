@@ -13,7 +13,9 @@ prod, metrics-only and traces-only profiles, remote parent IDs, route templates,
 sync and delayed async success/failure, 404 and 500 semantics, and histogram counts.
 It also sends 30 concurrent requests with distinct trace/parent IDs through one
 reused completion worker, checks that an uninstrumented route on a reused
-connection sees no preceding span, exercises cancelled and failed serialization,
+connection sees no preceding span, checks the trace ID seen by framework-owned JSON
+serialization even when a worker has an unrelated ambient span, exercises cancelled
+and failed serialization,
 and verifies exactly-once observation of disconnected/unfinished requests on shutdown.
 
 To connect to a real Collector, set `OTEL_SERVICE_NAME=orders`,
@@ -28,7 +30,10 @@ No HTTP client, MCP, RouterHandler factory, HTTP/2, SSE or WebSocket instrumenta
 The duration measures the route handler (including async response serialization),
 not network flush or header/body parsing; early routing/authentication rejections
 are excluded. Arbitrary user executor tasks require explicit context capture and
-wrapping. Shutdown uses the existing Cloud lifecycle, not graceful request drain.
+wrapping. The tracing-enabled generated AsyncResponse callback binds the captured
+request context around framework-owned serialization, then restores the completing
+thread context before forwarding completion. Shutdown uses the existing Cloud lifecycle,
+not graceful request drain.
 
 ## Reproducible performance comparison
 
@@ -47,7 +52,9 @@ Starter disabled, enabled without exporters, enabled and exporting at 100%
 sampling, and enabled and exporting with 10% trace sampling. The Collector
 decodes real OTLP HTTP traffic and uses its nop exporter to avoid measuring a
 particular backend. All cases use the same HTTP concurrency, warm-up, JVM heap,
-and Feat worker count. Optional `--server-cpus`, `--client-cpus` and
+and Feat worker count. Add `--async` to benchmark an actual cross-thread
+AsyncResponse instead, and use `--cases` to select a subset of cases.
+Optional `--server-cpus`, `--client-cpus` and
 `--collector-cpus` pin processes to separate Linux CPU sets.
 
 Each round records throughput, p50/p95/p99 latency, process CPU per 1,000

@@ -65,9 +65,13 @@ public class OrdersController {
                 if (id.startsWith("missing")) {
                     response.getFuture().completeExceptionally(new CompletionException(new HttpException(HttpStatus.NOT_FOUND)));
                 } else if (id.startsWith("error")) {
-                    response.getFuture().completeExceptionally(new CompletionException(new IllegalStateException("test error")));
+                    if (Integer.parseInt(id.substring("error".length())) % 2 == 0) {
+                        response.complete(RestResult.ok(new BrokenPayload(expected.getTraceId())));
+                    } else {
+                        response.getFuture().completeExceptionally(new CompletionException(new IllegalStateException("test error")));
+                    }
                 } else {
-                    response.complete(RestResult.ok(result));
+                    response.complete(RestResult.ok(new ScopedPayload(result)));
                 }
                 check(SENTINEL.equals(Span.current().getSpanContext()), "completion changed worker context " + id);
             } finally {
@@ -101,8 +105,40 @@ public class OrdersController {
         return new AsyncResponse().complete(RestResult.ok(new BrokenPayload()));
     }
 
-    public static class BrokenPayload {
+    public static class ScopedPayload {
+        private final String value;
+
+        public ScopedPayload(String value) {
+            this.value = value;
+        }
+
         public String getValue() {
+            return value;
+        }
+
+        // Evaluated by the framework's JSON serialization, not by the
+        // business task's explicitly captured scope.
+        public String getTraceId() {
+            return Span.current().getSpanContext().getTraceId();
+        }
+    }
+
+    public static class BrokenPayload {
+        private final String expectedTrace;
+
+        public BrokenPayload() {
+            this(null);
+        }
+
+        public BrokenPayload(String expectedTrace) {
+            this.expectedTrace = expectedTrace;
+        }
+
+        public String getValue() {
+            if (expectedTrace != null) {
+                check(expectedTrace.equals(Span.current().getSpanContext().getTraceId()),
+                        "failing serialization used the wrong request context");
+            }
             throw new IllegalStateException("test serialization error");
         }
     }

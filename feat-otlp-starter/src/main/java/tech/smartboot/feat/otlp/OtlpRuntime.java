@@ -202,6 +202,38 @@ public final class OtlpRuntime implements AutoCloseable {
         };
     }
 
+    /**
+     * Used only by generated tracing-enabled AsyncResponse routes. Complete the
+     * private response future under the request context, so Core/Cloud's
+     * synchronous response serialization callbacks see the correct parent.
+     * Forward their result only after restoring the completing thread's scope.
+     * This does not wrap arbitrary application executors.
+     */
+    public static <T> void bindAsyncCompletion(CompletableFuture<T> source, CompletableFuture<T> response,
+                                               CompletableFuture<Void> serialized, CompletableFuture<Void> completion) {
+        io.opentelemetry.context.Context captured = io.opentelemetry.context.Context.current();
+        source.whenComplete((result, error) -> {
+            try (Scope ignored = captured.makeCurrent()) {
+                if (error == null) {
+                    response.complete(result);
+                } else {
+                    response.completeExceptionally(error);
+                }
+            } catch (RuntimeException | Error failure) {
+                serialized.completeExceptionally(failure);
+            }
+            // Register outside the scope. For an already-completed business
+            // future the outer router wrapper also waits until the handler returns.
+            serialized.whenComplete((unused, failure) -> {
+                if (failure == null) {
+                    completion.complete(null);
+                } else {
+                    completion.completeExceptionally(failure);
+                }
+            });
+        });
+    }
+
     private Observation tryBegin(Context request, String route, boolean asynchronous) {
         try {
             return begin(request, route, asynchronous);

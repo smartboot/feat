@@ -30,6 +30,12 @@ public class App {
     }
 }
 '''
+ASYNC_SOURCE = SOURCE.replace("import tech.smartboot.feat.cloud.FeatCloud;",
+    "import tech.smartboot.feat.cloud.FeatCloud;\nimport tech.smartboot.feat.cloud.AsyncResponse;\n"
+    "import tech.smartboot.feat.cloud.RestResult;\nimport java.util.concurrent.CompletableFuture;").replace(
+    'public String probe() { return "ok"; }',
+    'public AsyncResponse probe() { AsyncResponse r = new AsyncResponse(); '
+    'CompletableFuture.runAsync(() -> r.complete(RestResult.ok("ok"))); return r; }')
 POM = '''<project xmlns="http://maven.apache.org/POM/4.0.0">
 <modelVersion>4.0.0</modelVersion><groupId>bench</groupId><artifactId>cloud-otlp-bench</artifactId><version>1</version>
 <properties><maven.compiler.source>8</maven.compiler.source><maven.compiler.target>8</maven.compiler.target><feat.version>2.5.0</feat.version></properties>
@@ -93,7 +99,7 @@ def ready(url, proc, expected=None):
         if proc.poll() is not None:
             raise RuntimeError(f"process exited: {proc.returncode}")
         try:
-            if expected is None or get(url) == expected:
+            if expected is None or expected in get(url):
                 # For Collector also require the endpoint to answer.
                 get(url)
                 return
@@ -112,13 +118,13 @@ def stop(proc):
             proc.wait()
 
 
-def fixture(out, starter, mvn):
+def fixture(out, starter, mvn, asynchronous):
     directory = out / ("starter" if starter else "baseline")
     src = directory / "src/main/java/bench"
     resources = directory / "src/main/resources"
     src.mkdir(parents=True, exist_ok=True)
     resources.mkdir(parents=True, exist_ok=True)
-    (src / "App.java").write_text(SOURCE)
+    (src / "App.java").write_text(ASYNC_SOURCE if asynchronous else SOURCE)
     dep = '<dependency><groupId>tech.smartboot.feat</groupId><artifactId>feat-otlp-starter</artifactId><version>${feat.version}</version></dependency>' if starter else ""
     (directory / "pom.xml").write_text(POM.replace("{starter}", dep))
     for name in ("feat", "feat-dev", "feat-prod"):
@@ -169,7 +175,7 @@ def benchmark(args, out, collector_url, metrics_url, cp, case, round_id):
         # alter framework/license behavior. Stdout is discarded during load.
         app = subprocess.Popen(pinned(args.server_cpus, cmd), stdout=subprocess.DEVNULL, stderr=log, env=env)
         try:
-            ready(url, app, b"ok")
+            ready(url, app, b'"data":"ok"' if args.asynchronous else b"ok")
             run(base + ["-d", f"{args.warmup}s", url], stdout=subprocess.DEVNULL)
             time.sleep(1.5)  # allow the warm-up exporter queue to drain
             exported_before = accepted_spans(metrics_url)
@@ -208,6 +214,9 @@ def main():
     parser.add_argument("--wrk", default="wrk")
     parser.add_argument("--collector", default="otelcol")
     parser.add_argument("--rounds", default=3, type=int)
+    parser.add_argument("--async", dest="asynchronous", action="store_true",
+                        help="use an AsyncResponse completed on a different worker")
+    parser.add_argument("--cases", nargs="+", choices=CASES, default=list(CASES))
     parser.add_argument("--seconds", default=8, type=int)
     parser.add_argument("--warmup", default=5, type=int)
     parser.add_argument("--connections", default=32, type=int)
@@ -219,8 +228,8 @@ def main():
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     (out / "percentiles.lua").write_text(LUA)
-    baseline = fixture(out, False, args.mvn)
-    starter = fixture(out, True, args.mvn)
+    baseline = fixture(out, False, args.mvn, args.asynchronous)
+    starter = fixture(out, True, args.mvn, args.asynchronous)
     otlp, metrics = port(), port()
     config = out / "collector.yml"
     config.write_text(CONFIG.format(port=otlp, metrics=metrics))
@@ -231,7 +240,7 @@ def main():
         try:
             ready(metrics_url, collector)
             for round_id in range(1, args.rounds + 1):
-                cases = list(CASES)
+                cases = list(args.cases)
                 random.Random(round_id).shuffle(cases)
                 for case in cases:
                     row = benchmark(args, out, collector_url, metrics_url, baseline if case == "no-starter" else starter, case, round_id)
@@ -243,7 +252,7 @@ def main():
         finally:
             stop(collector)
     print("Medians across rounds:")
-    for case in CASES:
+    for case in args.cases:
         selected = [row for row in rows if row["case"] == case]
         print(case, {key: round(statistics.median(row[key] for row in selected), 2)
                      for key in ("rps", "p50_us", "p95_us", "p99_us", "cpu_ms_per_1000", "rss_mib", "gc_pauses")})

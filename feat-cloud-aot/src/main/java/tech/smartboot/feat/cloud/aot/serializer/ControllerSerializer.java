@@ -315,10 +315,24 @@ public final class ControllerSerializer extends AbstractSerializer {
                         break;
                     case RETURN_TYPE_OBJECT:
                         if (AsyncResponse.class.getName().equals(returnType.toString())) {
+                            String responseName = "rst";
+                            String completionName = "completableFuture";
+                            if (otlp.traces) {
+                                responseName = "featOtlpResponse";
+                                completionName = "featOtlpSerialized";
+                                printWriter.println("\t\t\t\t" + AsyncResponse.class.getName() + " " + responseName
+                                        + " = new " + AsyncResponse.class.getName() + "();");
+                                printWriter.println("\t\t\t\t" + CompletableFuture.class.getName() + "<Void> " + completionName
+                                        + " = new " + CompletableFuture.class.getName() + "<>();");
+                            }
                             if (gzip) {
-                                printWriter.println("\t\t\t\tgzipResponse(rst, ctx, completableFuture, " + gzipThreshold + ");");
+                                printWriter.println("\t\t\t\tgzipResponse(" + responseName + ", ctx, " + completionName + ", " + gzipThreshold + ");");
                             } else {
-                                printWriter.println("\t\t\t\tresponse(rst, ctx, completableFuture);");
+                                printWriter.println("\t\t\t\tresponse(" + responseName + ", ctx, " + completionName + ");");
+                            }
+                            if (otlp.traces) {
+                                printWriter.println("\t\t\t\t" + OtlpConfig.TYPE + ".bindAsyncCompletion(rst.getFuture(), "
+                                        + responseName + ".getFuture(), " + completionName + ", completableFuture);");
                             }
                         } else if (int.class.getName().equals(returnType.toString())) {
                             printWriter.println("\t\t\t\twriteInt(ctx.Response.getOutputStream(), rst);");

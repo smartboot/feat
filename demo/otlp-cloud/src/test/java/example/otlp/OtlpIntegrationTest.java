@@ -209,6 +209,8 @@ public class OtlpIntegrationTest {
                             "00-" + trace + "-" + String.format("%016x", id) + "-01", status);
                     if (status == 200) {
                         assertTrue(body, body.contains(trace + ":" + key));
+                        assertTrue("serialization must observe the request Context: " + body,
+                                body.contains("\"traceId\":\"" + trace + "\""));
                     }
                     return null;
                 }));
