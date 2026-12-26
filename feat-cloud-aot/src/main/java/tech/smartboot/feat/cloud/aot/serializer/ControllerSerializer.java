@@ -111,6 +111,11 @@ public final class ControllerSerializer extends AbstractSerializer {
     @Override
     public void serializeRouter() throws IOException {
         Controller controller = element.getAnnotation(Controller.class);
+        if (otlp.dynamicTraces) {
+            // Capture once when routes are registered; do not look up a Bean per request.
+            printWriter.println("\t\tfinal boolean featOtlpTraceEnabled = ((" + OtlpConfig.TYPE
+                    + ") applicationContext.getBean(\"" + OtlpConfig.BEAN + "\")).isTracingEnabled();");
+        }
         //遍历所有方法,获得RequestMapping注解
         String basePath = controller.value();
         if (!FeatUtils.startsWith(basePath, "/")) {
@@ -315,24 +320,26 @@ public final class ControllerSerializer extends AbstractSerializer {
                         break;
                     case RETURN_TYPE_OBJECT:
                         if (AsyncResponse.class.getName().equals(returnType.toString())) {
-                            String responseName = "rst";
-                            String completionName = "completableFuture";
-                            if (otlp.traces) {
-                                responseName = "featOtlpResponse";
-                                completionName = "featOtlpSerialized";
-                                printWriter.println("\t\t\t\t" + AsyncResponse.class.getName() + " " + responseName
-                                        + " = new " + AsyncResponse.class.getName() + "();");
-                                printWriter.println("\t\t\t\t" + CompletableFuture.class.getName() + "<Void> " + completionName
-                                        + " = new " + CompletableFuture.class.getName() + "<>();");
-                            }
-                            if (gzip) {
-                                printWriter.println("\t\t\t\tgzipResponse(" + responseName + ", ctx, " + completionName + ", " + gzipThreshold + ");");
-                            } else {
-                                printWriter.println("\t\t\t\tresponse(" + responseName + ", ctx, " + completionName + ");");
+                            if (otlp.dynamicTraces) {
+                                printWriter.println("\t\t\t\tif (featOtlpTraceEnabled) {");
                             }
                             if (otlp.traces) {
+                                printWriter.println("\t\t\t\t" + AsyncResponse.class.getName()
+                                        + " featOtlpResponse = new " + AsyncResponse.class.getName() + "();");
+                                printWriter.println("\t\t\t\t" + CompletableFuture.class.getName()
+                                        + "<Void> featOtlpSerialized = new " + CompletableFuture.class.getName() + "<>();");
+                                serializeAsyncResponse("featOtlpResponse", "featOtlpSerialized", gzip, gzipThreshold);
                                 printWriter.println("\t\t\t\t" + OtlpConfig.TYPE + ".bindAsyncCompletion(rst.getFuture(), "
-                                        + responseName + ".getFuture(), " + completionName + ", completableFuture);");
+                                        + "featOtlpResponse.getFuture(), featOtlpSerialized, completableFuture);");
+                            }
+                            if (otlp.dynamicTraces) {
+                                printWriter.println("\t\t\t\t} else {");
+                            }
+                            if (!otlp.traces || otlp.dynamicTraces) {
+                                serializeAsyncResponse("rst", "completableFuture", gzip, gzipThreshold);
+                            }
+                            if (otlp.dynamicTraces) {
+                                printWriter.println("\t\t\t\t}");
                             }
                         } else if (int.class.getName().equals(returnType.toString())) {
                             printWriter.println("\t\t\t\twriteInt(ctx.Response.getOutputStream(), rst);");
@@ -394,6 +401,14 @@ public final class ControllerSerializer extends AbstractSerializer {
             mcpEndpointSerializer.serializeRouter();
         }
         addInterceptor();
+    }
+
+    private void serializeAsyncResponse(String response, String completion, boolean gzip, int threshold) {
+        if (gzip) {
+            printWriter.println("\t\t\t\tgzipResponse(" + response + ", ctx, " + completion + ", " + threshold + ");");
+        } else {
+            printWriter.println("\t\t\t\tresponse(" + response + ", ctx, " + completion + ");");
+        }
     }
 
     /**
