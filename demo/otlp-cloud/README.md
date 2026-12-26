@@ -1,0 +1,64 @@
+# Feat Cloud OTLP example (development branch)
+
+Build with the same checkout rather than the released 2.5.0 artifacts:
+
+```sh
+mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
+mvn -f demo/otlp-cloud/pom.xml clean test
+```
+
+The integration test starts actual Feat Cloud HTTP servers and a loopback OTLP HTTP
+receiver that decodes the official protobuf messages. It verifies the dev (disabled),
+prod, metrics-only and traces-only profiles, remote parent IDs, route templates,
+sync and delayed async success/failure, 404 and 500 semantics, and histogram counts.
+It also sends 30 concurrent requests with distinct trace/parent IDs through one
+reused completion worker, checks that an uninstrumented route on a reused
+connection sees no preceding span, checks the trace ID seen by framework-owned JSON
+serialization even when a worker has an unrelated ambient span, exercises cancelled
+and failed serialization,
+and verifies exactly-once observation of disconnected/unfinished requests on shutdown.
+
+To connect to a real Collector, set `OTEL_SERVICE_NAME=orders`,
+`OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, select `prod` with
+`-Dfeat.profiles.active=prod` and run `example.otlp.Bootstrap` with the Maven runtime
+classpath (e.g. from an IDE). GET `/orders/123` or `/orders/async/123`.
+The default protocol is `http/protobuf`; SDK options and credentials use
+standard OpenTelemetry configuration.
+
+Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse.
+No HTTP client, MCP, RouterHandler factory, HTTP/2, SSE or WebSocket instrumentation.
+The duration measures the route handler (including async response serialization),
+not network flush or header/body parsing; early routing/authentication rejections
+are excluded. Arbitrary user executor tasks require explicit context capture and
+wrapping. The tracing-enabled generated AsyncResponse callback binds the captured
+request context around framework-owned serialization, then restores the completing
+thread context before forwarding completion. Shutdown uses the existing Cloud lifecycle,
+not graceful request drain.
+
+## Reproducible performance comparison
+
+After installing the framework above, run on Linux with JDK 21, Python 3, wrk
+and the official OpenTelemetry Collector (tested with 0.123.0):
+
+```sh
+python3 demo/otlp-cloud/benchmark/benchmark.py --out /tmp/cloud-otlp-bench \
+  --wrk /path/to/wrk --collector /path/to/otelcol --rounds 3
+```
+
+The script builds two applications with the same constant-response controller
+(no OpenTelemetry application code); the baseline does not depend on the Starter,
+while the second has dev/prod profiles. It rotates five cases: no Starter,
+Starter disabled, enabled without exporters, enabled and exporting at 100%
+sampling, and enabled and exporting with 10% trace sampling. The Collector
+decodes real OTLP HTTP traffic and uses its nop exporter to avoid measuring a
+particular backend. All cases use the same HTTP concurrency, warm-up, JVM heap,
+and Feat worker count. Add `--async` to benchmark an actual cross-thread
+AsyncResponse instead, and use `--cases` to select a subset of cases.
+Optional `--server-cpus`, `--client-cpus` and
+`--collector-cpus` pin processes to separate Linux CPU sets.
+
+Each round records throughput, p50/p95/p99 latency, process CPU per 1,000
+requests, RSS, GC pauses, HTTP errors and the Collector's accepted-span counter.
+Check accepted spans against the expected sample volume: at saturation the
+bounded SDK batch queue can drop spans rather than blocking requests. Results
+are local microbenchmarks, not a production service-level guarantee.

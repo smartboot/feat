@@ -72,6 +72,31 @@ FEAT_PROFILES_ACTIVE=prod java -jar app.jar
 
 `autoSSL`、Session 和压缩配置直接读取字面值，不支持 `${...}` 占位符。调试模式也不是 `server:` 配置项，应在启动入口调用 `options.debug(true)`。
 
+## 原生 OTLP 可观测性（开发分支）
+
+在现有 Cloud 项目中新增与框架同版本的运行期依赖 `tech.smartboot.feat:feat-otlp-starter`（不要设为 provided）。该能力尚未包含在已发布的 2.5.0 中。
+
+```yaml title="feat-prod.yml"
+feat:
+  observability:
+    otlp:
+      enabled: true
+      traces: true
+      metrics: true
+```
+
+这些是编译期布尔值：enabled 默认 false，启用后 traces 默认 true，metrics 默认 false；暂不支持 logs。执行 `mvn clean compile`，启动时选择 prod。关闭的 Profile 不生成 OTLP 装配代码；同一 JAR 中其他开启环境的依赖仍然存在。
+
+部署时使用标准 OpenTelemetry 配置，不将 Collector 地址和密钥写进编译配置：
+
+```bash
+export OTEL_SERVICE_NAME=orders
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+```
+
+第一阶段仅覆盖 HTTP/1.x 的普通注解路由（含 AsyncResponse），导出服务端 Span 和 `http.server.request.duration`（秒，按 status、error.type 聚合数量与错误）。不包含路由前拒绝、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。业务自行创建的异步任务须显式捕获并包装 OTel Context。[可运行验收示例](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。
+
 ## `${...}`：注入部署环境中的值
 
 占位符用于把密钥等部署值留在运行环境，而不是提交到配置文件：
