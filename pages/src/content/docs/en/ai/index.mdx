@@ -1,0 +1,63 @@
+---
+title: "Feat AI quick start"
+description: "Connect an OpenAI-compatible service or Ollama and receive the first model response."
+prev:
+  label: "Introduction to Feat"
+  link: /feat/en/guides/
+next:
+  label: "Chat models and streaming"
+  link: /feat/en/ai/chat/
+---
+
+Use Feat AI 2.5.0 with JDK 8+ and Maven 3.6+. Add the dependency to your Maven project.
+```xml
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-ai</artifactId>
+    <version>2.5.0</version>
+</dependency>
+```
+## Choose a model service
+For local Ollama, start it and pull a model. Clear any cloud API key before connecting locally.
+```bash
+ollama pull qwen2.5:7b
+unset FEAT_AI_API_KEY
+export FEAT_AI_BASE_URL=http://localhost:11434/v1
+export DEMO_MODEL=qwen2.5:7b
+curl -fsS "$FEAT_AI_BASE_URL/models"
+```
+For a hosted service, set the actual base URL and model ID, and enter its API key securely.
+```bash
+export FEAT_AI_BASE_URL='https://your-provider.example/v1'
+export DEMO_MODEL='your-model-id'
+read -rs -p 'API Key: ' FEAT_AI_API_KEY
+export FEAT_AI_API_KEY
+```
+Set these in the same environment as Java (or IDE run settings). FEAT_AI_BASE_URL and FEAT_AI_API_KEY are SDK variables; DEMO_MODEL is an example variable read by the program. Default base URL without override points to Gitee AI.
+
+## First request
+Create src/main/java/HelloFeatAI.java.
+```java title="HelloFeatAI.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.chat.ChatModel;
+import tech.smartboot.feat.ai.chat.entity.ChatResponse;
+import java.util.concurrent.TimeUnit;
+
+public class HelloFeatAI {
+    public static void main(String[] args) throws Exception {
+        String id = System.getenv("DEMO_MODEL");
+        if (id == null || id.trim().isEmpty()) {
+            throw new IllegalArgumentException("Set DEMO_MODEL");
+        }
+        ChatModel model = FeatAI.chatModel(opts -> opts.model(id));
+        ChatResponse reply = model.chat("请只回复 OK").get(90, TimeUnit.SECONDS);
+        if (!reply.isSuccess()) {
+            throw new IllegalStateException(reply.getError());
+        }
+        System.out.println(reply.getContent());
+    }
+}
+```
+Run main. The prompt asks for OK; exact wording is model dependent. A successful response should contain non-empty text. On 404 check base URL (not full chat endpoint), on 401/403 check key and model permission, on model errors check the ID. Timed get only limits waiting.
+## Next
+[Chat streaming](/feat/en/ai/chat/) before [Agent tools](/feat/en/ai/agent/); [Embedding](/feat/en/ai/embedding/) and [memory](/feat/en/ai/memory/) for retrieval, [MCP](/feat/en/ai/mcp-tools/) for remote tools. [Agent Harness](/feat/en/appendix/agent-harness/) is incubating and version-specific.

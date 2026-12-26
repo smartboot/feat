@@ -1,0 +1,13 @@
+---
+title: "Technology selection and boundaries"
+description: "Evaluate Feat with realistic compatibility and operational criteria."
+---
+
+Choose the layer to replace: direct small HTTP service uses Core; annotated business application uses Cloud; existing applications can use AI independently. When an application depends heavily on Servlet filters, Spring proxies or ecosystem extensions, assess replacement costs and retain modules that cannot preserve required semantics.
+
+## Compare the same workload
+1. [Two-user task application](/feat/en/building/task-app/): test identity isolation; Bob cannot update Alice's task.
+2. [MyBatis transactions](/feat/en/cloud/mybatis/): simulate failure between task and audit writes, use a separate session to verify both rolled back.
+3. [Deployment](/feat/en/cloud/production-architecture/): compare error rate, P95 latency, resource usage and recovery at equal data, JDK and load.
+
+Agree on required semantics and performance budget before migrating. Include failures, extension rewrites, support costs and enterprise [Cloud licensing](/feat/en/sponsors/).

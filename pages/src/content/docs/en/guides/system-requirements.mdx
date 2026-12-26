@@ -1,0 +1,21 @@
+---
+title: "System requirements"
+description: "Verify the JDK, Maven and prerequisites for Core, Cloud and AI."
+---
+
+The baseline is JDK 8+ and Maven 3.6+. The Cloud quick start and MyBatis walkthrough recommend JDK 17 and Maven 3.6.3+.
+```bash
+java -version
+javac -version
+mvn -v
+```
+Check Maven's actual JDK. If the compiler is missing, use a full JDK and check PATH, JAVA_HOME and the IDE's Maven JVM.
+
+| Tutorial | Prerequisites | Expected result |
+|---|---|---|
+| [Core server](/feat/en/server/) | Port 8080 available | Hello Feat |
+| [Cloud](/feat/en/cloud/) | Matching Cloud/starter versions and annotation processing | hello Feat Cloud |
+| [AI chat](/feat/en/ai/) | Ollama with a model or compatible service URL, key and model ID | Non-empty response |
+| [AI memory](/feat/en/ai/memory/) | Java dependencies only for local memory | 1 then 0 |
+
+Core and Cloud start with a main method and do not need an external Servlet container. Stop the previous process before switching examples or change the port. Use a runtime compatible with the compiled classes and dependencies; Native Image requires its own toolchain.

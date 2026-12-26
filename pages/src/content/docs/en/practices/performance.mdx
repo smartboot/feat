@@ -1,0 +1,21 @@
+---
+title: "Performance tuning"
+description: "Measure baseline, isolate blocking work and tune one variable at a time."
+---
+
+Record throughput, latency and errors under equivalent workload before changing settings.
+## Threads
+Feat uses smart-socket AIO. threadNum defaults to available CPU count, at least two. Request parsing and handlers run on I/O callbacks. Fast memory operations can remain synchronous; offload blocking JDBC, network and file work to bounded workers. Increase threads only after identifying a bottleneck. See [thread model](/feat/en/architecture/threads/).
+## Buffers
+```java title="缓冲区配置"
+Feat.httpServer(options -> {
+    options.readBufferSize(16 * 1024);   // 读：请求解析用
+    options.writeBufferSize(16 * 1024);  // 写：响应输出用
+})
+```
+Read and write both default to 8 KiB; read buffer must hold full URL or individual header value, write buffer changes batch size. Larger per-thread buffers increase memory; tune based on measured parsing or syscall symptoms. setLowMemory(true) trades throughput for lower memory by changing retention.
+## Compression and internal caches
+Cloud gzip uses server.gzip and server.gzipThreshold. Static classpath resources negotiate Accept-Encoding weights; gzip if supported/preferred at positive q, identity otherwise, 406 if both unacceptable. Vary and Content-Encoding matter; do not assume the static handler's behavior applies to every Cloud response. In CPU-constrained deployments consider proxy compression. Classpath mode suits small packaged resources, not large file serving.
+
+byteCache and headerNameByteTree aid parsing; uriByteTree maps exact URI to handlers. Router path matching uses a distinct NodePath structure, not automatic uriByteTree entries for every route. Avoid manual changes unless implementing exact URI handling.
+Use matching hardware, JVM, concurrency, payload and network, inspect stacks, change one parameter, then revert regressions. See [benchmark](/feat/en/appendix/benchmark/).

@@ -1,0 +1,156 @@
+---
+title: "API constraints and method reference"
+description: "Check common Cloud, Core and AI mistakes against public method declarations."
+---
+
+## Before coding
+
+| Scenario | Constraint and correct usage |
+|---|---|
+| [Path parameters](/feat/en/cloud/http/) | String, int/Integer, long/Long; invalid numeric conversion can yield 0 |
+| [Status](/feat/en/server/http-constants/) | setHttpStatus(HttpStatus.CREATED) or setHttpStatus(int, String); validate transport and business codes separately |
+| [Server request](/feat/en/server/router/) | HttpHandler receives HttpRequest; RouterHandler receives Context |
+| [Request body](/feat/en/client/http_client/) | HttpRest has no HttpPost-specific postJson; configure headers before body |
+| [Transactions](/feat/en/cloud/mybatis/) | Injected mapper is auto-commit; use same manual SqlSession for all atomic writes and let exceptions propagate |
+| [Chat history](/feat/en/ai/chat/) | model.chat(history, null); model.chat(text) for single text |
+| [Streaming](/feat/en/ai/chat/) | timed wait doesn't cancel; cancel(true) on original Future; partial text doesn't prove complete response |
+
+The following six types list directly declared public methods, including generic parameters and declared exceptions, excluding inherited methods and constructors. Generated from master; compare with dependency version and [release history](/feat/en/guides/version_history/).
+{/* generated:start */}
+
+## Release [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) and master
+
+- **master only** `Interceptor · default void onHeaderComplete(HttpEndpoint request) throws IOException;`
+
+The following describes master. Differences are shown separately and cover only listed declarations, not method behavior or binary compatibility.
+
+## HttpResponse
+
+[tech.smartboot.feat.core.server](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpResponse.java)
+
+```java
+FeatOutputStream getOutputStream();
+HttpStatus getHttpStatus();
+void setHttpStatus(HttpStatus httpStatus);
+void setHttpStatus(int httpStatus, String reasonPhrase);
+void setHeader(String name, String value);
+default void setHeader(HeaderName name, String value);
+void addHeader(String name, String value);
+default void addHeader(HeaderName name, String value);
+default String getHeader(HeaderName name);
+String getHeader(String name);
+Collection<String> getHeaders(String name);
+default Collection<String> getHeaders(HeaderName name);
+Collection<String> getHeaderNames();
+void setContentLength(long contentLength);
+long getContentLength();
+void setContentType(String contentType);
+String getContentType();
+default void write(String data) throws IOException;
+void write(byte[] data, int offset, int length) throws IOException;
+void write(byte[] data) throws IOException;
+void close();
+void addCookie(Cookie cookie);
+default void setTrailerFields(Supplier<Map<String, String>> supplier);
+default Supplier<Map<String, String>> getTrailerFields();
+```
+
+## HttpRequest
+
+[tech.smartboot.feat.core.server](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/server/HttpRequest.java)
+
+```java
+HttpResponse getResponse();
+String getHeader(String headName);
+default String getHeader(HeaderName headName);
+Collection<String> getHeaders(String name);
+Collection<String> getHeaderNames();
+BodyInputStream getInputStream() throws IOException;
+String getRequestURI();
+HttpProtocol getProtocol();
+String getMethod();
+boolean isSecure();
+String getScheme();
+String getRequestURL();
+String getQueryString();
+String getContentType();
+long getContentLength();
+String getParameter(String name);
+String[] getParameterValues(String name);
+Map<String, String[]> getParameters();
+default Collection<Part> getParts() throws IOException;
+Collection<Part> getParts(MultipartConfig configElement) throws IOException;
+default Part getPart(String name) throws IOException;
+default Map<String, String> getTrailerFields();
+default boolean isTrailerFieldsReady();
+String getRemoteAddr();
+InetSocketAddress getRemoteAddress();
+InetSocketAddress getLocalAddress();
+String getRemoteHost();
+Locale getLocale();
+Enumeration<Locale> getLocales();
+String getCharacterEncoding();
+Cookie[] getCookies();
+SSLEngine getSslEngine();
+default PushBuilder newPushBuilder();
+void upgrade(Upgrade upgrade) throws IOException;
+```
+
+## HttpClient
+
+[tech.smartboot.feat.core.client](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/core/client/HttpClient.java)
+
+```java
+public HttpGet get();
+public HttpGet get(String uri);
+public HttpRest rest(String method);
+public HttpRest rest(String method, String uri);
+public HttpPost post(String uri);
+public HttpPost post();
+public HttpOptions options();
+public void close();
+```
+
+## Router
+
+[tech.smartboot.feat.router](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/router/Router.java)
+
+```java
+@Override public void onHeaderComplete(HttpEndpoint request) throws IOException;
+@Override public void onClose(HttpEndpoint request);
+@Override public void handle(HttpRequest request, CompletableFuture<Void> completableFuture) throws Throwable;
+@Override public void handle(HttpRequest request) throws Throwable;
+public Router route(String urlPattern, RouterHandler handler);
+public Router route(String urlPattern, String method, RouterHandler handler);
+public Router route(String urlPattern, String[] methods, RouterHandler handler);
+public Router addInterceptor(String urlPattern, Interceptor interceptor);
+public Router addInterceptors(List<String> urlPatterns, Interceptor interceptor);
+public void setSessionManager(SessionManager sessionManager);
+```
+
+## Interceptor
+
+[tech.smartboot.feat.router](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/router/Interceptor.java)
+
+```java
+default void onHeaderComplete(HttpEndpoint request) throws IOException;
+void intercept(Context context, CompletableFuture<Void> completableFuture, Chain chain) throws Throwable;
+```
+
+## ChatModel
+
+[tech.smartboot.feat.ai.chat](https://github.com/smartboot/feat/blob/master/feat-ai/src/main/java/tech/smartboot/feat/ai/chat/ChatModel.java)
+
+```java
+public CompletableFuture<ChatResponse> chatStream(String content, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(String content, Tool tool, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(String content, List<Tool> tools, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chatStream(List<Message> messages, List<Tool> tools, ChatStreamListener consumer);
+public CompletableFuture<ChatResponse> chat(String content);
+public CompletableFuture<ChatResponse> chat(Message message);
+public CompletableFuture<ChatResponse> chat(String content, List<Tool> tools);
+public CompletableFuture<ChatResponse> chat(String content, Tool tool);
+public CompletableFuture<ChatResponse> chat(List<Message> messages, List<Tool> tools);
+```
+
+{/* generated:end */}

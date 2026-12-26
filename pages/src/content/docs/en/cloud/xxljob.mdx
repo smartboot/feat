@@ -1,0 +1,194 @@
+---
+title: "XXL-Job integration"
+description: "Register a distributed job executor, trigger tasks and manage shutdown."
+---
+
+Use [Cloud starter](/feat/en/cloud/) or [demo/xxljob](https://github.com/smartboot/feat/tree/master/demo/xxljob). Admin is reached by host executor at localhost:8080, Admin container reaches host executor at host.docker.internal:9999, Cloud HTTP listens on localhost:8888. They are different roles.
+## Dependencies and configuration
+```xml title="pom.xml"
+<dependency>
+    <groupId>com.xuxueli</groupId>
+    <artifactId>xxl-job-core</artifactId>
+    <version>3.4.0</version>
+</dependency>
+```
+```yaml title="feat.yaml"
+xxl:
+  job:
+    admin:
+      addresses: http://127.0.0.1:8080
+      timeout: 3
+    executor:
+      enabled: ${xxljob.enabled:true}
+      appname: feat-executor
+      accessToken: ${xxljob.accessToken:default_token}
+      ip:
+      port: 9999
+      address: http://host.docker.internal:9999
+      logpath: ./xxl-job/jobhandler
+      logretentiondays: 30
+```
+Merge YAML into the selected feat.yml/feat.yaml (feat.yml wins); rebuild. Set XXLJOB_ACCESSTOKEN and XXLJOB_ENABLED in runtime environment. Default local token is not suitable for production.
+## Application code
+```java title="XxlJobConfig.java"
+package tech.smartboot.feat.xxljob;
+
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.annotation.Value;
+
+@Bean
+public class XxlJobConfig {
+
+    @Value("${xxl.job.admin.addresses}")
+    private String adminAddresses;
+
+    @Value("${xxl.job.admin.timeout}")
+    private int timeout;
+
+    @Value("${xxl.job.executor.enabled}")
+    private Boolean enabled;
+
+    @Value("${xxl.job.executor.appname}")
+    private String appname;
+
+    @Value("${xxl.job.executor.accessToken}")
+    private String accessToken;
+
+    @Value("${xxl.job.executor.ip}")
+    private String ip;
+
+    @Value("${xxl.job.executor.port}")
+    private int port;
+
+    @Value("${xxl.job.executor.address}")
+    private String address;
+
+    @Value("${xxl.job.executor.logpath}")
+    private String logPath;
+
+    @Value("${xxl.job.executor.logretentiondays}")
+    private int logRetentionDays;
+
+    public void setAdminAddresses(String adminAddresses) { this.adminAddresses = adminAddresses; }
+    public void setTimeout(int timeout) { this.timeout = timeout; }
+    public void setEnabled(Boolean enabled) { this.enabled = enabled; }
+    public void setAppname(String appname) { this.appname = appname; }
+    public void setAccessToken(String accessToken) { this.accessToken = accessToken; }
+    public void setIp(String ip) { this.ip = ip; }
+    public void setPort(int port) { this.port = port; }
+    public void setAddress(String address) { this.address = address; }
+    public void setLogPath(String logPath) { this.logPath = logPath; }
+    public void setLogRetentionDays(int logRetentionDays) { this.logRetentionDays = logRetentionDays; }
+
+    public String getAdminAddresses() { return adminAddresses; }
+    public int getTimeout() { return timeout; }
+    public boolean isEnabled() { return enabled; }
+    public String getAppname() { return appname; }
+    public String getAccessToken() { return accessToken; }
+    public String getIp() { return ip; }
+    public int getPort() { return port; }
+    public String getAddress() { return address; }
+    public String getLogPath() { return logPath; }
+    public int getLogRetentionDays() { return logRetentionDays; }
+}
+```
+```java title="FirstJobHandler.java"
+package tech.smartboot.feat.xxljob;
+
+import com.xxl.job.core.handler.IJobHandler;
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean
+public class FirstJobHandler extends IJobHandler {
+
+    @Override
+    public void execute() throws Exception {
+        System.out.println("execute first job");
+    }
+}
+```
+```java title="SecondJobHandler.java"
+package tech.smartboot.feat.xxljob;
+
+import com.xxl.job.core.handler.IJobHandler;
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean
+public class SecondJobHandler extends IJobHandler {
+
+    @Override
+    public void execute() throws Exception {
+        System.out.println("execute second job");
+    }
+}
+```
+```java title="Bootstrap.java"
+package tech.smartboot.feat.xxljob;
+
+import com.xxl.job.core.executor.XxlJobExecutor;
+import com.xxl.job.core.executor.impl.XxlJobSimpleExecutor;
+import com.xxl.job.core.handler.IJobHandler;
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.annotation.PostConstruct;
+import tech.smartboot.feat.cloud.annotation.PreDestroy;
+
+@Bean
+public class Bootstrap {
+
+    @Autowired
+    private XxlJobConfig xxlJobConfig;
+
+    @Autowired
+    private IJobHandler firstJobHandler;
+
+    @Autowired
+    private IJobHandler secondJobHandler;
+
+    private XxlJobSimpleExecutor executor;
+
+    @PostConstruct
+    public void init() {
+        executor = new XxlJobSimpleExecutor();
+        executor.setAdminAddresses(xxlJobConfig.getAdminAddresses());
+        executor.setTimeout(xxlJobConfig.getTimeout());
+        executor.setEnabled(xxlJobConfig.isEnabled());
+        executor.setAppname(xxlJobConfig.getAppname());
+        executor.setAccessToken(xxlJobConfig.getAccessToken());
+        executor.setIp(xxlJobConfig.getIp());
+        executor.setPort(xxlJobConfig.getPort());
+        executor.setAddress(xxlJobConfig.getAddress());
+        executor.setLogPath(xxlJobConfig.getLogPath());
+        executor.setLogRetentionDays(xxlJobConfig.getLogRetentionDays());
+
+        XxlJobExecutor.registryJobHandler("feat-first-handler", firstJobHandler);
+        XxlJobExecutor.registryJobHandler("feat-second-handler", secondJobHandler);
+        executor.start();
+    }
+
+    @PreDestroy
+    public void destroy() {
+        if (executor != null) {
+            executor.destroy();
+        }
+    }
+
+    public void setXxlJobConfig(XxlJobConfig xxlJobConfig) { this.xxlJobConfig = xxlJobConfig; }
+    public void setFirstJobHandler(IJobHandler firstJobHandler) { this.firstJobHandler = firstJobHandler; }
+    public void setSecondJobHandler(IJobHandler secondJobHandler) { this.secondJobHandler = secondJobHandler; }
+
+    public static void main(String[] args) {
+        FeatCloud.cloudServer().listen(8888);
+    }
+}
+```
+XxlJobConfig groups injected values; match setters. Handlers extend IJobHandler; XxlJobHelper provides job parameters and shard information. Use XxlJobSimpleExecutor, not the Spring-specific executor, explicitly register handlers, start and destroy in lifecycle methods.
+## Run
+From repository root; example uses MySQL 8.4, Admin 3.4.2, executor 3.4.0. Keep ports 3306, 8080, 8888, 9999 available.
+```bash
+cd demo/xxljob
+docker compose up -d
+docker compose ps
+```
+After Admin is ready, open http://localhost:8080, add executor AppName feat-executor with automatic registration. Compile demo/xxljob and run Bootstrap.main. Create BEAN job with JobHandler feat-first-handler; execute once and expect execute first job in console and dispatch log. Repeat feat-second-handler. If not online check URLs, app name, token, enabled switch; if trigger times out check callback address/network. Stop Java before docker compose stop. In production ensure job idempotency, correct callback port, bounded log retention, explicit shutdown and unique access token; change Admin's default password.

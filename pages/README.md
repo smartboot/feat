@@ -104,3 +104,10 @@ pages/
 三个 ZIP 都由 `scripts/project-zips.mjs` 在 Astro 构建时生成。快速开始与完整任务工程直接提取教程代码。双用户工程仅打包 `examples/task-app` 的运行、验收及说明文件，新增文件时同步检查打包清单。
 
 构建后使用 JDK 17、Maven 和 Python 3.9+，在 pages 目录执行 `bash scripts/verify-quickstart.sh` 和 `bash scripts/verify-task-downloads.sh`。保持 8080、18081、18082、18089 空闲。Pages 部署前会在临时目录验证发布包，任一步失败会阻止部署。
+
+
+### 双语教程 / Bilingual tutorials
+
+中文仍使用原路径，英文位于 `src/content/docs/en/` 并以 `/feat/en/` 发布。新增或更新教程时，同时维护对应页面和 `scripts/english-titles.mjs`。代码示例在两种语言中保持一致；历史版本片段不受此约束。英文 AI 专题与中文复用分类路径但独立导出，避免在同一份全文中混合两种语言。
+
+The locale switch maps corresponding pages. Run `npm run check:docs` for locale parity, navigation, example and AI export checks; run `npm run build` for the rendered site and downloads. Generated reference sections in both locales use the same source inventory.

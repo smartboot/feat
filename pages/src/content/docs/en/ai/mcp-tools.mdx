@@ -1,0 +1,103 @@
+---
+title: "MCP tool integration"
+description: "Discover remote tools with pagination and register a selected tool in an agent."
+prev:
+  label: "Agents and tool calls"
+  link: /feat/en/ai/agent/
+---
+
+To publish an MCP server use [Cloud MCP](/feat/en/cloud/mcp/); for local tools use [Agent tools](/feat/en/ai/agent/). Use a trusted Streamable HTTP test server without extra authentication for this example.
+```bash
+export DEMO_MCP_URL='http://127.0.0.1:8080/mcp'
+```
+## Discover and choose tools
+```java title="McpAgentDemo.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.agent.FeatAgent;
+import tech.smartboot.feat.ai.agent.tools.McpTool;
+import tech.smartboot.feat.ai.mcp.client.McpClient;
+import tech.smartboot.feat.ai.mcp.model.Tool;
+import tech.smartboot.feat.ai.mcp.model.ToolListResponse;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+public class McpAgentDemo {
+    static Tool discover(McpClient client, String wanted) {
+        String cursor = null;
+        Set<String> seen = new HashSet<>();
+        do {
+            ToolListResponse page = client.listTools(cursor);
+            for (Tool tool : page.getTools()) {
+                System.out.println(tool.getName());
+                if (tool.getName().equals(wanted)) {
+                    return tool;
+                }
+            }
+            cursor = page.getNextCursor();
+            if (cursor == null || cursor.isEmpty()) {
+                return null;
+            }
+        } while (seen.add(cursor));
+        throw new IllegalStateException("Repeated MCP cursor");
+    }
+
+    public static void main(String[] args) throws Exception {
+        McpClient client = McpClient.streamable(o -> o.url(System.getenv("DEMO_MCP_URL")));
+        try {
+            System.out.println(client.initialize().getProtocolVersion());
+            if (args.length == 0) {
+                discover(client, null);
+                return;
+            }
+            if (args.length != 2) {
+                throw new IllegalArgumentException("Expected tool name and task");
+            }
+            Tool selected = discover(client, args[0]);
+            if (selected == null) {
+                throw new IllegalArgumentException("Tool not found");
+            }
+            McpTool adapter = new McpTool(client, selected) {
+                @Override
+                public String getName() {
+                    return "remote_lookup";
+                }
+            };
+            FeatAgent agent = FeatAI.agent(opts -> {
+                opts.chatOptions().model(System.getenv("DEMO_MODEL"));
+                opts.tool(adapter);
+                opts.maxIterations(4);
+            });
+            try {
+                String task = "请使用 remote_lookup 查询：" + args[1];
+                System.out.println(agent.execute(task).get(120, TimeUnit.SECONDS));
+            } catch (TimeoutException e) {
+                agent.cancel();
+                throw e;
+            }
+        } finally {
+            client.close();
+        }
+    }
+}
+```
+Run McpAgentDemo without arguments to print protocol version and all discovered names, no model key needed. With the model environment set, pass a tool name and task; for a known read-only tool use lookup_task and a request about task 42. The adapter exposes remote_lookup but forwards to the original tool. initialize and listTools synchronously wait; don't run them on I/O threads. The client caches the first tool page; create and initialize a new client to refresh a changed tool list.
+
+McpTool.register initializes and registers the entire first page only, without following nextCursor. It prefixes names when a service name is provided. Use it only if the entire first page is permitted, not alongside manual registration.
+## Tool results
+Text is concatenated; structured content becomes JSON; image/audio/resource placeholders become [Image], [Audio], [Resource]; isError results begin Error:. To consume original results use initialized client.asyncCallTool(toolName, arguments), where arguments is Fastjson2 JSONObject. Distinguish tool errors from transport failures.
+## Harness
+```java
+import tech.smartboot.feat.ai.agent.harness.ToolSpec;
+import tech.smartboot.feat.ai.agent.harness.support.SimpleToolRuntime;
+
+SimpleToolRuntime.Builder runtime = SimpleToolRuntime.builder();
+ToolSpec spec = ToolSpec.builder(adapter.getName())
+        .description(adapter.getDescription())
+        .parametersSchema(adapter.getParametersSchema())
+        .effect(ToolSpec.Effect.READ)
+        .build();
+runtime.register(adapter, spec);
+```
+Pass runtime.build() to HarnessOptions.toolRuntime. Close the client when task execution ends. Declare WRITE and EXEC effects and enforce permissions on the server. This release negotiates protocol 2025-11-25 first and also supports 2025-06-18.

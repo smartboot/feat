@@ -1,0 +1,28 @@
+---
+title: "Build a business application"
+description: "Follow a verified path from a task endpoint to a deployable database-backed service."
+prev:
+  label: "Introduction to Feat"
+  link: /feat/en/guides/
+next:
+  label: "Feat Cloud quick start"
+  link: /feat/en/cloud/
+---
+
+Start with the [starter ZIP](/feat/hello-cloud.zip), or download a finished project. The two task examples have different H2 schemas; extract them separately.
+
+| Project | Included | Run from project root |
+|---|---|---|
+| [Task management ZIP](/feat/task-app.zip) | CRUD, MyBatis, H2, JUnit, executable JAR | mvn clean package; java -jar target/app.jar |
+| [Two-user task management ZIP](/feat/task-app-auth.zip) | Login, logout, sessions, owner checks | python3 verify.py |
+
+## Learning path
+1. [Start the service](/feat/en/cloud/): GET /hello returns hello Feat Cloud.
+2. [Build task endpoints](/feat/en/building/first-business-application/): create, read, update and delete a task.
+3. [Persist data](/feat/en/cloud/mybatis/): recover the same ID after restart.
+4. [Test](/feat/en/practices/testing/): assert correct and failing requests with mvn clean test.
+5. [Package](/feat/en/cloud/deployment/): run the JAR outside the IDE and repeat requests.
+
+The [tutorial CI](https://github.com/smartboot/feat/actions/workflows/cloud-tutorial.yml) builds the snippets from an empty directory and verifies CRUD, persistence and a standalone JAR.
+
+For request binding, DI and interceptors, see [HTTP](/feat/en/cloud/http/), [beans](/feat/en/cloud/bean/) and [interceptors](/feat/en/cloud/interceptor/). For runtime behavior see [configuration](/feat/en/cloud/options/), [session](/feat/en/cloud/session/) and [caching](/feat/en/cloud/cache/). Use the [AI coding guide](/feat/en/building/ai-coding-guide/) for assistant-driven development or [Core](/feat/en/server/) for direct control of HTTP.

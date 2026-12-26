@@ -1,0 +1,97 @@
+---
+title: "Method interceptors"
+description: "Bind method interceptors in Feat Cloud and understand ordering, short-circuiting and AOT constraints."
+---
+
+Implement MethodInterceptor and register it as a bean. Use finally for timings and cleanup; timing ends when the method returns, not when an asynchronous result completes.
+```java title="LoggingInterceptor.java"
+package com.example.interceptor;
+
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.interceptor.InvocationContext;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
+
+@Bean
+public class LoggingInterceptor implements MethodInterceptor {
+
+    @Override
+    public Object intercept(InvocationContext context) throws Exception {
+        String methodName = context.getMethod().getName();
+        long start = System.nanoTime();
+        try {
+            return context.proceed();
+        } finally {
+            long elapsed = System.nanoTime() - start;
+            System.out.println(methodName + " took " + elapsed + " ns");
+        }
+    }
+}
+```
+Bind with @Interceptors on a method or class.
+```java title="OrderController.java"
+package com.example.controller;
+
+import com.example.interceptor.LoggingInterceptor;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+import tech.smartboot.feat.cloud.annotation.interceptor.Interceptors;
+
+@Controller("orders")
+public class OrderController {
+
+    @RequestMapping("/42")
+    @Interceptors(LoggingInterceptor.class)
+    public String findOrder() {
+        return "order-42";
+    }
+}
+```
+The chain executes A-in, B-in, target, B-out, A-out. context.proceed() invokes the next stage. Class-level and method-level interceptors compose. Use an annotation binding for reusable policies.
+```java title="Timed.java"
+package com.example.interceptor;
+
+import tech.smartboot.feat.cloud.annotation.interceptor.InterceptorBinding;
+
+import java.lang.annotation.*;
+
+@InterceptorBinding(LoggingInterceptor.class)
+@Documented
+@Retention(RetentionPolicy.RUNTIME)
+@Target({ElementType.TYPE, ElementType.METHOD})
+public @interface Timed {
+}
+```
+The triggering annotation must have suitable targets and retention. @InterceptorBinding associates it with a MethodInterceptor; modules can publish the annotation/interceptor pair in an AOT-compiled JAR, then load its generated service in consuming applications. Explicit and annotation-bound interceptors combine; verify the observed order rather than relying on unrelated annotation order.
+
+## Invocation context and short circuit
+Read getTarget(), getMethod(), getParameters() and proceed(). There is no setParameters; mutating an array is not a supported way to replace actual arguments.
+```java title="MaintenanceInterceptor.java"
+package com.example.interceptor;
+
+import tech.smartboot.feat.cloud.RestResult;
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.interceptor.InvocationContext;
+import tech.smartboot.feat.cloud.interceptor.MethodInterceptor;
+
+@Bean
+public class MaintenanceInterceptor implements MethodInterceptor {
+
+    private volatile boolean maintenance = true;
+
+    @Override
+    public Object intercept(InvocationContext context) throws Exception {
+        if (maintenance) {
+            return RestResult.fail("系统维护中，请稍后再试");
+        }
+        return context.proceed();
+    }
+}
+```
+```java
+@RequestMapping("/create")
+@Interceptors(MaintenanceInterceptor.class)
+public RestResult<String> createOrder() {
+    return RestResult.ok("created");
+}
+```
+Returning without proceed prevents the target invocation. The return must match the method's declared type. Register interceptors as @Bean, not Spring annotations. If a class is final or referenced class does not implement MethodInterceptor, compilation can fail; missing interceptor registrations fail at startup. Verify generated services and loading scope.

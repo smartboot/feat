@@ -1,0 +1,89 @@
+---
+title: "Deploy Feat Core applications"
+description: "Build runnable JARs and containers, verify port configuration and stop cleanly."
+prev:
+  label: "Asynchronous HTTP processing"
+  link: /feat/en/server/async/
+---
+
+Create src/main/java/com/example/Application.java. It accepts SERVER_PORT (default 8080) and registers a cleanup callback.
+```java title="Application.java"
+package com.example;
+
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.server.HttpServer;
+import tech.smartboot.feat.router.Router;
+
+public class Application {
+    public static void main(String[] args) {
+        int port = Integer.parseInt(System.getenv().getOrDefault("SERVER_PORT", "8080"));
+        Router router = new Router();
+        router.route("/health", "GET", ctx -> ctx.Response.write("ok"));
+
+        HttpServer server = Feat.httpServer(options -> {
+            options.host("0.0.0.0").port(port);
+            options.shutdownHook(() -> System.out.println("Stopping Feat"));
+        }).httpHandler(router);
+        server.listen();
+        Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
+    }
+}
+```
+## Fat JAR
+Merge the following build section into your Maven project:
+```xml
+<build>
+    <finalName>app</finalName>
+    <plugins>
+        <plugin>
+            <groupId>org.apache.maven.plugins</groupId>
+            <artifactId>maven-shade-plugin</artifactId>
+            <version>3.6.0</version>
+            <executions>
+                <execution>
+                    <phase>package</phase>
+                    <goals><goal>shade</goal></goals>
+                    <configuration>
+                        <transformers>
+                            <transformer implementation="org.apache.maven.plugins.shade.resource.ServicesResourceTransformer"/>
+                            <transformer implementation="org.apache.maven.plugins.shade.resource.ManifestResourceTransformer">
+                                <mainClass>com.example.Application</mainClass>
+                            </transformer>
+                        </transformers>
+                    </configuration>
+                </execution>
+            </executions>
+        </plugin>
+    </plugins>
+</build>
+```
+```sh
+mvn clean package
+java -jar target/app.jar
+```
+Verify the health endpoint with curl using the configured port. A plain JAR can also use external runtime dependencies:
+```sh
+mvn clean package dependency:copy-dependencies -DincludeScope=runtime
+java -cp "target/app.jar:target/dependency/*" com.example.Application
+```
+## Docker
+```dockerfile title="Dockerfile"
+FROM eclipse-temurin:17-jre
+WORKDIR /app
+COPY target/app.jar app.jar
+USER 10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "app.jar"]
+```
+```sh
+docker build -t feat-core-demo .
+docker run -d --name feat-demo -p 127.0.0.1:9090:8080 feat-core-demo
+docker logs feat-demo
+curl -i http://127.0.0.1:9090/health
+```
+```sh
+docker stop -t 30 feat-demo
+docker logs feat-demo
+docker rm feat-demo
+```
+Stopping the container should show Stopping Feat. That proves only the cleanup hook ran, not complete draining. shutdown invokes the options hook before stopping underlying service and buffers, so new requests may still arrive during cleanup. Remove the instance from routing and bound in-flight work. Configure real request limits, safe TLS, logs and health checks.

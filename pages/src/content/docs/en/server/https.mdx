@@ -1,0 +1,68 @@
+---
+title: "HTTPS configuration"
+description: "Use PEM credentials, verify TLS and optionally configure engine access or mTLS."
+---
+
+Create a local testing certificate with OpenSSL supporting -addext. The private key is unencrypted, for local testing only; repeated runs overwrite files. Never commit or bundle private keys.
+```bash
+mkdir -p "$HOME/feat-tls-demo"
+cd "$HOME/feat-tls-demo"
+umask 077
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
+  -subj "/CN=localhost" \
+  -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" \
+  -keyout localhost-key.pem -out localhost.pem
+```
+Provide absolute certificate and key paths as program arguments.
+```text
+/path/to/localhost.pem /path/to/localhost-key.pem
+```
+```java title="HttpsDemo.java"
+import io.github.smartboot.socket.extension.plugins.SslPlugin;
+import io.github.smartboot.socket.extension.ssl.factory.PemServerSSLContextFactory;
+import tech.smartboot.feat.Feat;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+
+public class HttpsDemo {
+    public static void main(String[] args) throws Exception {
+        if (args.length != 2) {
+            throw new IllegalArgumentException("Expected certificate.pem private-key.pem");
+        }
+        try (InputStream cert = Files.newInputStream(Paths.get(args[0]));
+             InputStream key = Files.newInputStream(Paths.get(args[1]))) {
+            PemServerSSLContextFactory factory = new PemServerSSLContextFactory(cert, key);
+            SslPlugin plugin = new SslPlugin(factory);
+            Feat.httpServer(options -> options.host("127.0.0.1").addPlugin(plugin))
+                    .httpHandler(req -> req.getResponse().write("Hello HTTPS"))
+                    .listen(8443);
+        }
+    }
+}
+```
+## Test TLS
+In the certificate directory, use the certificate as the trust anchor.
+```sh
+curl -i --cacert localhost.pem https://127.0.0.1:8443/
+```
+Expect HTTP 200 and Hello HTTPS. Check paths, permissions, scheme, port and SAN if it fails. This listener binds localhost. Replacing external certificates requires restart; do not enable trust-all for production.
+## Engine access and advanced configuration
+```java
+import tech.smartboot.feat.core.server.HttpRequest;
+import javax.net.ssl.SSLEngine;
+import java.util.function.Consumer;
+```
+```java
+SslPlugin plugin = new SslPlugin(factory, (Consumer<SSLEngine>) engine -> {
+    HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(engine);
+});
+```
+```java
+SSLEngine engine = req.getSslEngine();
+if (engine != null) {
+    System.out.println(engine.getSession().getProtocol());
+    System.out.println(engine.getSession().getCipherSuite());
+}
+```
+Use the engine only where available on a TLS connection. Set appropriate client authentication mode for mutual TLS and configure trusted client CA; configuring server PEM alone is not mTLS. For multiple domains choose an appropriate certificate factory and SNI configuration; validate each hostname. See [HTTP/2](/feat/en/server/upgrade/) for ALPN.

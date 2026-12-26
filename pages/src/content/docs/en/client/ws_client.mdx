@@ -1,0 +1,83 @@
+---
+title: "WebSocket client"
+description: "Connect to a local echo server, exchange messages and handle close and reconnect."
+---
+
+## Local server
+```java title="EchoWebSocketServer.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.server.WebSocketRequest;
+import tech.smartboot.feat.core.server.WebSocketResponse;
+import tech.smartboot.feat.core.server.upgrade.websocket.WebSocketUpgrade;
+
+public class EchoWebSocketServer {
+    public static void main(String[] args) {
+        Feat.httpServer().httpHandler(req -> {
+            req.upgrade(new WebSocketUpgrade() {
+                @Override
+                public void handleTextMessage(
+                        WebSocketRequest request, WebSocketResponse response, String data) {
+                    System.out.println("收到: " + data);
+                    response.sendTextMessage("Echo: " + data);
+                }
+            });
+        }).listen(8080);
+    }
+}
+```
+## Client
+```java title="EchoClient.java"
+import tech.smartboot.feat.core.client.WebSocketClient;
+import tech.smartboot.feat.core.client.WebSocketListener;
+import tech.smartboot.feat.core.client.WebSocketResponse;
+import tech.smartboot.feat.core.common.codec.websocket.CloseReason;
+import java.io.IOException;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+
+public class EchoClient {
+    public static void main(String[] args) throws Exception {
+        WebSocketClient client = new WebSocketClient("ws://localhost:8080/chat");
+        CompletableFuture<String> reply = new CompletableFuture<>();
+        client.connect(new WebSocketListener() {
+            @Override
+            public void onOpen(WebSocketClient ws, WebSocketResponse response) {
+                try {
+                    ws.sendMessage("hello");
+                } catch (IOException e) {
+                    reply.completeExceptionally(e);
+                }
+            }
+
+            @Override
+            public void onMessage(WebSocketClient ws, String message) {
+                reply.complete(message);
+            }
+
+            @Override
+            public void onError(WebSocketClient ws, WebSocketResponse response, Throwable e) {
+                reply.completeExceptionally(e);
+            }
+
+            @Override
+            public void onClose(WebSocketClient ws, WebSocketResponse response, CloseReason reason) {
+                reply.completeExceptionally(new IOException("Closed: " + reason));
+            }
+        });
+        try {
+            System.out.println(reply.get(5, TimeUnit.SECONDS));
+        } finally {
+            client.close();
+        }
+    }
+}
+```
+Expect Echo: hello, then explicit close. The main thread waits up to five seconds; check handshake, server message handling and sendTextMessage if no echo.
+## Configuration
+```java
+client.options().connectTimeout(5000).readBufferSize(8192);
+client.options().addHeader("User-Agent", "Feat-WebSocket-Client");
+```
+Configure before connecting. Handle text/binary frames according to your protocol and distinguish onOpen, message, failure and close. Handshake errors are not successful upgrades.
+
+Call client.close() to send normal close and close the underlying client. There is no close(code, reason) overload here; clear local state directly instead of assuming a peer callback. Applications requiring reconnection must own the policy, backoff and stop condition. Common close codes include 1000 normal, 1001 going away, 1006 abnormal (observed, not sent as a close frame), 1008 policy and 1011 internal error. Verify both local and peer closure.

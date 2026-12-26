@@ -1,0 +1,39 @@
+---
+title: "HTTP request pipeline"
+description: "Follow HTTP/1.x decoding, WAF, routing and asynchronous completion."
+prev:
+  label: "Router and request handling"
+  link: /feat/en/server/router/
+next:
+  label: "Asynchronous HTTP processing"
+  link: /feat/en/server/async/
+---
+
+## Overview
+```mermaid
+flowchart TD
+    A["Read network bytes"] --> B["Parse method and URI; check WAF"]
+    B --> C["Parse query, version and headers"]
+    C --> D["onHeaderComplete selects handler"]
+    D --> E{"Response closed?"}
+    E -->|Yes| X["Finish processing"]
+    E -->|No| F{"Protocol upgraded?"}
+    F -->|Yes| G["Read via upgrade handler"]
+    F -->|No| H["Call handle; read body as needed"]
+    H --> I{"Request Future complete?"}
+    I -->|No| J["Register completion callback"]
+    J --> K["Handle response or error on completion"]
+    I -->|Yes| K
+```
+The request pipeline parses the method and URI, validates WAF rules, decodes headers, chooses a handler, invokes it and completes the response. Router selects a path at header completion, then the method handler. Direct HTTP handlers and upgraded protocols may use different entry points.
+
+| Phase | Evidence |
+|---|---|
+| Decode request and headers | request-limit or malformed-input status |
+| Header complete | onHeaderComplete may select a handler or close response |
+| Router dispatch | actual registered method and URI; default fallback |
+| Body processing | content length, type and remaining request budget |
+| Handler | normal or exceptional Future completion |
+| Reuse | request body consumed and connection eligible for keep-alive |
+
+If a response is ended early, the business handler may not execute. Request-object reuse means it must not be accessed after completion. For 404, check both method and URI; for 413 check full message budget; for unexpected wait review completion on all asynchronous exits. See [HTTP lifecycle](/feat/en/architecture/request/) and [async](/feat/en/server/async/).

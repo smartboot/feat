@@ -1,0 +1,65 @@
+---
+title: "Security practices"
+description: "Control WAF, BasicAuth, request limits, errors and sessions."
+---
+
+Use layered security: transport, request limits, authentication, authorization and application input validation. No single framework feature provides all protections.
+## WAF
+```java title="WafDemo.java"
+import tech.smartboot.feat.Feat;
+
+Feat.httpServer(options -> {
+    // 方法白名单：不在名单内的方法返回 405
+    options.getWafOptions()
+            .addAllowMethod("GET")
+            .addAllowMethod("POST");
+})
+.httpHandler(request -> request.getResponse().write("ok"))
+.listen(8080);
+```
+```java
+options.getWafOptions()
+        .addAllowUriPrefix("/api/")
+        .addAllowUriSuffix(".json");
+```
+Use allowlists for methods and URI patterns where appropriate. WAF rules execute during HTTP processing; business authorization belongs in the application.
+## BasicAuth
+This local demonstration wraps an HTTP handler; do not use the test credential in production.
+```java title="BasicAuthDemo.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.server.handler.BasicAuthServerHandler;
+import tech.smartboot.feat.router.Router;
+
+Router router = new Router();
+router.route("/admin/dashboard", ctx -> ctx.Response.write("secret data"));
+
+Feat.httpServer()
+    .httpHandler(new BasicAuthServerHandler("admin", "s3cret", router))
+    .listen(8080);
+```
+```shell
+curl -i http://localhost:8080/admin/dashboard
+# HTTP/1.1 401 Unauthorized
+# WWW-Authenticate: Basic realm="feat"
+
+curl -i -u admin:s3cret http://localhost:8080/admin/dashboard
+# HTTP/1.1 200 OK
+```
+HTTP Basic credentials are encoded, not encrypted; use HTTPS. Protect administrative tools and implement suitable identity and authorization controls for real users.
+## Limits
+```java title="HardenedOptions.java"
+Feat.httpServer(options -> {
+    options.setMaxRequestSize(2 * 1024 * 1024);   // 2MB
+    options.headerLimiter(50);
+    options.setIdleTimeout(30_000);
+})
+```
+Server defaults: maxRequestSize Integer.MAX_VALUE bytes, headerLimiter 100 (skips further fields), idle timeout 60000 ms. Reduce limits to actual needs. Request line, headers and multipart overhead count.
+## File containment and safe errors
+```text title="内置防护"
+GET /static/../../etc/passwd  →  403 Forbidden
+```
+Built-in static handler checks decoded paths and canonical filesystem containment. Custom file routes need explicit checks and authorization; do not expose arbitrary roots or symlinks to outside data.
+
+HttpException renders a status and description; only client-safe descriptions belong there. Default 500 pages can include exception.toString(), so an ordinary RuntimeException is NOT a safe redaction mechanism. Test error responses for sensitive details; record internal diagnostic data server-side. Disable raw debug in production.
+Session cookie is a credential; use HTTPS, keep minimal state, protect browser mutations and verify actual cookie/security behavior. Local default session does not share state; Cloud Redis is separate. See [sessions](/feat/en/cloud/session/).

@@ -18,7 +18,9 @@ export default defineConfig({
                 'astro:config:setup'({ injectRoute }) {
                     for (const file of ['llms', 'llms-small', 'llms-full']) {
                         injectRoute({ pattern: '/' + file + '.txt', entrypoint: fileURLToPath(new URL('./src/ai-docs.js', import.meta.url)) });
+                        injectRoute({ pattern: '/en/' + file + '.txt', entrypoint: fileURLToPath(new URL('./src/ai-docs.js', import.meta.url)) });
                     }
+                    injectRoute({ pattern: '/en/_llms-txt/[slug].txt', entrypoint: fileURLToPath(new URL('./src/ai-topic-en.js', import.meta.url)) });
                     injectRoute({ pattern: '/_llms-txt/[slug].txt', entrypoint: fileURLToPath(new URL('./src/ai-topic.js', import.meta.url)) });
                 }
             }
@@ -76,6 +78,7 @@ export default defineConfig({
             defaultLocale: 'root',
             locales: {
                 root: { label: '简体中文', lang: 'zh-CN' },
+                en: { label: 'English', lang: 'en' },
             },
             lastUpdated: true,
             editLink: {

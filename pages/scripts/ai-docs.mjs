@@ -25,6 +25,7 @@ function index() {
   return [
     '# Feat 开发文档',
     license,
+    '[English documentation](' + base + 'en/llms.txt)',
     '先核对项目依赖版本。专题包含对应页面的完整示例，跨模块查阅可用全文。',
     '- [编程速查](' + base + 'llms-small.txt)：Cloud、Core、AI 入门示例和高频 API 限制\n' +
     '- [全量文档](' + base + 'llms-full.txt)\n' +
@@ -36,7 +37,7 @@ function index() {
 }
 
 // Never transform code, including indented fences in release notes.
-function markdown(body, url) {
+export function markdown(body, url) {
   const output = []
   let fence
   for (const line of body.replaceAll('\r\n', '\n').split('\n')) {
@@ -91,6 +92,7 @@ function small(docs) {
 }
 
 export function exportsFor(entries, name) {
+  entries = entries.filter(entry => !entry.id.startsWith('en/'))
   if (name === 'llms.txt') return index()
   if (name === 'llms-small.txt') return small(entries)
   const topic = topics.find(t => name === '_llms-txt/' + t.slug + '.txt')

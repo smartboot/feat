@@ -1,0 +1,54 @@
+---
+title: "Feat Core server quick start"
+description: "Start an HTTP server and verify the default and custom response."
+prev:
+  label: "Introduction to Feat"
+  link: /feat/en/guides/
+next:
+  label: "Router and request handling"
+  link: /feat/en/server/router/
+---
+
+Use Feat Core for direct HTTP handling; for annotation-based routes, see [Cloud](/feat/en/cloud/). Use JDK 8+ and Maven 3.6+.
+## Add the dependency
+In a Maven project, add this to dependencies.
+```xml title="pom.xml"
+<dependency>
+    <groupId>tech.smartboot.feat</groupId>
+    <artifactId>feat-core</artifactId>
+    <version>2.5.0</version>
+</dependency>
+```
+## Start the server
+Create src/main/java/HelloFeat.java.
+```java title="HelloFeat.java"
+import tech.smartboot.feat.Feat;
+
+public class HelloFeat {
+    public static void main(String[] args) {
+        Feat.httpServer().listen();
+    }
+}
+```
+Run HelloFeat.main() and request the default server.
+```sh
+curl -fsS http://localhost:8080/
+```
+Expect Hello Feat on port 8080.
+## Custom response
+Create HelloWorld.java. This second service listens on 8081, so both examples can run simultaneously.
+```java title="HelloWorld.java"
+import tech.smartboot.feat.Feat;
+
+public class HelloWorld {
+    public static void main(String[] args) {
+        Feat.httpServer()
+            .httpHandler(request -> request.getResponse().write("Hello World"))
+            .listen(8081);
+    }
+}
+```
+```sh
+curl -fsS http://localhost:8081/
+```
+Expect Hello World. To learn routing, stop HelloFeat and start [RouterQuickStart](/feat/en/server/router/). For the [client example](/feat/en/client/), keep HelloFeat running on 8080. See [ServerOptions](/feat/en/server/serveroptions/) for ports and [HTTPS](/feat/en/server/https/) or [protocol upgrades](/feat/en/server/upgrade/) for additional protocols.

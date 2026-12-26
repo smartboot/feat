@@ -1,0 +1,37 @@
+---
+title: "Static resource serving"
+description: "Serve disk or classpath files and verify caching and safe path resolution."
+---
+
+Use HttpStaticResourceHandler for disk files or classpath resources. Keep files intended for public access separate. From the working directory:
+```sh
+mkdir -p static/docs
+printf 'Home' > static/index.html
+printf 'Docs' > static/docs/index.html
+```
+```java title="StaticServer.java"
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.server.handler.HttpStaticResourceHandler;
+
+public class StaticServer {
+    public static void main(String[] args) {
+        String root = args.length == 0 ? "./static" : args[0];
+        Feat.httpServer()
+                .httpHandler(new HttpStaticResourceHandler(opt -> opt.baseDir(root)))
+                .listen(8080);
+    }
+}
+```
+```sh
+curl -i http://localhost:8080/
+curl -i http://localhost:8080/docs/
+```
+Expect the root index and directory index where present. Directory listings require explicit opt-in; do not expose private folders or sensitive files.
+
+For classpath resources configure the classpath location rather than a disk path. For cache validation:
+```bash
+url=http://localhost:8080/docs/
+modified=$(curl -fsS -D - -o /dev/null "$url" | tr -d '\r' | grep -i '^Last-Modified:' | cut -d' ' -f2-)
+curl -i -H "If-Modified-Since: $modified" "$url"
+```
+A matching conditional request can return 304. Disk canonical path checks reject paths outside the base; decoded traversal segments are also rejected. This applies to the built-in static handler, not arbitrary custom download handlers. Cloud's [static locations](/feat/en/cloud/options/) are configured through CloudOptions. Classpath gzip negotiation is covered in [performance](/feat/en/practices/performance/).

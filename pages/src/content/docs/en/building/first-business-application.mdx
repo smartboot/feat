@@ -1,0 +1,198 @@
+---
+title: "Your first business application"
+description: "Implement a task-management API with a controller, service and in-memory store."
+prev:
+  label: "Feat Cloud quick start"
+  link: /feat/en/cloud/
+next:
+  label: "MyBatis persistence and transactions"
+  link: /feat/en/cloud/mybatis/
+---
+
+Keep the Bootstrap and POM from [Cloud quick start](/feat/en/cloud/). Add these files under src/main/java/com/example/tasks/. The model has a no-argument constructor and accessors for JSON binding.
+
+## Model
+```java title="model/Task.java"
+package com.example.tasks.model;
+
+public class Task {
+    private String id;
+    private String title;
+    private boolean completed;
+
+    public Task() {
+    }
+
+    public Task(String id, String title, boolean completed) {
+        this.id = id;
+        this.title = title;
+        this.completed = completed;
+    }
+
+    public String getId() {
+        return id;
+    }
+
+    public void setId(String id) {
+        this.id = id;
+    }
+
+    public String getTitle() {
+        return title;
+    }
+
+    public void setTitle(String title) {
+        this.title = title;
+    }
+
+    public boolean isCompleted() {
+        return completed;
+    }
+
+    public void setCompleted(boolean completed) {
+        this.completed = completed;
+    }
+}
+```
+## Service
+Register the service as a bean. ConcurrentHashMap and AtomicLong support individual in-memory operations; they do not provide multi-step transactions.
+```java title="service/TaskService.java"
+package com.example.tasks.service;
+
+import tech.smartboot.feat.cloud.annotation.Bean;
+import com.example.tasks.model.Task;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
+
+@Bean
+public class TaskService {
+    private final Map<String, Task> tasks = new ConcurrentHashMap<>();
+    private final AtomicLong sequence = new AtomicLong();
+
+    public List<Task> findAll() {
+        return new ArrayList<>(tasks.values());
+    }
+
+    public Task findById(String id) {
+        return tasks.get(id);
+    }
+
+    public Task create(String title) {
+        String id = String.valueOf(sequence.incrementAndGet());
+        Task task = new Task(id, title, false);
+        tasks.put(id, task);
+        return task;
+    }
+
+    public Task update(String id, String title, boolean completed) {
+        return tasks.computeIfPresent(id, (key, current) ->
+                new Task(id, title, completed));
+    }
+
+    public boolean delete(String id) {
+        return tasks.remove(id) != null;
+    }
+}
+```
+## Controller
+The field name taskService identifies the bean; the matching setter allows generated injection. Bind a path ID with @PathParam and accept the JSON body as a Task object. A PUT replaces the title and completion state; it is not a partial PATCH.
+```java title="controller/TaskController.java"
+package com.example.tasks.controller;
+
+import com.example.tasks.model.Task;
+import com.example.tasks.service.TaskService;
+import tech.smartboot.feat.cloud.RestResult;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.PathParam;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+import tech.smartboot.feat.cloud.annotation.RequestMethod;
+
+import java.util.List;
+
+@Controller
+public class TaskController {
+    @Autowired
+    private TaskService taskService;
+
+    public void setTaskService(TaskService taskService) {
+        this.taskService = taskService;
+    }
+
+    @RequestMapping(value = "/tasks", method = RequestMethod.GET)
+    public RestResult<List<Task>> findAll() {
+        return RestResult.ok(taskService.findAll());
+    }
+
+    @RequestMapping(value = "/tasks/:id", method = RequestMethod.GET)
+    public RestResult<Task> findById(@PathParam("id") String id) {
+        Task task = taskService.findById(id);
+        return task == null
+                ? RestResult.fail("Task not found")
+                : RestResult.ok(task);
+    }
+
+    @RequestMapping(value = "/tasks", method = RequestMethod.POST)
+    public RestResult<Task> create(Task task) {
+        if (task == null || task.getTitle() == null || task.getTitle().trim().isEmpty()) {
+            return RestResult.fail("title is required");
+        }
+        return RestResult.ok(taskService.create(task.getTitle().trim()));
+    }
+
+    @RequestMapping(value = "/tasks/:id", method = RequestMethod.PUT)
+    public RestResult<Task> update(@PathParam("id") String id, Task task) {
+        if (task == null || task.getTitle() == null || task.getTitle().trim().isEmpty()) {
+            return RestResult.fail("title is required");
+        }
+        Task updated = taskService.update(id, task.getTitle().trim(), task.isCompleted());
+        return updated == null
+                ? RestResult.fail("Task not found")
+                : RestResult.ok(updated);
+    }
+
+    @RequestMapping(value = "/tasks/:id", method = RequestMethod.DELETE)
+    public RestResult<String> delete(@PathParam("id") String id) {
+        return taskService.delete(id)
+                ? RestResult.ok("Task deleted")
+                : RestResult.fail("Task not found");
+    }
+}
+```
+## Run and verify
+Stop the previous process, then rebuild.
+```bash
+mvn clean compile exec:exec
+```
+Create a task and copy data.id. Expect success=true and completed=false.
+```bash
+curl -i -X POST http://localhost:8080/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"学习 Feat Cloud"}'
+```
+Replace the task ID placeholder in the following commands with that returned ID. Verify the new title and completion status; after deletion, read again and expect success=false.
+```bash
+TASK_ID="替换为返回的 ID"
+curl http://localhost:8080/tasks
+curl "http://localhost:8080/tasks/$TASK_ID"
+curl -i -X PUT "http://localhost:8080/tasks/$TASK_ID" \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"完成 Feat Cloud 入门","completed":true}'
+curl -i -X DELETE "http://localhost:8080/tasks/$TASK_ID"
+curl -i "http://localhost:8080/tasks/$TASK_ID"
+```
+HTTP 200 does not guarantee business success. Check the JSON result. Test unknown IDs and blank titles as well.
+```bash
+# 确认 999 不存在后查询，应得到业务失败结果
+curl -i http://localhost:8080/tasks/999
+
+# 标题为空，应得到参数校验失败结果
+curl -i -X POST http://localhost:8080/tasks \
+  -H 'Content-Type: application/json' \
+  -d '{"title":"   "}'
+```
+Updating an unknown ID does not create a record. The example is intentionally in-memory and does not authenticate users. Data is lost when the process stops. Next, [replace the store with MyBatis](/feat/en/cloud/mybatis/), or use the [two-user application](/feat/en/building/task-app/) for authorization.

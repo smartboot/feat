@@ -1,0 +1,28 @@
+---
+title: "AOT and application lifecycle"
+description: "Trace generated CloudService implementations and runtime wiring."
+---
+
+After changing controller, bean or compile-time configuration, rebuild and inspect the artifacts:
+```bash
+mvn clean compile
+find target/generated-sources/annotations -name '*CloudService*.java'
+cat target/classes/META-INF/services/tech.smartboot.feat.cloud.CloudService
+```
+If generated classes are missing, check starter and annotation processing. If routes disappear only in a fat JAR, check the merged SPI file. If a route returns 404, examine method, path and active profile. If injection fails, inspect registered bean names and setters.
+
+## What is generated?
+feat-cloud-starter introduces feat-cloud-aot; FeatAnnotationProcessor emits CloudService implementations and a service manifest. Generated code handles object creation, wiring, routes, binding, serialization, and some database/configuration setup.
+
+## Startup order
+ApplicationContext loads services using ServiceLoader, running each phase across all services before the next.
+
+| Phase | Task |
+|---|---|
+| loadBean | Construct class-level beans, set config |
+| loadMethodBean | Invoke factories and register results |
+| autowired | Inject fields by name |
+| postConstruct | Initialize with injected dependencies |
+| router | Register HTTP routes |
+
+Factory methods run before fields are injected. Use method parameters for dependencies. Shutdown invokes generated @PreDestroy logic. Generated Java runs on a normal JVM; native builds additionally require GraalVM and potentially reflection, resources, JNI or proxy configuration. See [AOT experiment](/feat/en/architecture/aot/) and [deployment](/feat/en/cloud/deployment/).

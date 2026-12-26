@@ -1,0 +1,136 @@
+---
+title: "Beans and dependency injection"
+description: "Register objects and understand name matching, setters, configuration and lifecycle."
+---
+
+| Goal | Rule |
+|---|---|
+| Register a class | @Bean: default name is lowercased class initial; explicit name allowed |
+| Inject a dependency | @Autowired on field, lookup by field name; use matching setter, otherwise reflective field write |
+| Inject configuration | @Value on field, matching setter required when assignment is generated |
+| Register factory result | @Bean on method, method name is bean name, parameters resolved by name |
+
+Add both classes to the quick start project in the same package.
+```java title="UserService.java"
+package com.example.profiles;
+
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean
+public class UserService {
+
+    public String findDisplayName(String username) {
+        return "User " + username;
+    }
+}
+```
+```java title="ProfileController.java"
+package com.example.profiles;
+
+import tech.smartboot.feat.cloud.RestResult;
+import tech.smartboot.feat.cloud.annotation.Autowired;
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.PathParam;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+
+@Controller("profiles")
+public class ProfileController {
+
+    @Autowired
+    private UserService userService;
+
+    // 推荐提供同名、同类型的 setter，让编译期生成代码直接完成注入
+    public void setUserService(UserService userService) {
+        this.userService = userService;
+    }
+
+    @RequestMapping("/:username")
+    public RestResult<String> getName(@PathParam("username") String username) {
+        return RestResult.ok(userService.findDisplayName(username));
+    }
+}
+```
+Rebuild and request /profiles/alice. Expect data=User alice. If lookup fails, check registration name, field name and setter type. Renaming the field to service requires registering the bean under that name and adapting the setter.
+
+## Configuration injection
+Use placeholder syntax and the merged YAML for the selected Profile.
+```yaml title="feat.yml"
+app:
+  name: demo
+  max-users: 100
+```
+```java title="AppConfig.java"
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.annotation.Value;
+
+@Bean
+public class AppConfig {
+
+    @Value("${app.name}")
+    private String appName;
+
+    @Value("${app.max-users:50}")
+    private int maxUsers;
+
+    public String getAppName() {
+        return appName;
+    }
+
+    public void setAppName(String appName) {
+        this.appName = appName;
+    }
+
+    public int getMaxUsers() {
+        return maxUsers;
+    }
+
+    public void setMaxUsers(int maxUsers) {
+        this.maxUsers = maxUsers;
+    }
+}
+```
+A nonempty path without placeholder syntax is rejected by AOT. Supported field types: String, int, boolean, Boolean, int[] and List of Integer, String[] and List of String. Missing configuration with no default skips assignment and setter check, preserving the field initializer. See [runtime configuration](/feat/en/cloud/options/).
+
+## Lifecycle
+Order: class beans → factory methods → field injection → initialization → routes. Dependencies are not available in constructors. Use @PostConstruct and @PreDestroy for resources.
+```java title="ClientHolder.java"
+import tech.smartboot.feat.cloud.annotation.Bean;
+import tech.smartboot.feat.cloud.annotation.PostConstruct;
+import tech.smartboot.feat.cloud.annotation.PreDestroy;
+
+@Bean
+public class ClientHolder {
+
+    @PostConstruct
+    public void init() {
+        // 建立连接或检查必要资源
+    }
+
+    @PreDestroy
+    public void close() {
+        // 释放连接、线程池或文件句柄
+    }
+}
+```
+Order can resolve startup dependencies; do not use it to implement business workflow.
+```java title="DataSourceHolder.java"
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean(value = "dataSource", order = -10)
+public class DataSourceHolder {
+}
+```
+Factory methods register returned objects under the method name, not their @Bean value. The following example assumes an existing PaymentClient class.
+```java title="ClientFactory.java"
+import tech.smartboot.feat.cloud.annotation.Bean;
+
+@Bean
+public class ClientFactory {
+
+    @Bean
+    public PaymentClient paymentClient() {
+        return new PaymentClient("https://api.example.com");
+    }
+}
+```
+Factory parameters resolve by name. Returned objects do not automatically receive their own field injection or generated lifecycle callbacks. For managed lifecycle, use a class bean; for externally prepared objects, use CloudOptions.registerBean. See [AOT](/feat/en/cloud/runtime/).

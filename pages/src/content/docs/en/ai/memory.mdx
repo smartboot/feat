@@ -1,0 +1,85 @@
+---
+title: "Agent memory"
+description: "Verify storage, retrieval, session isolation and persistence boundaries."
+prev:
+  label: "Agents and tool calls"
+  link: /feat/en/ai/agent/
+---
+
+Use message history for ordinary multi-turn chat. For retrieval across runs use Memory.
+## Local memory, no model required
+```java title="MemoryApiDemo.java"
+import tech.smartboot.feat.ai.agent.memory.Memory;
+import tech.smartboot.feat.ai.agent.memory.MemoryMessage;
+
+public class MemoryApiDemo {
+    public static void main(String[] args) {
+        Memory memory = Memory.inMemory(o -> o.maxMessages(50));
+        String session = "demo-42";
+        memory.add(MemoryMessage.ofUser("我喜欢简短回答").sessionId(session));
+        System.out.println(memory.getRecent(5).size());
+        memory.clear(session);
+        System.out.println(memory.size());
+    }
+}
+```
+Expect 1 then 0. **InMemoryMemory is for single-user verification**: search and getRecent traverse all sessions despite storing by session ID. Do not share one instance across users. JVM restart loses records.
+## Connect to an agent
+```java title="MemoryDemo.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.agent.FeatAgent;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+public class MemoryDemo {
+    public static void main(String[] args) throws Exception {
+        FeatAgent agent = FeatAI.agent(opts -> {
+            opts.chatOptions().model(System.getenv("DEMO_MODEL"));
+            opts.memory(o -> o.maxMessages(100));
+            opts.sessionId("demo-42");
+            opts.memoryTopK(5);
+        });
+        try {
+            agent.execute("记住任务编号是 42").get(120, TimeUnit.SECONDS);
+            System.out.println(agent.execute("任务编号是多少？")
+                    .get(120, TimeUnit.SECONDS));
+        } catch (TimeoutException e) {
+            agent.cancel();
+            throw e;
+        }
+    }
+}
+```
+This asks the agent to remember task #42 and retrieve it. Actual model answers are probabilistic; use the direct memory test as evidence. maxMessages limits records per in-memory session; memoryTopK limits Agent retrieval; defaultTopK applies to search(query), and getRecent(limit) reads the local cache in vector implementation.
+
+| Option | Default | Behavior |
+|---|---|---|
+| similarityThreshold | 0.5 | minimum similarity |
+| sessionIsolation | true | VectorMemory filters only with sessionId; in-memory search currently does not apply it |
+| enableDeduplication | false | merge high-similarity content (0.95) |
+| importanceThreshold | 0.0 | minimum importance |
+| includeThoughts | false | include agent thoughts in memory |
+
+## Vector memory
+Measure [embedding dimension](/feat/en/ai/embedding/) first. Pass a configured VectorStore that supports sessionId filtering, the same embedding model and a nonempty session ID. Use matching opts.sessionId and opts.memory.
+```java title="VectorConfig.java"
+import tech.smartboot.feat.ai.agent.memory.Memory;
+import tech.smartboot.feat.ai.embedding.EmbeddingModel;
+import tech.smartboot.feat.ai.vector.VectorStore;
+
+public class VectorConfig {
+    public static Memory create(VectorStore store, EmbeddingModel model, String session) {
+        if (session == null || session.trim().isEmpty()) {
+            throw new IllegalArgumentException("session is required");
+        }
+        int dimension = model.embed("dimension probe").length;
+        return Memory.vector(o -> o.vectorStore(store)
+                .embeddingModel(model)
+                .vectorDimension(dimension)
+                .sessionId(session));
+    }
+}
+```
+ChromaVectorStore requires collectionName; its current similaritySearch(SearchRequest) returns an empty list and delete(Expression) is unimplemented. It cannot prove full retrieval or per-session deletion.
+
+Verify A and B with different markers, querying A from a new instance and confirming B is absent. After clear("A"), verify external records directly; vector deletion can log and suppress errors. No-argument clear removes all in-memory sessions but only vector local cache. Establish retention and deletion policy before storing real interactions.

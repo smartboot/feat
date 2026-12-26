@@ -1,0 +1,24 @@
+---
+title: "Introduction to Feat"
+description: "Choose a Feat module and get to the first working result."
+---
+
+Feat is a Java development toolkit. Start with a running example rather than reading every chapter.
+
+| Goal | Start here | Success criterion |
+|---|---|---|
+| Build a business API | [Cloud quick start](/feat/en/cloud/) | GET /hello returns hello Feat Cloud |
+| Serve HTTP directly | [Core server](/feat/en/server/) | GET / returns Hello Feat |
+| Call an HTTP service | [Core client](/feat/en/client/) | Print the response body |
+| Use a language model | [Feat AI](/feat/en/ai/) | Receive a non-empty response |
+| Develop with an AI assistant | [AI coding guide](/feat/en/building/ai-coding-guide/) | Build and test real endpoints |
+
+## Why Cloud?
+Cloud generates route registration and bean wiring at compile time instead of scanning annotations at runtime. Rebuild after changing annotations or build-time configuration. See [generated services](/feat/en/cloud/runtime/) if a route is missing.
+
+For a realistic evaluation, run the [two-user task application](/feat/en/building/task-app/), which tests authentication, isolation and persistence across restarts. Compare your own workload, not just a microbenchmark.
+
+## Modules and licensing
+Cloud depends on AI, AI depends on Core, and Core uses smart-socket. Ordinary Cloud HTTP endpoints do not require model configuration. Core and AI use Apache 2.0. Enterprise use of Cloud requires a Feat Cloud License obtained through sponsorship; see [licensing](/feat/en/sponsors/).
+
+Follow the [business application path](/feat/en/building/) or the [architecture](/feat/en/architecture/overview/). Migrating from Spring? Check [migration](/feat/en/practices/from-spring/) and [selection criteria](/feat/en/architecture/selection/).

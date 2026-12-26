@@ -1,0 +1,38 @@
+---
+title: "Production architecture and operations"
+description: "Plan state sharing, resource budgets, health checks and rollback."
+prev:
+  label: "Package and deploy Feat Cloud"
+  link: /feat/en/cloud/deployment/
+---
+
+Start with one instance, then test two direct instances; successful sticky routing is not proof of shared state.
+
+## Deployment architecture
+```mermaid
+flowchart TD
+    P["Ingress proxy and load balancer"] --> A["Cloud instance A"]
+    P --> B["Cloud instance B"]
+    A --> D["Application database"]
+    B --> D
+    A --> R["Shared Redis (optional)"]
+    B --> R
+```
+The proxy distributes requests; durable records belong in a database, Redis may hold session or cache data. Provide separate availability and recovery plans for these dependencies.
+
+| State | Cross-instance verification |
+|---|---|
+| Session | Log in on A; request B with same cookie; logout A |
+| Token | Issue on A, validate and revoke on B |
+| Cache | Warm B, update on A, re-read B |
+| Files | Upload A and read from B with same permissions |
+
+Session storage configuration does not implement shared custom tokens. Separate environment keys. For database connection budgeting, include peak rolling-deployment replicas: 4 normal plus 2 surge, each pool 20, consumes up to 120 connections. Leave capacity for migration, administration and failover. Use manual SqlSession for multi-step atomic operations; verify rollback and expand/contract schema changes.
+
+## Configuration, security and health
+Profile values are compiled; activate a built profile at runtime and inject only supported external values. Redis address is literal at compile time. Do not bake secrets into images. Restrict trusted proxies and rewrite forwarded headers; PROXY protocol is not X-Forwarded-For. Align upload, header and timeout limits at edge and app.
+
+Liveness (e.g. /api/health) checks process; readiness (e.g. /api/health/ready) may check database health with a deadline. These are example application endpoints, not built-in metrics. Disable raw debug output in production. Collect latency percentiles, throughput, errors, pool waits, Redis timeouts and cache hits; validate request ID correlation.
+
+## Rollout and recovery
+Record image/config/schema version and error/latency baseline. Canary and verify login, reads/writes, logout and cross-node state. Simulate dependency failure and recovery. Halt rollout on agreed threshold and restore compatible versions; code rollback does not undo writes. Enterprise Cloud license requirements are explained in [licensing](/feat/en/sponsors/).

@@ -1,0 +1,128 @@
+---
+title: "Agent Harness (incubating)"
+description: "Use explicit orchestration, budgets, tool governance and mechanical result validation."
+---
+
+This is a 2.5.0 incubating feature, not a stable API across releases. Check AgentHarness, HarnessOptions and support types in your dependency. Use FeatAgent for simple ReAct questions; Harness owns model steps, tool governance, context and events rather than inheriting AgentOptions or vector memory.
+
+| Component | Responsibility |
+|---|---|
+| AgentLoop | Select next structured step (NativeToolCallLoop uses native tool calls) |
+| ToolRuntime | Execute tools, timeout, truncate output |
+| ToolSpec | Describe schema, effect, approvals and execution limits |
+| ToolPolicy | Allow, deny or require approval |
+| ApprovalGate | Asynchronous approval |
+| ContextEngine | Select/compress model input |
+| SessionStore | Append/read events |
+| Verifier | Mechanically validate final answer |
+
+## Minimal read-only harness
+Configure matching model and key (example uses DeepSeek). Replace the placeholder with your key provided securely.
+~~~shell
+export DEEPSEEK_API_KEY=你的_API_Key
+~~~
+~~~java
+import com.alibaba.fastjson2.JSONObject;
+import tech.smartboot.feat.ai.agent.AgentTool;
+import tech.smartboot.feat.ai.agent.harness.AgentHarness;
+import tech.smartboot.feat.ai.agent.harness.HarnessOptions;
+import tech.smartboot.feat.ai.agent.harness.HarnessRequest;
+import tech.smartboot.feat.ai.agent.harness.HarnessResult;
+import tech.smartboot.feat.ai.agent.harness.ToolSpec;
+import tech.smartboot.feat.ai.agent.harness.support.NativeToolCallLoop;
+import tech.smartboot.feat.ai.agent.harness.support.SimpleToolRuntime;
+
+import java.util.concurrent.CompletableFuture;
+
+public class AgentHarnessDemo {
+    public static void main(String[] args) throws Exception {
+        String apiKey = System.getenv("DEEPSEEK_API_KEY");
+        if (apiKey == null || apiKey.isEmpty()) {
+            throw new IllegalStateException("请配置 DEEPSEEK_API_KEY");
+        }
+
+        AgentTool tool = new ProjectInfoTool();
+
+        ToolSpec spec = ToolSpec.builder(tool.getName())
+                .description(tool.getDescription())
+                .parametersSchema(tool.getParametersSchema())
+                .effect(ToolSpec.Effect.READ)
+                .timeoutMillis(5_000)
+                .maxOutputChars(2_000)
+                .build();
+
+        AgentHarness harness = new AgentHarness(new HarnessOptions()
+                .loop(new NativeToolCallLoop(chat -> chat
+                        .baseUrl("https://api.deepseek.com")
+                        .apiKey(apiKey)
+                        .model("deepseek-chat")))
+                .toolRuntime(SimpleToolRuntime.builder()
+                        .register(tool, spec)
+                        .build())
+                .systemPrompt("你是项目助手。需要项目资料时调用工具，不要编造工具未返回的信息。")
+                .maxSteps(8)
+                .maxToolCalls(8)
+                .maxTokens(30_000)
+                .maxMillis(120_000));
+
+        HarnessResult result = harness.runAsync(
+                HarnessRequest.of("project-demo-001", "请介绍一下这个项目，并说明它适合什么场景")
+        ).get();
+
+        System.out.println("执行状态：" + result.getStatus());
+        System.out.println("执行步数：" + result.getSteps());
+        System.out.println("工具调用：" + result.getToolCalls());
+        System.out.println("最终答案：");
+        System.out.println(result.getAnswer());
+    }
+
+    private static class ProjectInfoTool implements AgentTool {
+        @Override
+        public CompletableFuture<String> execute(JSONObject parameters) {
+            return CompletableFuture.completedFuture(
+                    "Feat 是一个高性能 Java Web 框架，提供 HTTP 服务端、HTTP 客户端，"
+                    + "并通过 Feat AI 和 Feat Cloud 支持 AI 应用与企业级业务开发。"
+            );
+        }
+
+        @Override
+        public String getName() {
+            return "get_project_info";
+        }
+
+        @Override
+        public String getDescription() {
+            return "读取 Feat 项目的简介和主要能力";
+        }
+
+        @Override
+        public String getParametersSchema() {
+            return "{\"type\":\"object\",\"properties\":{}}";
+        }
+    }
+}
+~~~
+The harness loops model → policy → approval if necessary → runtime → record result → next step, and can verify the final answer. Tool choice is model-dependent; check event history.
+## Declare effects and approval
+~~~java
+ToolSpec spec = ToolSpec.builder("write_file")
+        .description("将文本写入指定文件")
+        .parametersSchema(schema)
+        .effect(ToolSpec.Effect.WRITE)
+        .approval(ToolSpec.Approval.ALWAYS)
+        .timeoutMillis(5_000)
+        .maxOutputChars(2_000)
+        .build();
+~~~
+Effects: READ, NETWORK, WRITE, EXEC. Default effect READ is not appropriate for a writing tool. Default ToolPolicy allows READ/NETWORK (add network allowlists and isolation), requires approval for WRITE/EXEC and denies built-in dangerous patterns. Default ApprovalGate.DENY_ALL rejects actions requiring approval. Provide an asynchronous gate; policy strings do not replace filesystem, network or execution isolation.
+
+## Budgets and result
+Default maxSteps=40, maxToolCalls=60, maxTokens=200000, maxMillis=600000. Limits are per run, checked at step boundaries, not hard interrupts. Missing provider usage counts as zero. run blocks; prefer runAsync in Web handling. Statuses: SUCCESS, MAX_STEPS, BUDGET_EXCEEDED, CANCELLED, DENIED, UNVERIFIED, ERROR. Do not equate SUCCESS with external verification.
+
+StablePrefixContextEngine compresses model input near 0.7 of the configured default 128000-token window; raw event history remains separate. Choose appropriate model context size.
+
+## Events, cancellation, recovery
+Each run needs sessionId; default InMemorySessionStore loses events at restart. Provide durable SessionStore for cross-process recovery. cancel(sessionId) applies at next step boundary; running tools need own cancellation/timeouts. resumeAsync is best effort; native tool-call pairings are not fully restored. isResumable is true for MAX_STEPS, BUDGET_EXCEEDED, CANCELLED and DENIED, not UNVERIFIED/ERROR. NativeToolCallLoop handles only first tool call per round; runtime timeout does not forcibly kill tools.
+
+## Verification
+Implement Verifier to check process exit, artifact/content or external state. Failure feedback allows up to two verification attempts by default, then UNVERIFIED. Verifier exceptions become SKIP, so handle dependencies explicitly. Default Verifier.NONE does no external validation; isVerified without a verifier means no pending check, not proven correctness. Enforce least privilege and real isolation for side effects.

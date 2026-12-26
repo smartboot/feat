@@ -1,0 +1,100 @@
+---
+title: "Protocol upgrades"
+description: "Serve WebSocket and SSE on one port and configure TLS/ALPN for HTTP/2."
+---
+
+WebSocket supports bidirectional messages; SSE delivers server-to-client events over HTTP. Choose based on the interaction pattern. Use HTTP/2 for multiplexed requests only when the client and TLS negotiation support it.
+## Local WebSocket and SSE server
+```java title="RealtimeServer.java"
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.core.common.HeaderValue;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.common.HttpStatus;
+import tech.smartboot.feat.core.server.WebSocketRequest;
+import tech.smartboot.feat.core.server.WebSocketResponse;
+import tech.smartboot.feat.core.server.upgrade.sse.SSEUpgrade;
+import tech.smartboot.feat.core.server.upgrade.sse.SseEmitter;
+import tech.smartboot.feat.core.server.upgrade.websocket.WebSocketUpgrade;
+import java.io.IOException;
+
+public class RealtimeServer {
+    public static void main(String[] args) {
+        Feat.httpServer(options -> options.host("127.0.0.1")).httpHandler(req -> {
+            switch (req.getRequestURI()) {
+                case "/health":
+                    req.getResponse().write("OK");
+                    break;
+                case "/chat":
+                    if (!HeaderValue.Upgrade.WEBSOCKET.equalsIgnoreCase(req.getHeader(HeaderName.UPGRADE))
+                            || req.getHeader(HeaderName.Sec_WebSocket_Key) == null) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    req.upgrade(new WebSocketUpgrade() {
+                        @Override
+                        public void handleTextMessage(WebSocketRequest request,
+                                WebSocketResponse response, String text) {
+                            response.sendTextMessage("Echo: " + text);
+                        }
+                    });
+                    break;
+                case "/events":
+                    req.upgrade(new SSEUpgrade() {
+                        @Override
+                        public void onOpen(SseEmitter emitter) throws IOException {
+                            emitter.send(SseEmitter.event().name("ready").id("1").data("OK"));
+                            emitter.send(SseEmitter.event().name("progress").id("2").data("50%"));
+                            emitter.complete();
+                        }
+                    });
+                    break;
+                default:
+                    req.getResponse().setHttpStatus(HttpStatus.NOT_FOUND);
+            }
+        }).listen(8080);
+    }
+}
+```
+```sh
+curl -i http://127.0.0.1:8080/health
+curl -iN http://127.0.0.1:8080/events
+```
+Health responds normally. Use the [WebSocket client](/feat/en/client/ws_client/) to test echo, and [SSE client](/feat/en/client/sse_client/) to test events. WebSocketUpgrade(60000) is an idle timeout in milliseconds, not a frame limit; default 120000. For ongoing SSE, retain its emitter, clean up subscriptions and scheduled work on disconnection or write failure.
+## HTTP/2
+Use the certificate setup from [HTTPS](/feat/en/server/https/), then add imports and replace server setup:
+```java
+import java.io.IOException;
+import tech.smartboot.feat.core.common.HttpProtocol;
+import tech.smartboot.feat.core.server.HttpRequest;
+import tech.smartboot.feat.core.server.upgrade.http2.Http2Upgrade;
+import javax.net.ssl.SSLEngine;
+import javax.net.ssl.SSLParameters;
+import java.util.function.Consumer;
+```
+```java
+SslPlugin plugin = new SslPlugin(factory, (Consumer<SSLEngine>) engine -> {
+    SSLParameters params = engine.getSSLParameters();
+    params.setApplicationProtocols(new String[]{"h2", "http/1.1"});
+    engine.setSSLParameters(params);
+    HttpRequest.SSL_ENGINE_THREAD_LOCAL.set(engine);
+});
+
+Feat.httpServer(options -> options.host("127.0.0.1").addPlugin(plugin))
+        .httpHandler(req -> {
+            if (req.getProtocol() == HttpProtocol.HTTP_2) {
+                req.upgrade(new Http2Upgrade() {
+                    @Override
+                    public void handle(HttpRequest stream) throws IOException {
+                        stream.getResponse().write("Hello HTTP/2");
+                    }
+                });
+            } else {
+                req.getResponse().write("Hello HTTP/1.1");
+            }
+        }).listen(8443);
+```
+```sh
+curl --http2 -i --cacert localhost.pem https://127.0.0.1:8443/
+curl --http1.1 -i --cacert localhost.pem https://127.0.0.1:8443/
+```
+Check the HTTP protocol returned by curl and ALPN negotiation. Current Http2Upgrade handles and closes a stream after the handler returns; do not copy delayed HTTP/1.x response handling blindly. Check newPushBuilder for null before use.

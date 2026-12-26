@@ -1,0 +1,63 @@
+---
+title: "Cloud annotation reference"
+description: "Find annotation packages, targets and required/default members."
+---
+
+Select annotation package carefully. TYPE, METHOD, FIELD, PARAMETER and ANNOTATION_TYPE are Java targets; supported AOT use may be narrower. A member without default must be provided.
+
+| Goal | Rule |
+|---|---|
+| [HTTP](/feat/en/cloud/http/) | Controller on class, RequestMapping on method |
+| [Dependency injection](/feat/en/cloud/bean/) | Autowired field matched by name |
+| [Config](/feat/en/cloud/options/) | Value with placeholder, matching setter |
+| [Interception](/feat/en/cloud/interceptor/) | Interceptors or InterceptorBinding |
+| [MCP](/feat/en/cloud/mcp/) | annotation.mcp.Param (not HTTP or MyBatis Param) |
+
+Declarations are generated from master when building the site. Verify release version and dependencies first.
+{/* generated:start */}
+
+## Release [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) and master
+
+The extracted declarations and configuration keys match.
+
+The following describes master. Differences are shown separately and cover only listed declarations, not method behavior or binary compatibility.
+
+## Application and HTTP
+
+`tech.smartboot.feat.cloud.annotation`
+
+| Annotation and source | Target | Members and defaults |
+|---|---|---|
+| [@Autowired](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Autowired.java) | `FIELD` | None |
+| [@Bean](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Bean.java) | `TYPE, METHOD` | `String value() default ""` · `int order() default Byte.MAX_VALUE` |
+| [@Controller](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Controller.java) | `TYPE` | `String value() default ""` · `boolean gzip() default false` · `int gzipThreshold() default 256` |
+| [@InterceptorMapping](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/InterceptorMapping.java) | `METHOD` | `String[] value() default ""` |
+| [@Param](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Param.java) | `PARAMETER` | `String value() default ""` |
+| [@PathParam](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/PathParam.java) | `PARAMETER` | `String value()` |
+| [@PostConstruct](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/PostConstruct.java) | `METHOD` | None |
+| [@PreDestroy](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/PreDestroy.java) | `METHOD` | None |
+| [@RequestMapping](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/RequestMapping.java) | `METHOD` | `String value() default ""` · `RequestMethod[] method() default {}` |
+| [@Value](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/Value.java) | `FIELD` | `String value() default ""` |
+
+## Method interception
+
+`tech.smartboot.feat.cloud.annotation.interceptor`
+
+| Annotation and source | Target | Members and defaults |
+|---|---|---|
+| [@InterceptorBinding](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/interceptor/InterceptorBinding.java) | `ANNOTATION_TYPE` | `Class<? extends MethodInterceptor> value()` |
+| [@Interceptors](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/interceptor/Interceptors.java) | `TYPE, METHOD` | `Class<?>[] value()` |
+
+## MCP
+
+`tech.smartboot.feat.cloud.annotation.mcp`
+
+| Annotation and source | Target | Members and defaults |
+|---|---|---|
+| [@McpEndpoint](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/McpEndpoint.java) | `TYPE` | `String name() default "feat-mcp-server"` · `String title() default "Feat MCP Server"` · `String version() default Feat.VERSION` · `String streamableEndpoint()` · `boolean resourceEnable() default true` · `boolean toolEnable() default true` · `boolean promptsEnable() default true` · `boolean loggingEnable() default true` |
+| [@Param](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Param.java) | `PARAMETER` | `boolean required()` · `String description() default ""` |
+| [@Prompt](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Prompt.java) | `METHOD` | `String name()` · `String description() default ""` · `PromptType type()` · `RoleEnum role() default RoleEnum.User` · `String mimeType() default ""` |
+| [@Resource](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Resource.java) | `METHOD` | `String uri()` · `String name()` · `String description() default ""` · `boolean isText() default true` · `String mimeType() default ""` |
+| [@Tool](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/annotation/mcp/Tool.java) | `METHOD` | `String name() default ""` · `String description() default ""` |
+
+{/* generated:end */}

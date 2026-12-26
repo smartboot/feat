@@ -1,0 +1,202 @@
+---
+title: "HTTP controllers, request binding and responses"
+description: "Map routes, bind request parameters, serialize results and use runtime context."
+---
+
+Add UserController.java to the [quick start](/feat/en/cloud/) project.
+```java title="UserController.java"
+package com.example.controller;
+
+import tech.smartboot.feat.cloud.annotation.Controller;
+import tech.smartboot.feat.cloud.annotation.Param;
+import tech.smartboot.feat.cloud.annotation.PathParam;
+import tech.smartboot.feat.cloud.annotation.RequestMapping;
+import tech.smartboot.feat.cloud.annotation.RequestMethod;
+
+@Controller("users")
+public class UserController {
+    @RequestMapping(value = "/search", method = RequestMethod.GET)
+    public String search(@Param("keyword") String keyword, @Param("page") Integer page) {
+        return keyword + " page=" + (page == null ? 1 : page);
+    }
+
+    @RequestMapping(value = "/id/:userId", method = RequestMethod.GET)
+    public String detail(@PathParam("userId") String id) {
+        return "id=" + id;
+    }
+
+    @RequestMapping(value = "/name", method = RequestMethod.POST)
+    public String name(@Param("username") String username) {
+        return "name=" + username;
+    }
+}
+```
+Rebuild with mvn clean compile exec:exec; verify the endpoints.
+```bash
+base=http://localhost:8080/users
+curl -sS "$base/search?keyword=feat"    # feat page=1
+curl -sS "$base/id/42"                  # id=42
+curl -sS -d 'username=Bob' "$base/name" # name=Bob
+curl -sS -H 'Content-Type: application/json' \
+  -d '{"username":"Bob"}' "$base/name"  # name=Bob
+```
+## Bind requests
+| Input | Parameter |
+|---|---|
+| Query string or URL-encoded form | @Param("keyword") String keyword |
+| Path segment | @PathParam("userId") String id |
+| JSON field | @Param("username") String username |
+| Whole JSON object | One unannotated custom POJO |
+
+Specify names explicitly to avoid changing the API when renaming Java parameters. Optional numbers should use boxed types to avoid unboxing null. Path parameters accept String, int/Integer and long/Long; failed numeric conversion can yield 0, so receive String and validate if zero must be distinguished from invalid input. Both colon and brace path syntax are supported.
+
+For a whole JSON object, use one unannotated parameter; do not mix it with field-level @Param.
+```java title="User.java"
+package com.example.controller;
+
+public class User {
+    private String username;
+
+    public String getUsername() { return username; }
+    public void setUsername(String username) { this.username = username; }
+}
+```
+Add the following method to UserController.
+```java
+@RequestMapping(value = "/create", method = RequestMethod.POST)
+public String create(User user) {
+    return "created user: " + user.getUsername();
+}
+```
+```bash
+curl -sS http://localhost:8080/users/create \
+  -H 'Content-Type: application/json' -d '{"username":"Bob"}'
+```
+Expect created user: Bob. Check Content-Type, property names and setters if binding fails.
+
+A method can also receive a framework Session plus named JSON fields. The following is a parameter list, not a standalone method:
+```java
+Session session, @Param("user") String user, @Param("password") String password
+```
+Session is tech.smartboot.feat.core.server.Session. Validate credentials before storing identity; never store the password. See [sessions](/feat/en/cloud/session/). RequestMethod supports GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS and TRACE; omission does not restrict methods. Arrays of methods are supported.
+
+## Responses
+Return String for text, objects, lists or maps for JSON.
+```java
+@RequestMapping(value = "/ping", method = RequestMethod.GET)
+public String ping() {
+    return "pong";
+}
+```
+```java
+@RequestMapping(value = "/info", method = RequestMethod.GET)
+public Map<String, Object> info() {
+    Map<String, Object> data = new HashMap<>();
+    data.put("framework", "Feat Cloud");
+    data.put("type", "aot-web");
+    return data;
+}
+```
+Use RestResult for stable business responses; implement findUser in your service.
+```java
+import tech.smartboot.feat.cloud.RestResult;
+
+@RequestMapping("/{username}")
+public RestResult<User> getUser(@PathParam("username") String username) {
+    User user = findUser(username);
+    if (user == null) {
+        return RestResult.fail("User not found");
+    }
+    return RestResult.ok(user);
+}
+```
+```json
+{
+  "success": true,
+  "code": 200,
+  "message": null,
+  "data": {
+    "username": "feat",
+    "role": "admin"
+  }
+}
+```
+```json
+{
+  "success": false,
+  "code": 500,
+  "message": "User not found",
+  "data": null
+}
+```
+RestResult.fail represents business failure, not necessarily HTTP transport failure. Assert both independently.
+
+## Serialization
+String and byte[] are written directly. Primitive int and boolean have specific paths. POJO fields use generated getter calls; primitive/boxed numbers and booleans use generated logic; Date/Timestamp fields default to milliseconds unless formatted with @JSONField. Boxed numbers and dates returned directly, Map, arrays, Object, raw List and deeply nested objects fall back to FastJSON2. Generic lists can be traversed by generated code.
+
+RestResult → CurrentUserResponse → List of MenuItem uses field-by-field output; another DTO level can fall back to FastJSON2, which may omit null fields that generated output includes. Keep DTOs shallow and document null/empty semantics. AsyncResponse serialization happens at runtime.
+
+## Context and asynchronous responses
+Use Context for raw request and response access.
+```java
+import tech.smartboot.feat.router.Context;
+
+@RequestMapping(value = "/context", method = RequestMethod.GET)
+public String context(Context context) {
+    String uri = context.Request.getRequestURI();
+    String method = context.Request.getMethod();
+    return "URI: " + uri + ", Method: " + method;
+}
+```
+Return AsyncResponse to complete work asynchronously.
+```java
+import tech.smartboot.feat.cloud.AsyncResponse;
+import tech.smartboot.feat.cloud.RestResult;
+import java.util.concurrent.CompletableFuture;
+
+@RequestMapping(value = "/async", method = RequestMethod.GET)
+public AsyncResponse async() {
+    AsyncResponse response = new AsyncResponse();
+
+    CompletableFuture.runAsync(() -> {
+        try {
+            Thread.sleep(1000);
+            response.complete(RestResult.ok("异步响应完成"));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            response.complete(RestResult.fail("异步任务被中断"));
+        } catch (Exception e) {
+            response.complete(RestResult.fail("异步任务执行失败"));
+        }
+    });
+
+    return response;
+}
+```
+This example uses the common pool; production blocking work needs a bounded application-managed executor and error, rejection and timeout handling. See [asynchronous Core handlers](/feat/en/server/async/).
+
+## Gzip
+Enable on the controller or through global YAML.
+```java
+@Controller(
+    value = "api",
+    gzip = true,
+    gzipThreshold = 256
+)
+public class ApiController {
+    @RequestMapping(value = "/large", method = RequestMethod.GET)
+    public String largeResponse() {
+        return "这是一段较长的响应内容，用于演示 Gzip 压缩阈值和响应编码行为。";
+    }
+}
+```
+```yaml
+server:
+  gzip: true
+  gzipThreshold: 1024
+```
+Thresholds are bytes; global enabled gzip overrides the controller threshold. To observe compression, make the body exceed the configured threshold and inspect Content-Encoding (a short demonstration string might not exceed it).
+```bash
+curl -H "Accept-Encoding: gzip" http://localhost:8080/api/large --compressed
+```
+Next: [Bean injection](/feat/en/cloud/bean/), [interception](/feat/en/cloud/interceptor/) and [generated runtime](/feat/en/cloud/runtime/).

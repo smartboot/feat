@@ -1,0 +1,139 @@
+---
+title: "Automated HTTP testing"
+description: "Run JUnit 5 against real Core and Cloud servers with bounded request time and assertions."
+prev:
+  label: "MyBatis persistence and transactions"
+  link: /feat/en/cloud/mybatis/
+next:
+  label: "Package and deploy Feat Cloud"
+  link: /feat/en/cloud/deployment/
+---
+
+Use JDK 17 for the task tests. Stop any process using the same H2 file even if its port differs. Add dependencies and merge Surefire into build/plugins:
+```xml
+<dependency>
+    <groupId>org.junit.jupiter</groupId>
+    <artifactId>junit-jupiter</artifactId>
+    <version>5.10.2</version>
+    <scope>test</scope>
+</dependency>
+```
+```xml
+<plugin>
+    <groupId>org.apache.maven.plugins</groupId>
+    <artifactId>maven-surefire-plugin</artifactId>
+    <version>3.2.5</version>
+</plugin>
+```
+## Cloud tests
+After completing the task API, create src/test/java/TaskApiTest.java. It starts its own server on 18082 and verifies blank titles, create, read, update, delete and missing result. Both business success and HTTP status matter.
+```java title="TaskApiTest.java"
+import com.alibaba.fastjson2.JSON;
+import com.alibaba.fastjson2.JSONObject;
+import org.junit.jupiter.api.Test;
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.core.server.HttpServer;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
+import static org.junit.jupiter.api.Assertions.*;
+
+public class TaskApiTest {
+    private final HttpClient client = HttpClient.newHttpClient();
+
+    private JSONObject request(String method, String path, String json, boolean success)
+            throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:18082/tasks" + path))
+                .timeout(Duration.ofSeconds(5))
+                .header("Content-Type", "application/json")
+                .method(method, json == null ? HttpRequest.BodyPublishers.noBody()
+                        : HttpRequest.BodyPublishers.ofString(json))
+                .build();
+        HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        JSONObject result = JSON.parseObject(response.body());
+        assertEquals(Boolean.valueOf(success), result.get("success"), response.body());
+        return result;
+    }
+
+    @Test
+    void taskLifecycle() throws Exception {
+        HttpServer server = FeatCloud.cloudServer();
+        try {
+            server.listen(18082);
+            request("POST", "", "{\"title\":\"   \"}", false);
+            JSONObject task = request("POST", "", "{\"title\":\"Feat\"}", true).getJSONObject("data");
+            assertEquals(Boolean.FALSE, task.get("completed"));
+            assertNotNull(task.getString("id"));
+            String path = "/" + task.getString("id");
+            assertEquals("Feat", request("GET", path, null, true).getJSONObject("data").getString("title"));
+            request("PUT", path, "{\"title\":\"Done\",\"completed\":true}", true);
+            assertEquals(Boolean.TRUE, request("GET", path, null, true).getJSONObject("data").get("completed"));
+            request("DELETE", path, null, true);
+            request("GET", path, null, false);
+        } finally {
+            server.shutdown();
+        }
+    }
+}
+```
+For just the quick start, use CloudApiTest at port 18081. Run tests sharing H2 sequentially.
+```java title="CloudApiTest.java"
+import org.junit.jupiter.api.Test;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.cloud.FeatCloud;
+import tech.smartboot.feat.core.client.HttpResponse;
+import tech.smartboot.feat.core.server.HttpServer;
+import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class CloudApiTest {
+    @Test
+    void shouldLoadGeneratedRoute() throws Exception {
+        HttpServer server = FeatCloud.cloudServer();
+        try {
+            server.listen(18081);
+            HttpResponse response = Feat.httpClient("http://127.0.0.1:18081")
+                    .get("/hello").submit().get(5, TimeUnit.SECONDS);
+            assertEquals(200, response.statusCode());
+            assertEquals("hello Feat Cloud", response.body());
+        } finally {
+            server.shutdown();
+        }
+    }
+}
+```
+```bash
+mvn clean test -DfailIfNoTests=true
+```
+Verify both actual test counts and successful exit. If only compilation succeeds, tests have not passed. For missing routes check generated SPI and profile; for timeouts inspect completion paths. Close client resources as well as server resources in application tests.
+## Core test
+Standalone Core-only verification:
+```java title="HelloApiTest.java"
+import org.junit.jupiter.api.Test;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.client.HttpResponse;
+import tech.smartboot.feat.core.server.HttpServer;
+import java.util.concurrent.TimeUnit;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+public class HelloApiTest {
+    @Test
+    void shouldReturnOk() throws Exception {
+        HttpServer server = Feat.httpServer()
+                .httpHandler(req -> req.getResponse().write("ok"));
+        try {
+            server.listen(18080);
+            HttpResponse response = Feat.httpClient("http://127.0.0.1:18080")
+                    .get("/hello").submit().get(5, TimeUnit.SECONDS);
+            assertEquals(200, response.statusCode());
+            assertEquals("ok", response.body());
+        } finally {
+            server.shutdown();
+        }
+    }
+}
+```
+Next [package Cloud](/feat/en/cloud/deployment/) or [Core](/feat/en/practices/deploy-core/) and repeat HTTP checks. For identity use [two-user black-box tests](/feat/en/building/task-app/).

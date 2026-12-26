@@ -1,0 +1,65 @@
+---
+title: "Multipart file upload"
+description: "Receive and save an HTTP/1.1 multipart file within size limits."
+---
+
+Use the Core project, add the example and run it. Save uploaded files in a non-public directory and use server-generated names rather than a client-provided path.
+```java title="UploadDemo.java"
+import tech.smartboot.feat.core.common.HeaderName;
+import tech.smartboot.feat.Feat;
+import tech.smartboot.feat.core.common.HttpStatus;
+import tech.smartboot.feat.core.common.multipart.MultipartConfig;
+import tech.smartboot.feat.core.common.multipart.Part;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.util.Collection;
+import java.util.UUID;
+
+public class UploadDemo {
+    public static void main(String[] args) throws Exception {
+        Path dir = Files.createDirectories(Paths.get("uploads").toAbsolutePath());
+        long mib = 1024L * 1024;
+        MultipartConfig config = new MultipartConfig("", 2 * mib, 3 * mib);
+
+        Feat.httpServer(opt -> opt.host("127.0.0.1").setMaxRequestSize(4 * mib))
+                .httpHandler(req -> {
+                    if (!"/upload".equals(req.getRequestURI())) {
+                        req.getResponse().setHttpStatus(HttpStatus.NOT_FOUND);
+                        return;
+                    }
+                    String type = req.getHeader(HeaderName.CONTENT_TYPE);
+                    if (!"POST".equals(req.getMethod()) || type == null
+                            || !"multipart/form-data".equals(req.getContentType())
+                            || !type.contains("boundary=") || req.getContentLength() <= 0) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    Collection<Part> parts = req.getParts(config);
+                    if (parts.size() != 1) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    Part file = parts.iterator().next();
+                    if (!"file".equals(file.getName()) || file.getSubmittedFileName() == null
+                            || file.getSize() == 0) {
+                        req.getResponse().setHttpStatus(HttpStatus.BAD_REQUEST);
+                        return;
+                    }
+                    String name = UUID.randomUUID() + ".bin";
+                    file.write(dir.resolve(name).toString());
+                    req.getResponse().setHttpStatus(HttpStatus.CREATED);
+                    req.getResponse().write(name);
+                }).listen(8080);
+    }
+}
+```
+## Verify
+```sh
+printf 'Hello Feat' > sample.txt
+name=$(curl --http1.1 -fsS -F 'file=@sample.txt' http://127.0.0.1:8080/upload)
+cmp sample.txt "uploads/$name"
+```
+Check the saved content in the destination directory. Multipart body and entire request limits both matter; include boundaries/headers and fields in the budget. Configure the parser before the first getParts(config) call: accessing getPart or default getParts first may cache the result under default limits.
+
+Stream file data instead of retaining whole files in memory. Reject missing parts, enforce acceptable types/sizes as application policy and remove incomplete output on failure. Never serve the upload directory directly without authorization and safe path checks. See [ServerOptions](/feat/en/server/serveroptions/) and [security](/feat/en/practices/security/).

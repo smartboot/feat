@@ -1,0 +1,20 @@
+---
+title: "Feat architecture and design"
+description: "Understand compile-time Cloud registration and the Core runtime."
+---
+
+Cloud generates the registration for @Controller methods; Core receives and dispatches HTTP requests. In the quick start, Cloud startup initializes ApplicationContext, registers routes into Router, creates Core server and listens only when listen() is called.
+```mermaid
+flowchart TD
+    A["Controller annotation"] --> B["Compile-time processor"]
+    B --> C["Generated CloudService"]
+    C -->|Register at startup| R["Router"]
+    H["Client request"] --> S["Core HTTP server"]
+    S -->|Dispatch| R
+    R --> M["Call Controller method"]
+```
+A connection failure points to startup or listener. A 404 points first to method and route registration.
+
+Run mvn dependency:tree in the quick start. In 2.5.0 Cloud depends on AI, which depends on Core; ordinary HTTP does not require a model. The provided starter introduces the annotation processor.
+
+For raw request and response control read [Router](/feat/en/server/router/); for business wiring read [Cloud HTTP](/feat/en/cloud/http/); for model integration read [Feat AI](/feat/en/ai/). See [AOT](/feat/en/architecture/aot/) for build artifacts.

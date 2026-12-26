@@ -1,0 +1,82 @@
+---
+title: "Agents and tool calls"
+description: "Verify tools independently, then observe calls, limits and cancellation in FeatAgent."
+prev:
+  label: "Chat models and streaming"
+  link: /feat/en/ai/chat/
+next:
+  label: "Agent memory"
+  link: /feat/en/ai/memory/
+---
+
+Use ChatModel for simple questions. FeatAI.agent creates a ReAct agent using chatStream to parse actions and JSON arguments. Verify your model's [streaming](/feat/en/ai/chat/) support first.
+## Define a tool
+```java title="TaskStatusTool.java"
+import com.alibaba.fastjson2.JSONObject;
+import tech.smartboot.feat.ai.agent.AgentTool;
+import java.util.concurrent.CompletableFuture;
+
+public class TaskStatusTool implements AgentTool {
+    @Override
+    public String getName() {
+        return "task_status";
+    }
+
+    @Override
+    public String getDescription() {
+        return "按字符串任务 ID 查询当前状态，只读。参数 id 示例为 42。";
+    }
+
+    @Override
+    public String getParametersSchema() {
+        return "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"}},"
+                + "\"required\":[\"id\"]}";
+    }
+
+    @Override
+    public CompletableFuture<String> execute(JSONObject args) {
+        Object id = args == null ? null : args.get("id");
+        if (!(id instanceof String) || ((String) id).trim().isEmpty()) {
+            return CompletableFuture.completedFuture("Error: id must be a non-empty string");
+        }
+        System.out.println("task_status called");
+        String result = "42".equals(id) ? "task 42: awaiting_review" : "task not found";
+        return CompletableFuture.completedFuture(result);
+    }
+
+    public static void main(String[] args) throws Exception {
+        JSONObject input = new JSONObject();
+        input.put("id", "42");
+        System.out.println(new TaskStatusTool().execute(input).get());
+    }
+}
+```
+Run TaskStatusTool.main() without a model. Expect task_status called and task 42: awaiting_review. ID "99" should be missing; JSON string "42" and numeric 42 are distinct for this tool. Validate arguments and permissions even with a schema.
+## Register and run the agent
+```java title="AgentDemo.java"
+import tech.smartboot.feat.ai.FeatAI;
+import tech.smartboot.feat.ai.agent.FeatAgent;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+public class AgentDemo {
+    public static void main(String[] args) throws Exception {
+        FeatAgent agent = FeatAI.agent(opts -> {
+            opts.chatOptions().model(System.getenv("DEMO_MODEL"));
+            opts.tool(new TaskStatusTool());
+            opts.maxIterations(4);
+        });
+        try {
+            String answer = agent.execute(
+                    "请调用 task_status，传入字符串 ID 42，原样报告查询到的状态。"
+            ).get(120, TimeUnit.SECONDS);
+            System.out.println(answer);
+        } catch (TimeoutException e) {
+            agent.cancel();
+            throw e;
+        }
+    }
+}
+```
+Check both tool log and final answer; the model may answer without a tool or call repeatedly. Same-name registration overwrites earlier tools. maxIterations limits reasoning iterations, defaults to 20 and has minimum 1; it is not a tool timeout or cost limit. get(120, ...) limits the caller's wait; agent.cancel signals cancellation at checkpoints, not a rollback of side effects. Bound tool and network calls independently.
+For limited tools use FeatAgent; for explicit side effects, approvals, budgets, trace and result verification evaluate [Agent Harness](/feat/en/appendix/agent-harness/) (incubating). Only expose required tools and restrict remote destinations and write permissions. Next: [memory](/feat/en/ai/memory/) or [MCP tools](/feat/en/ai/mcp-tools/).

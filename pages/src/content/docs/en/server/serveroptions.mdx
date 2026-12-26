@@ -1,0 +1,42 @@
+---
+title: "ServerOptions configuration"
+description: "Find default server settings and diagnose request limits."
+---
+
+Run the following example in the Core project. Listen only on localhost:9090 with maximum request size 10 MiB.
+```java title="OptionsDemo.java"
+import tech.smartboot.feat.Feat;
+
+public class OptionsDemo {
+    public static void main(String[] args) {
+        Feat.httpServer(options -> {
+            options.host("127.0.0.1")
+                   .port(9090)
+                   .setMaxRequestSize(10L * 1024 * 1024);
+        }).listen();
+    }
+}
+```
+Request http://127.0.0.1:9090/ and expect Hello Feat. Alternatively replace the main body with:
+```java
+ServerOptions options = new ServerOptions();
+options.host("127.0.0.1").port(9090).setMaxRequestSize(10L * 1024 * 1024);
+Feat.httpServer(options).listen();
+```
+## Defaults
+| Method | Default | Purpose |
+|---|---|---|
+| host(String) | 0.0.0.0 | bind address |
+| port(int) | 8080 | listen port |
+| threadNum(int) | available CPUs, at least 2 | I/O threads |
+| group(AsynchronousChannelGroup) | null | externally managed group |
+| readBufferSize(int) / writeBufferSize(int) | 8192 bytes each | network buffers |
+| setMaxRequestSize(long) | Integer.MAX_VALUE bytes | full message limit |
+| headerLimiter(int) | 100 | skip subsequent headers beyond count |
+| setIdleTimeout(long) | 60000 ms | idle checks; nonpositive disables |
+| debug(boolean) | false | raw traffic, may expose secrets |
+| setLowMemory(boolean) | false | do not retain read buffers |
+| proxyProtocolSupport() | disabled | trusted upstream PROXY only |
+| shutdownHook(Runnable) | null | cleanup on shutdown |
+
+HTTP/1.x request line and headers consume part of the message budget; multipart adds overhead. A 10 MiB file can exceed a 10 MiB request limit. 413 means size limit, 414 URI limit, 431 oversized header value. Header count excess skips fields instead of returning 431. Do not confuse idle checks and business deadlines. See [pipeline](/feat/en/server/request-pipeline/) and [asynchronous processing](/feat/en/server/async/).

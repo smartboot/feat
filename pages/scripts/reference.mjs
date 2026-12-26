@@ -1,5 +1,6 @@
 // Run from pages/. Extract declarations only, leaving editorial guidance intact.
 import { globSync, readFileSync, writeFileSync } from 'node:fs'
+import { englishReference } from './reference-en.mjs'
 import assert from 'node:assert/strict'
 
 import { execFileSync } from 'node:child_process'
@@ -56,7 +57,11 @@ function render(name, body) {
   const start = '{/* generated:start */}'
   const end = '{/* generated:end */}'
   assert(source.includes(start) && source.includes(end), file)
-  outputs.set(file, source.split(start)[0] + start + '\n\n' + body + '\n\n' + end + source.split(end)[1])
+  for (const [path, translated] of [[file, body], [file.replace('/reference/', '/en/reference/'), englishReference(body)]]) {
+    const text = read(path)
+    assert(text.includes(start) && text.includes(end), path)
+    outputs.set(path, text.split(start)[0] + start + '\n\n' + translated + '\n\n' + end + text.split(end)[1])
+  }
 }
 
 const annotations = []
