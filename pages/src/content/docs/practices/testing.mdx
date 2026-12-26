@@ -38,7 +38,7 @@ sidebar:
 
 ## Cloud 路由测试
 
-完成[任务接口](/feat/building/first-business-application/)后，在 `src/test/java/` 新增 `TaskApiTest.java`（JDK 17）。它在 18082 端口验证任务增删改查和空标题。
+完成[任务接口](/feat/building/first-business-application/)后，在 `src/test/java/` 新增 `TaskApiTest.java`（JDK 17）。它在 18082 端口验证任务增删改查和空标题。测试明确使用 HTTP/1.1：JDK HttpClient 默认优先 HTTP/2，明文连接可能发送 h2c 升级请求；Feat 2.5.0 拒绝该升级后可能提前关闭连接且未声明关闭。指定 HTTP/1.1 可避免这一协商问题，仍复用客户端连接并保留完整 CRUD 断言。
 
 ```java title="TaskApiTest.java"
 import com.alibaba.fastjson2.JSON;
@@ -54,7 +54,9 @@ import java.time.Duration;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TaskApiTest {
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .build();
 
     private JSONObject request(String method, String path, String json, boolean success)
             throws Exception {
@@ -65,6 +67,7 @@ public class TaskApiTest {
                         : HttpRequest.BodyPublishers.ofString(json))
                 .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(HttpClient.Version.HTTP_1_1, response.version());
         assertEquals(200, response.statusCode());
         JSONObject result = JSON.parseObject(response.body());
         assertEquals(Boolean.valueOf(success), result.get("success"), response.body());

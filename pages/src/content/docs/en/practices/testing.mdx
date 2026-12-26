@@ -26,7 +26,7 @@ Use JDK 17 for the task tests. Stop any process using the same H2 file even if i
 </plugin>
 ```
 ## Cloud tests
-After completing the task API, create src/test/java/TaskApiTest.java. It starts its own server on 18082 and verifies blank titles, create, read, update, delete and missing result. Both business success and HTTP status matter.
+After completing the task API, create src/test/java/TaskApiTest.java. It starts its own server on 18082 and verifies blank titles, create, read, update, delete and missing result. Both business success and HTTP status matter. The sample targets the HTTP/1.1 listener explicitly. JDK HttpClient defaults to HTTP/2 preference and may offer an h2c upgrade over cleartext HTTP; Feat 2.5.0 can close a connection after declining that upgrade without announcing closure. Specifying HTTP/1.1 avoids that negotiation issue while preserving connection reuse and all CRUD assertions.
 ```java title="TaskApiTest.java"
 import com.alibaba.fastjson2.JSON;
 import com.alibaba.fastjson2.JSONObject;
@@ -41,7 +41,9 @@ import java.time.Duration;
 import static org.junit.jupiter.api.Assertions.*;
 
 public class TaskApiTest {
-    private final HttpClient client = HttpClient.newHttpClient();
+    private final HttpClient client = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
+            .build();
 
     private JSONObject request(String method, String path, String json, boolean success)
             throws Exception {
@@ -52,6 +54,7 @@ public class TaskApiTest {
                         : HttpRequest.BodyPublishers.ofString(json))
                 .build();
         HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
+        assertEquals(HttpClient.Version.HTTP_1_1, response.version());
         assertEquals(200, response.statusCode());
         JSONObject result = JSON.parseObject(response.body());
         assertEquals(Boolean.valueOf(success), result.get("success"), response.body());
