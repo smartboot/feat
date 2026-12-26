@@ -18,10 +18,7 @@ import tech.smartboot.feat.cloud.aot.Serializer;
 import tech.smartboot.feat.router.Router;
 
 import javax.annotation.processing.ProcessingEnvironment;
-import javax.tools.FileObject;
 import javax.tools.JavaFileObject;
-import javax.tools.StandardLocation;
-import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
@@ -38,12 +35,7 @@ public class DefaultMcpServerSerializer implements Serializer {
 
     public DefaultMcpServerSerializer(ProcessingEnvironment processingEnv, String classSuffix) throws IOException {
         this.classSuffix = classSuffix == null ? "" : classSuffix;
-        FileObject preFileObject = processingEnv.getFiler().getResource(StandardLocation.SOURCE_OUTPUT, PACKAGE, className() + ".java");
-        File f = new File(preFileObject.toUri());
-        if (f.exists()) {
-            f.delete();
-        }
-
+        // Filer replaces previous generated content. Deleting a source here invalidates javac's symbol lookup.
         JavaFileObject javaFileObject = processingEnv.getFiler().createSourceFile(PACKAGE + "." + className());
         Writer writer = javaFileObject.openWriter();
         printWriter = new PrintWriter(writer);

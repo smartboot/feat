@@ -57,6 +57,25 @@ FEAT_PROFILES_ACTIVE=prod java -jar app.jar
 - 环境名使用字母和数字，例如 `feat-dev.yml`。对象按层级合并，普通值和数组整体替换。上例中 prod 继承 host，只覆盖端口。
 - 修改文件后重新构建。仅切换已有 Profile 时，重启应用即可。
 
+### 增量编译（开发分支）
+
+开发分支修复了 Maven 连续编译时的生成源码和 SPI 注册清理问题。保持 Maven Compiler Plugin 默认的 `useIncrementalCompilation=true`：Java 源码变化时重新生成整个模块的 Cloud 装配代码，未变化时正常跳过编译。
+
+Java 增量编译已验证 Maven Compiler Plugin 3.10.1 和 3.13.0。对于 **3.10.1**，若希望仅修改或新增 YAML 时也触发编译，将以下配置合并到已有的插件（无需添加插件）：
+
+```xml
+<configuration>
+    <fileExtensions>
+        <fileExtension>class</fileExtension>
+        <fileExtension>jar</fileExtension>
+        <fileExtension>yml</fileExtension>
+        <fileExtension>yaml</fileExtension>
+    </fileExtensions>
+</configuration>
+```
+
+3.10.1 配置后可执行 `mvn compile` 并重新启动。3.13.0 排除了自身输出目录的依赖变更检测，仅修改或新增 YAML 时仍需 `mvn clean compile`。任何版本删除或重命名 YAML 时都应 clean，因为 Maven Resources Plugin 可能保留 `target/classes` 中的旧文件。局部 javac/IDE 编译不保证能重新生成完整的模块装配；请使用 Maven。已发布的 2.5.0 仍建议使用 `mvn clean compile`。
+
 ### server 配置范围
 
 完整的 Java 配置见 [ServerOptions](/feat/server/serveroptions/)。当前 AOT 通用绑定只处理 `int` 和 `String` 字段；下表前三行支持通用绑定，后三行由独立逻辑读取：

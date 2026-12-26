@@ -27,6 +27,14 @@ Run `bash demo/otlp-cloud/check-bean.sh` to verify a real injected business Bean
 can use the SDK during initialization and destruction, including failed startup.
 Compile-time disabled profiles intentionally do not register the Bean.
 
+Run `bash demo/otlp-cloud/check-incremental.sh` to verify successive Maven
+builds and real HTTP behavior: Java edits, removed routes/Beans, YAML-only
+signal changes, added profiles, failed-generation recovery and removal of the
+last Feat annotations. Repeat with `COMPILER_VERSION=3.13.0`. The fixture
+uses the existing compiler plugin's `fileExtensions` option with 3.10.1;
+3.13.0 requires a clean build for YAML-only changes. Deleting YAML resources
+requires clean with either version.
+
 To connect to a real Collector, set `OTEL_SERVICE_NAME=orders`,
 `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318`, select `prod` with
 `-Dfeat.profiles.active=prod` and run `example.otlp.Bootstrap` with the Maven runtime

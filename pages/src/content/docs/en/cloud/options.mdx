@@ -28,6 +28,25 @@ FEAT_PROFILES_ACTIVE=prod java -jar app.jar
 ```
 System property takes precedence over environment variable. Unknown profiles do not automatically fall back. feat.yml takes precedence over feat.yaml; environment names use letters and digits. Objects merge recursively, arrays and values replace. Rebuild after YAML change; restart suffices for switching prebuilt profile.
 
+## Incremental compilation (development branch)
+
+The development branch fixes generated-source and service-provider cleanup between successive Maven builds. Keep the default Maven Compiler Plugin setting `useIncrementalCompilation=true`: Java edits regenerate the module's Cloud wiring, while an unchanged build can skip compilation.
+
+Java incremental builds are tested with Maven Compiler Plugin 3.10.1 and 3.13.0. With **3.10.1**, to also rebuild after editing or adding YAML alone, merge the following into the existing plugin configuration (no additional plugin):
+
+```xml
+<configuration>
+    <fileExtensions>
+        <fileExtension>class</fileExtension>
+        <fileExtension>jar</fileExtension>
+        <fileExtension>yml</fileExtension>
+        <fileExtension>yaml</fileExtension>
+    </fileExtensions>
+</configuration>
+```
+
+With 3.10.1 configured this way, run `mvn compile` and restart. 3.13.0 excludes its own output directory from dependency-change detection, so use `mvn clean compile` for YAML-only changes. For deleting or renaming a YAML resource, use clean with either version because Maven Resources Plugin can retain the old copy in `target/classes`. Partial javac/IDE compilation cannot reliably regenerate the whole module's wiring; use Maven. For the published 2.5.0 release, continue to use `mvn clean compile`.
+
 ## Server configuration
 General AOT binding handles int and String fields (port, host, threadNum, headerLimiter, readBufferSize, writeBufferSize). autoSSL, session.store-type, session.timeout, gzip and gzipThreshold have separate literal-reading logic and do not support runtime placeholders. Use options.debug(true) for debugging, not a YAML server key.
 

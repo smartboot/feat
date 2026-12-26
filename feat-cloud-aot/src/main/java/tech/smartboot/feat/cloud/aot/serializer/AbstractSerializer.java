@@ -40,10 +40,7 @@ import javax.lang.model.element.Modifier;
 import javax.lang.model.element.VariableElement;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.TypeMirror;
-import javax.tools.FileObject;
 import javax.tools.JavaFileObject;
-import javax.tools.StandardLocation;
-import java.io.File;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.io.Writer;
@@ -113,13 +110,8 @@ public abstract class AbstractSerializer implements Serializer {
 
         this.processingEnv = processingEnv;
 
-        FileObject preFileObject = processingEnv.getFiler().getResource(StandardLocation.SOURCE_OUTPUT, packageName, className + ".java");
-        File f = new File(preFileObject.toUri());
-        if (f.exists()) {
-            f.delete();
-        }
-
-        JavaFileObject javaFileObject = processingEnv.getFiler().createSourceFile(packageName + "." + className);
+        // Filer replaces previous generated content. Deleting a source here invalidates javac's symbol lookup.
+        JavaFileObject javaFileObject = processingEnv.getFiler().createSourceFile(packageName + "." + className, element);
         Writer writer = javaFileObject.openWriter();
         printWriter = new PrintWriter(writer);
 
