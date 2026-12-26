@@ -1,0 +1,29 @@
+name: Core HTTP upgrade regression
+
+on:
+  push:
+    branches: [master]
+    paths: ['feat-core/**', 'pom.xml', 'pages/scripts/HttpUpgradeRegression.java', '.github/workflows/core-http-upgrade.yml']
+  pull_request:
+    branches: [master]
+    paths: ['feat-core/**', 'pom.xml', 'pages/scripts/HttpUpgradeRegression.java', '.github/workflows/core-http-upgrade.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Compile Feat Core and resolve runtime dependencies
+        run: mvn -B -ntp -f feat-core/pom.xml compile dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/upgrade-classpath.txt
+      - name: Verify declined h2c, body framing and WebSocket upgrade
+        run: java -cp "feat-core/target/classes:$(cat feat-core/target/upgrade-classpath.txt)" pages/scripts/HttpUpgradeRegression.java
