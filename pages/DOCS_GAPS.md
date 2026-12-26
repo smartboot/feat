@@ -98,3 +98,7 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 
 - `TaskApiTest` 面向普通 HTTP/1.1 服务，显式指定 JDK HttpClient 协议并断言实际响应协议。Feat 2.5.0 对未接受的 h2c Upgrade 请求可能将无请求体误判为未读完的升级流，并在返回 200 后关闭连接；原始 TCP 探针确认该行为。教程仍执行所有成功和失败路径，不增加请求重试、跳过测试或强制短连接。中英文示例及单用户下载包保持同步。
 - 底层协议缺陷须独立修复并在新的 Core 版本中回归验证；本文不声称已发布的 2.5.0 已修复。
+
+## OTLP（开发分支）
+
+- Cloud 新增可选 Starter，配置、编译期裁剪、路由级生命周期及异步传播边界已回写中英文 Cloud options；示例使用真实 HTTP 并解析 OTLP protobuf。

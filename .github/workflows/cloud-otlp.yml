@@ -1,0 +1,57 @@
+name: Feat Cloud OTLP integration
+
+on:
+  pull_request:
+    branches: [master]
+    paths:
+      - 'pom.xml'
+      - 'feat-core/**'
+      - 'feat-cloud/**'
+      - 'feat-cloud-aot/**'
+      - 'feat-cloud-starter/**'
+      - 'feat-otlp-starter/**'
+      - 'demo/otlp-cloud/**'
+      - '.github/workflows/cloud-otlp.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'pom.xml'
+      - 'feat-core/**'
+      - 'feat-cloud/**'
+      - 'feat-cloud-aot/**'
+      - 'feat-cloud-starter/**'
+      - 'feat-otlp-starter/**'
+      - 'demo/otlp-cloud/**'
+      - '.github/workflows/cloud-otlp.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8', '21']
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build framework and optional Starter
+        run: mvn -B -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
+      - name: Assert no OpenTelemetry in regular Cloud dependencies
+        run: |
+          mvn -B -pl feat-cloud-starter dependency:tree -Dincludes=io.opentelemetry:* -DoutputFile=target/otel-deps.txt
+          ! grep -q 'io.opentelemetry:' feat-cloud-starter/target/otel-deps.txt
+      - name: Test generated profiles and OTLP protobuf
+        run: mvn -B -f demo/otlp-cloud/pom.xml clean test
+      - name: Verify optional Starter compile contract
+        run: bash demo/otlp-cloud/check-optional.sh

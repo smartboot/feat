@@ -1,0 +1,6 @@
+feat:
+  observability:
+    otlp:
+      enabled: true
+      traces: false
+      metrics: true

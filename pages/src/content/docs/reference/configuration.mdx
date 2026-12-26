@@ -31,7 +31,10 @@ server:
 
 ## 正式版 [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) 与 master
 
-本页提取的声明与读取项一致。
+- **仅 master** `处理器显式读取的键 · &#124; feat.observability.otlp.enabled &#124; OtlpConfig &#124;`
+- **仅 master** `处理器显式读取的键 · &#124; feat.observability.otlp.logs &#124; OtlpConfig &#124;`
+- **仅 master** `处理器显式读取的键 · &#124; feat.observability.otlp.metrics &#124; OtlpConfig &#124;`
+- **仅 master** `处理器显式读取的键 · &#124; feat.observability.otlp.traces &#124; OtlpConfig &#124;`
 
 下文按 master 展示。变更前后分别列出，仅比较本页收录项，不判断方法体行为或二进制兼容性。
 
@@ -60,6 +63,10 @@ server:
 | `feat.mybatis` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
 | `feat.mybatis.initial-sql` | [MybatisSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/MybatisSerializer.java) |
 | `feat.mybatis.path` | [MapperSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/MapperSerializer.java)、[MybatisSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/MybatisSerializer.java) |
+| `feat.observability.otlp.enabled` | [OtlpConfig](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/OtlpConfig.java) |
+| `feat.observability.otlp.logs` | [OtlpConfig](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/OtlpConfig.java) |
+| `feat.observability.otlp.metrics` | [OtlpConfig](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/OtlpConfig.java) |
+| `feat.observability.otlp.traces` | [OtlpConfig](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/OtlpConfig.java) |
 | `feat.redis` | [CloudOptionsSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/CloudOptionsSerializer.java) |
 | `feat.redis.address` | [RedisunSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/RedisunSerializer.java) |
 | `feat.redis.database` | [RedisunSerializer](https://github.com/smartboot/feat/blob/master/feat-cloud-aot/src/main/java/tech/smartboot/feat/cloud/aot/serializer/extension/RedisunSerializer.java) |

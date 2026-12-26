@@ -31,6 +31,31 @@ System property takes precedence over environment variable. Unknown profiles do 
 ## Server configuration
 General AOT binding handles int and String fields (port, host, threadNum, headerLimiter, readBufferSize, writeBufferSize). autoSSL, session.store-type, session.timeout, gzip and gzipThreshold have separate literal-reading logic and do not support runtime placeholders. Use options.debug(true) for debugging, not a YAML server key.
 
+## Optional OTLP observability (development branch)
+
+Add `tech.smartboot.feat:feat-otlp-starter` at the same framework version as a **runtime dependency**, in addition to the provided Cloud starter. This capability is not in the published 2.5.0 release.
+
+```yaml title="feat-prod.yml"
+feat:
+  observability:
+    otlp:
+      enabled: true
+      traces: true
+      metrics: true
+```
+
+The flags are compile-time YAML booleans: enabled defaults to false, traces defaults to true when enabled, metrics defaults to false. Logs are not supported. Rebuild with `mvn clean compile`; select the generated prod profile at startup. A disabled profile generates no OTLP wiring even if another profile in the same JAR enables it.
+
+Configure deployment using standard OpenTelemetry properties, for example:
+
+```bash
+export OTEL_SERVICE_NAME=orders
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+```
+
+The MVP observes finite HTTP/1.x annotation-based Cloud handlers, including AsyncResponse. The SDK exports server spans and `http.server.request.duration` (seconds; aggregate counts/errors by status and error.type). It does not include early rejection, network flush, custom RouterHandler factories, MCP, HTTP client, HTTP/2 or streaming upgrades. For user-owned asynchronous tasks, explicitly capture and wrap OTel Context. See the [tested example](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud).
+
 ## Runtime placeholders
 Use full-value placeholders in supported fields to keep deployment secrets out of source.
 ```yaml

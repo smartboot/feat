@@ -79,6 +79,7 @@ public final class CloudOptionsSerializer implements Serializer {
     private final License license;
     private String modelName;
     private final boolean redisSession;
+    private final OtlpConfig otlp;
 
     /**
      * 扩展点
@@ -87,6 +88,7 @@ public final class CloudOptionsSerializer implements Serializer {
 
     public CloudOptionsSerializer(ProcessingEnvironment processingEnv, String config, List<String> services, License license, String profileKey, String classSuffix, boolean profileAware) throws Throwable {
         this.config = config;
+        this.otlp = new OtlpConfig(processingEnv, config);
         this.services = services;
         this.license = license;
         this.profileKey = profileKey == null ? "" : profileKey;
@@ -255,6 +257,9 @@ public final class CloudOptionsSerializer implements Serializer {
 
         printWriter.println("\tprivate List<" + CloudService.class.getSimpleName() + "> services = new " + ArrayList.class.getSimpleName() + "(" + services.size() + ");");
         extensions.forEach(Serializer::serializeProperty);
+        if (otlp.enabled) {
+            printWriter.println("\tprivate " + OtlpConfig.TYPE + " featOtlpRuntime;");
+        }
     }
 
     @Override
@@ -263,6 +268,10 @@ public final class CloudOptionsSerializer implements Serializer {
             printWriter.println("\t\tif (!acceptProfile(profiles_active)) {");
             printWriter.println("\t\t\treturn;");
             printWriter.println("\t\t}");
+        }
+        if (otlp.enabled) {
+            printWriter.println("\t\tfeatOtlpRuntime = " + OtlpConfig.TYPE + ".start(" + otlp.traces + ", " + otlp.metrics + ");");
+            printWriter.println("\t\tapplicationContext.addBean(\"" + OtlpConfig.BEAN + "\", featOtlpRuntime);");
         }
         for (Field field : ServerOptions.class.getDeclaredFields()) {
             Class<?> type = field.getType();
@@ -368,7 +377,15 @@ public final class CloudOptionsSerializer implements Serializer {
         printWriter.println("\t\t\t\tservice.destroy();");
         printWriter.println("\t\t\t}");
         printWriter.println("\t\t} finally {");
+        if (otlp.enabled) {
+            printWriter.println("\t\t\ttry {");
+        }
         extensions.forEach(Serializer::serializeDestroy);
+        if (otlp.enabled) {
+            printWriter.println("\t\t\t} finally {");
+            printWriter.println("\t\t\t\tif (featOtlpRuntime != null) featOtlpRuntime.close();");
+            printWriter.println("\t\t\t}");
+        }
         printWriter.println("\t\t}");
     }
 }

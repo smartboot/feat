@@ -1,0 +1,4 @@
+feat:
+  observability:
+    otlp:
+      enabled: false

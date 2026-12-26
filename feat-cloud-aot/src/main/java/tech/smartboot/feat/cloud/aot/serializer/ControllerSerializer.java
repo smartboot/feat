@@ -58,9 +58,11 @@ public final class ControllerSerializer extends AbstractSerializer {
     private final Map<String, String> bytesCache = new HashMap<>();
     private final McpEndpointSerializer mcpEndpointSerializer;
     private final McpEndpointSerializer.McpServerOption mcpServerOption;
+    private final OtlpConfig otlp;
 
     public ControllerSerializer(ProcessingEnvironment processingEnv, String config, Element element, String classSuffix) throws IOException {
         super(processingEnv, config, element, classSuffix);
+        otlp = new OtlpConfig(processingEnv, config);
         McpEndpoint mcpEndpoint = element.getAnnotation(McpEndpoint.class);
         mcpServerOption = new McpEndpointSerializer.McpServerOption();
         if (mcpEndpoint != null) {
@@ -172,9 +174,12 @@ public final class ControllerSerializer extends AbstractSerializer {
                     serializeRouterHandlerRoute(se, requestURL, routeMethods.toString());
                     continue;
                 }
+                String wrapper = otlp.enabled
+                        ? "((" + OtlpConfig.TYPE + ") applicationContext.getBean(\"" + OtlpConfig.BEAN
+                        + "\")).instrument(\"" + requestURL + "\", " : "";
                 boolean async = returnTypeInt == RETURN_TYPE_OBJECT && AsyncResponse.class.getName().equals(returnType.toString());
                 if (async) {
-                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", new " + RouterHandler.class.getName() + "()  {");
+                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new " + RouterHandler.class.getName() + "()  {");
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx) throws Throwable {");
                     printWriter.println();
@@ -183,7 +188,7 @@ public final class ControllerSerializer extends AbstractSerializer {
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx, " + CompletableFuture.class.getName() + "<Void> completableFuture) throws Throwable {");
                 } else {
-                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", new RouterHandler() {");
+                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new RouterHandler() {");
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx) throws Throwable {");
                 }
@@ -367,7 +372,7 @@ public final class ControllerSerializer extends AbstractSerializer {
                     printWriter.println("\t\t\t\tbodyAsyncRead(request);");
                     printWriter.println("\t\t\t}");
                 }
-                printWriter.println("\t\t});");
+                printWriter.println(otlp.enabled ? "\t\t}));" : "\t\t});");
             }
         }
 
