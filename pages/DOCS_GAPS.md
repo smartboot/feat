@@ -106,3 +106,5 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 - Bean 生命周期及配置边界：生成代码在本应用业务初始化回调前启动 SDK、销毁回调后关闭；区分编译期 enabled 与运行期信号占位符，说明关闭 Profile 不提供 Bean，并注明最终指标尽力刷新。已同步中英文 Cloud options。
 
 - HTTP 指标与部署韧性：区分活动路由请求与 TCP 连接数、直方图计数与采样；说明链路路径字段、指标基数、Collector 故障隔离和导出边界。已回写中英文 Cloud options。
+
+- AsyncResponse 直接复用业务 Future：路由完成时采集、无额外生成桥接对象，不自动恢复跨线程序列化的上下文。已回写中英文 Cloud options 和实际验收示例。

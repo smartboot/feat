@@ -30,6 +30,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class OrdersController {
     static final ConcurrentLinkedQueue<String> WORKER_ERRORS = new ConcurrentLinkedQueue<>();
     static final AtomicInteger WORKER_COMPLETIONS = new AtomicInteger();
+    static final AtomicInteger WORKER_SERIALIZATIONS = new AtomicInteger();
+    static final String AMBIENT_TRACE_ID = "11111111111111111111111111111111";
     static final ConcurrentHashMap<String, AsyncResponse> PENDING = new ConcurrentHashMap<>();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "otlp-isolation-worker");
@@ -37,7 +39,7 @@ public class OrdersController {
         return thread;
     });
     private static final SpanContext SENTINEL = SpanContext.create(
-            "11111111111111111111111111111111", "2222222222222222",
+            AMBIENT_TRACE_ID, "2222222222222222",
             TraceFlags.getSampled(), TraceState.getDefault());
 
     @RequestMapping(value = "/isolated/{id}", method = RequestMethod.GET)
@@ -71,7 +73,7 @@ public class OrdersController {
                         response.getFuture().completeExceptionally(new CompletionException(new IllegalStateException("test error")));
                     }
                 } else {
-                    response.complete(RestResult.ok(new ScopedPayload(result)));
+                    response.complete(RestResult.ok(new ScopedPayload(result, expected.getTraceId())));
                 }
                 check(SENTINEL.equals(Span.current().getSpanContext()), "completion changed worker context " + id);
             } finally {
@@ -107,19 +109,21 @@ public class OrdersController {
 
     public static class ScopedPayload {
         private final String value;
+        private final String requestTrace;
 
-        public ScopedPayload(String value) {
+        public ScopedPayload(String value, String requestTrace) {
             this.value = value;
+            this.requestTrace = requestTrace;
         }
 
         public String getValue() {
             return value;
         }
 
-        // Evaluated by the framework's JSON serialization, not by the
-        // business task's explicitly captured scope.
+        // Serialized on the worker or (if complete before registration) the
+        // request thread. OTLP must not install a request scope on the worker.
         public String getTraceId() {
-            return Span.current().getSpanContext().getTraceId();
+            return checkSerializationContext(requestTrace);
         }
     }
 
@@ -136,11 +140,21 @@ public class OrdersController {
 
         public String getValue() {
             if (expectedTrace != null) {
-                check(expectedTrace.equals(Span.current().getSpanContext().getTraceId()),
-                        "failing serialization used the wrong request context");
+                checkSerializationContext(expectedTrace);
             }
             throw new IllegalStateException("test serialization error");
         }
+    }
+
+    private static String checkSerializationContext(String requestTrace) {
+        String current = Span.current().getSpanContext().getTraceId();
+        if ("otlp-isolation-worker".equals(Thread.currentThread().getName())) {
+            WORKER_SERIALIZATIONS.incrementAndGet();
+            check(AMBIENT_TRACE_ID.equals(current), "serialization replaced the worker's ambient context");
+        } else {
+            check(requestTrace.equals(current), "inline serialization lost the request context");
+        }
+        return current;
     }
 
     @RequestMapping(value = "/pending/{id}", method = RequestMethod.GET)

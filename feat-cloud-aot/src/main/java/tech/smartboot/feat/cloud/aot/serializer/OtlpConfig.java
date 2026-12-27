@@ -13,9 +13,6 @@ final class OtlpConfig {
     static final String BEAN = "otlpRuntime";
     private static final String PREFIX = "feat.observability.otlp.";
     final boolean enabled;
-    final boolean traces;
-    final boolean metrics;
-    final boolean dynamicTraces;
     private final Object tracesValue;
     private final Object metricsValue;
 
@@ -23,9 +20,8 @@ final class OtlpConfig {
         enabled = literalFlag(JSONPath.eval(config, "$.feat.observability.otlp.enabled"), "enabled", false);
         tracesValue = JSONPath.eval(config, "$.feat.observability.otlp.traces");
         metricsValue = JSONPath.eval(config, "$.feat.observability.otlp.metrics");
-        dynamicTraces = enabled && placeholder(tracesValue, "traces");
-        traces = enabled && (dynamicTraces || literalFlag(tracesValue, "traces", true));
-        metrics = enabled && (placeholder(metricsValue, "metrics") || literalFlag(metricsValue, "metrics", false));
+        boolean traces = enabled && (placeholder(tracesValue, "traces") || literalFlag(tracesValue, "traces", true));
+        boolean metrics = enabled && (placeholder(metricsValue, "metrics") || literalFlag(metricsValue, "metrics", false));
         if (!enabled) {
             return;
         }
