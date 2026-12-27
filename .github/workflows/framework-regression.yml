@@ -1,0 +1,41 @@
+name: Feat Framework Regression
+
+on:
+  push:
+    branches: [master]
+    tags:
+      - v**
+    paths-ignore:
+      - 'pages/**'
+      - '*.md'
+      - '**/*.md'
+      - 'llms.txt'
+  pull_request:
+    branches: [master]
+    paths-ignore:
+      - 'pages/**'
+      - '*.md'
+      - '**/*.md'
+      - 'llms.txt'
+
+permissions:
+  contents: read
+
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up JDK 8
+        uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '8'
+      - name: Set up Maven 3.9
+        uses: stCarolas/setup-maven@v5
+      - name: Build Feat and test static resource handler
+        run: mvn -B -pl feat-test -am clean install -Dtest=HttpStaticResourceHandlerTest -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.compiler.source=8 -Dmaven.compiler.target=8
+      - name: Build Redis Session Demo
+        run: mvn -B install --file demo/redis_session/pom.xml -DskipTests -Dmaven.compiler.source=8 -Dmaven.compiler.target=8
