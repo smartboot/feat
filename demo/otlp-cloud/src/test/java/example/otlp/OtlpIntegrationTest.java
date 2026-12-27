@@ -28,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
@@ -512,7 +513,12 @@ public class OtlpIntegrationTest {
                 assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
                 continue;
             }
-            assertEquals("connection_closed", attribute(span, "error.type"));
+            String reason = attribute(span, "error.type");
+            if (attribute(span, "url.path").endsWith("/unfinished")) {
+                assertEquals("server_shutdown", reason);
+            } else {
+                assertTrue(reason, "connection_closed".equals(reason) || "server_shutdown".equals(reason));
+            }
             assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
             assertEquals("", attribute(span, "http.response.status_code"));
         }
@@ -720,6 +726,8 @@ public class OtlpIntegrationTest {
                     if (metric.getName().equals("http.server.request.duration")) {
                         assertEquals("s", metric.getUnit());
                         metric.getHistogram().getDataPointsList().forEach(point -> {
+                            assertEquals(Arrays.asList(0.0001, 0.00025, 0.0005, 0.001, 0.0025, 0.005),
+                                    point.getExplicitBoundsList().subList(0, 6));
                             assertEquals("1.1", attribute(point.getAttributesList(), "network.protocol.version"));
                             assertEquals("", attribute(point.getAttributesList(), "url.path"));
                             assertEquals("", attribute(point.getAttributesList(), "url.query"));

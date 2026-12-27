@@ -108,3 +108,5 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 - HTTP 指标与部署韧性：区分活动路由请求与 TCP 连接数、直方图计数与采样；说明链路路径字段、指标基数、Collector 故障隔离和导出边界。已回写中英文 Cloud options。
 
 - AsyncResponse 直接复用业务 Future：路由完成时采集、无额外生成桥接对象，不自动恢复跨线程序列化的上下文。已回写中英文 Cloud options 和实际验收示例。
+
+- OTLP 多 AOT 模块：原先每个模块注册并关闭同名 Bean，导致重复注册与生命周期顺序问题。已在中英文 `cloud/options.mdx` 回写应用级共享、信号并集、标准 SDK 关闭和异步终止原因；由独立模块编译及真实 HTTP 测试验证。

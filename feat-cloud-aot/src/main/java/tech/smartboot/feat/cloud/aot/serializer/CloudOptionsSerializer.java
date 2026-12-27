@@ -257,9 +257,6 @@ public final class CloudOptionsSerializer implements Serializer {
 
         printWriter.println("\tprivate List<" + CloudService.class.getSimpleName() + "> services = new " + ArrayList.class.getSimpleName() + "(" + services.size() + ");");
         extensions.forEach(Serializer::serializeProperty);
-        if (otlp.enabled) {
-            printWriter.println("\tprivate " + OtlpConfig.TYPE + " featOtlpRuntime;");
-        }
     }
 
     @Override
@@ -270,11 +267,10 @@ public final class CloudOptionsSerializer implements Serializer {
             printWriter.println("\t\t}");
         }
         if (otlp.enabled) {
-            // Register the optional infrastructure bean before business beans are wired.
-            printWriter.println("\t\tfeatOtlpRuntime = new " + OtlpConfig.TYPE + "();");
-            printWriter.println("\t\tfeatOtlpRuntime.setTraces(" + otlp.tracesExpression() + ");");
-            printWriter.println("\t\tfeatOtlpRuntime.setMetrics(" + otlp.metricsExpression() + ");");
-            printWriter.println("\t\tapplicationContext.addBean(\"" + OtlpConfig.BEAN + "\", featOtlpRuntime);");
+            // Each enabled AOT module contributes signals to one application-owned Bean.
+            printWriter.println("\t\tapplicationContext.getOrCreateManagedBean(\"" + OtlpConfig.BEAN + "\", () -> new "
+                    + OtlpConfig.TYPE + "().traces(false), " + OtlpConfig.TYPE + "::start, " + OtlpConfig.TYPE + "::close)"
+                    + ".enableSignals(" + otlp.tracesExpression() + ", " + otlp.metricsExpression() + ");");
         }
         for (Field field : ServerOptions.class.getDeclaredFields()) {
             Class<?> type = field.getType();
@@ -368,10 +364,6 @@ public final class CloudOptionsSerializer implements Serializer {
 
     @Override
     public void serializePostConstruct() {
-        if (otlp.enabled) {
-            // Initialize infrastructure before the application's callbacks can use it.
-            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.start();");
-        }
         printWriter.println("\t\tfor (CloudService service : services) {");
         printWriter.println("\t\t\tservice.postConstruct(applicationContext);");
         printWriter.println("\t\t}");
@@ -384,16 +376,7 @@ public final class CloudOptionsSerializer implements Serializer {
         printWriter.println("\t\t\t\tservice.destroy();");
         printWriter.println("\t\t\t}");
         printWriter.println("\t\t} finally {");
-        if (otlp.enabled) {
-            printWriter.println("\t\t\ttry {");
-        }
         extensions.forEach(Serializer::serializeDestroy);
-        if (otlp.enabled) {
-            printWriter.println("\t\t\t} finally {");
-            printWriter.println("\t\t\t\t// Close the OtlpRuntime bean last: the SDK must stay alive while other services shut down.");
-            printWriter.println("\t\t\t\tif (featOtlpRuntime != null) featOtlpRuntime.close();");
-            printWriter.println("\t\t\t}");
-        }
         printWriter.println("\t\t}");
     }
 }

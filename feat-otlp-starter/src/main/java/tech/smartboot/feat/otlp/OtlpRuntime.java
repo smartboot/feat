@@ -83,9 +83,9 @@ public final class OtlpRuntime implements AutoCloseable {
         if (started) {
             return this;
         }
-        if (!traces && !metrics) {
-            // An enabled build can disable both signals through runtime placeholders.
-            // Do not initialize the SDK or allocate a per-route wrapper in that case.
+        if ((!traces && !metrics) || Boolean.parseBoolean(
+                System.getProperty("otel.sdk.disabled", System.getenv("OTEL_SDK_DISABLED")))) {
+            // Both runtime signals off or the standard SDK disable switch: keep the original routes.
             started = true;
             return this;
         }
@@ -116,7 +116,8 @@ public final class OtlpRuntime implements AutoCloseable {
             DoubleHistogram duration = meter == null ? null : meter.histogramBuilder("http.server.request.duration")
                     .setUnit("s")
                     .setDescription("Duration of Feat Cloud HTTP route handling")
-                    .setExplicitBucketBoundariesAdvice(Arrays.asList(0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
+                    .setExplicitBucketBoundariesAdvice(Arrays.asList(0.0001, 0.00025, 0.0005, 0.001, 0.0025,
+                            0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
                             0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0))
                     .build();
             LongUpDownCounter activeRequests = meter == null ? null : meter.upDownCounterBuilder("http.server.active_requests")
@@ -159,6 +160,13 @@ public final class OtlpRuntime implements AutoCloseable {
     public synchronized void setMetrics(boolean metrics) {
         checkConfigurable();
         this.metrics = metrics;
+    }
+
+    /** Merge enabled signals from independently generated modules before application startup. */
+    public synchronized void enableSignals(boolean traces, boolean metrics) {
+        checkConfigurable();
+        this.traces |= traces;
+        this.metrics |= metrics;
     }
 
     private void checkConfigurable() {
@@ -227,10 +235,10 @@ public final class OtlpRuntime implements AutoCloseable {
                 try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
                     handler.handle(context);
                 } catch (Throwable error) {
-                    observation.finish(error, false);
+                    observation.finish(error, null);
                     throw error;
                 }
-                observation.finish(null, false);
+                observation.finish(null, null);
             }
 
             @Override
@@ -263,14 +271,14 @@ public final class OtlpRuntime implements AutoCloseable {
                 try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
                     handler.handle(context, observed);
                 } catch (Throwable error) {
-                    observation.finish(error, false);
+                    observation.finish(error, null);
                     throw error;
                 }
                 observed.whenComplete((unused, error) -> {
                     // Capture the route result while the response still belongs to this request.
                     // Never change the framework future's outcome, including disconnect races.
                     try {
-                        observation.finish(error, false);
+                        observation.finish(error, null);
                     } finally {
                         if (error == null) {
                             completion.complete(null);
@@ -291,7 +299,7 @@ public final class OtlpRuntime implements AutoCloseable {
                     // the handler is still executing. Only an unexpected disconnect
                     // races the future; an intentional close is observed at completion.
                     if (observation != null && !request.getResponse().isClosed()) {
-                        observation.finish(null, true);
+                        observation.finish(null, "connection_closed");
                     }
                 }
             }
@@ -340,17 +348,18 @@ public final class OtlpRuntime implements AutoCloseable {
                 pending.put(request.Request, observation);
                 // Close/shutdown may have happened before insertion. Recheck
                 // after publishing so a never-completing future cannot leak a span.
-                if (closed.get() || (request.Request instanceof HttpEndpoint
+                boolean shuttingDown = closed.get();
+                if (shuttingDown || (request.Request instanceof HttpEndpoint
                         && ((HttpEndpoint) request.Request).getAioSession().isInvalid()
                         && !((HttpEndpoint) request.Request).getResponse().isClosed())) {
-                    observation.finish(null, true);
+                    observation.finish(null, shuttingDown ? "server_shutdown" : "connection_closed");
                     return null;
                 }
             }
             return observation;
         } catch (RuntimeException failure) {
             if (observation != null) {
-                observation.finish(failure, false);
+                observation.finish(failure, null);
             } else if (span != null) {
                 span.end();
             }
@@ -395,9 +404,9 @@ public final class OtlpRuntime implements AutoCloseable {
             }
         }
 
-        private void finish(Throwable error, boolean disconnected) {
+        private void finish(Throwable error, String abortReason) {
             if (!asynchronous) {
-                record(error, disconnected);
+                record(error, abortReason);
                 return;
             }
             // A shutdown or disconnect can race the future. Keep the request in
@@ -409,14 +418,14 @@ public final class OtlpRuntime implements AutoCloseable {
                 }
                 ended = true;
                 try {
-                    record(error, disconnected);
+                    record(error, abortReason);
                 } finally {
                     pending.remove(request.Request, this);
                 }
             }
         }
 
-        private void record(Throwable error, boolean disconnected) {
+        private void record(Throwable error, String abortReason) {
             try {
                 HttpResponse response = request.Response;
                 boolean committed = response.getOutputStream().isCommitted();
@@ -426,11 +435,11 @@ public final class OtlpRuntime implements AutoCloseable {
                         && cause.getCause() != null && cause.getCause() != cause) {
                     cause = cause.getCause();
                 }
-                Integer status = disconnected && !committed ? null
+                Integer status = abortReason != null && !committed ? null
                         : !committed && cause != null
                         ? (cause instanceof HttpException ? ((HttpException) cause).getHttpStatus().value() : 500)
                         : response.getHttpStatus().value();
-                String errorType = disconnected ? "connection_closed"
+                String errorType = abortReason != null ? abortReason
                         : cause != null && !(cause instanceof HttpException) ? cause.getClass().getName()
                         : status != null && status >= 500 ? status.toString() : null;
                 if (span != null) {
@@ -525,7 +534,7 @@ public final class OtlpRuntime implements AutoCloseable {
             return;
         }
         try {
-            pending.values().forEach(observation -> observation.finish(null, true));
+            pending.values().forEach(observation -> observation.finish(null, "server_shutdown"));
             if (duration != null) {
                 flushMetrics();
             }

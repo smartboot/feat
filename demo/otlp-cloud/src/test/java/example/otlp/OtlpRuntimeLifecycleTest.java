@@ -47,4 +47,22 @@ public class OtlpRuntimeLifecycleTest {
             assertThrows(IllegalStateException.class, () -> runtime.setTraces(true));
         }
     }
+
+    @Test
+    public void standardSdkDisableBypassesInstrumentationEvenWithSignalsOn() {
+        String key = "otel.sdk.disabled";
+        String before = System.getProperty(key);
+        try (OtlpRuntime runtime = new OtlpRuntime().traces(true).metrics(true)) {
+            System.setProperty(key, "true");
+            runtime.start();
+            assertFalse(runtime.isTracingEnabled());
+            assertFalse(runtime.getTracer("test").spanBuilder("disabled").startSpan().isRecording());
+            RouterHandler handler = context -> {};
+            assertSame(handler, runtime.instrument("/test", false, handler));
+            assertSame(handler, runtime.instrument("/test", true, handler));
+        } finally {
+            if (before == null) System.clearProperty(key); else System.setProperty(key, before);
+        }
+    }
+
 }
