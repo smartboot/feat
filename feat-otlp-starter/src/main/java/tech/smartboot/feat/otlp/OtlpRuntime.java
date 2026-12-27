@@ -4,6 +4,7 @@ import io.opentelemetry.api.OpenTelemetry;
 import io.opentelemetry.api.common.AttributesBuilder;
 import io.opentelemetry.api.common.Attributes;
 import io.opentelemetry.api.metrics.DoubleHistogram;
+import io.opentelemetry.api.metrics.LongUpDownCounter;
 import io.opentelemetry.api.metrics.Meter;
 import io.opentelemetry.api.trace.Span;
 import io.opentelemetry.api.trace.SpanKind;
@@ -61,6 +62,7 @@ public final class OtlpRuntime implements AutoCloseable {
     private OpenTelemetrySdk sdk;
     private Tracer tracer;
     private DoubleHistogram duration;
+    private LongUpDownCounter activeRequests;
     // Publish fully initialized instrumentation to request and business threads.
     private volatile boolean started;
     private final Map<HttpRequest, Observation> pending = new ConcurrentHashMap<>();
@@ -110,16 +112,21 @@ public final class OtlpRuntime implements AutoCloseable {
                 .build().getOpenTelemetrySdk();
         try {
             Tracer tracer = traces ? sdk.getTracer(SCOPE) : null;
-            DoubleHistogram duration = metrics ? sdk.getMeter(SCOPE)
-                    .histogramBuilder("http.server.request.duration")
+            Meter meter = metrics ? sdk.getMeter(SCOPE) : null;
+            DoubleHistogram duration = meter == null ? null : meter.histogramBuilder("http.server.request.duration")
                     .setUnit("s")
                     .setDescription("Duration of Feat Cloud HTTP route handling")
                     .setExplicitBucketBoundariesAdvice(Arrays.asList(0.005, 0.01, 0.025, 0.05, 0.075, 0.1,
                             0.25, 0.5, 0.75, 1.0, 2.5, 5.0, 7.5, 10.0))
-                    .build() : null;
+                    .build();
+            LongUpDownCounter activeRequests = meter == null ? null : meter.upDownCounterBuilder("http.server.active_requests")
+                    .setUnit("{request}")
+                    .setDescription("Number of active Feat Cloud HTTP route handlers")
+                    .build();
             this.sdk = sdk;
             this.tracer = tracer;
             this.duration = duration;
+            this.activeRequests = activeRequests;
             started = true;
         } catch (RuntimeException | Error error) {
             try {
@@ -166,10 +173,7 @@ public final class OtlpRuntime implements AutoCloseable {
         }
     }
 
-    /**
-     * Used by generated routes with a runtime trace switch. Only evaluated when
-     * routes are registered, never by looking up the Bean on a request thread.
-     */
+    /** Whether the running Bean has tracing enabled. */
     public boolean isTracingEnabled() {
         checkStarted();
         return tracer != null;
@@ -251,6 +255,8 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
+                // Reuse the Controller's original AsyncResponse. Only proxy the
+                // route completion so recording precedes Core resetting the request.
                 CompletableFuture<Void> observed = new CompletableFuture<>();
                 // Register only AFTER the delegate returns normally. Core's default
                 // RouterHandler completes its future in finally, even when it throws.
@@ -292,38 +298,6 @@ public final class OtlpRuntime implements AutoCloseable {
         };
     }
 
-    /**
-     * Used only by generated tracing-enabled AsyncResponse routes. Complete the
-     * private response future under the request context, so Core/Cloud's
-     * synchronous response serialization callbacks see the correct parent.
-     * Forward their result only after restoring the completing thread's scope.
-     * This does not wrap arbitrary application executors.
-     */
-    public static <T> void bindAsyncCompletion(CompletableFuture<T> source, CompletableFuture<T> response,
-                                               CompletableFuture<Void> serialized, CompletableFuture<Void> completion) {
-        io.opentelemetry.context.Context captured = io.opentelemetry.context.Context.current();
-        source.whenComplete((result, error) -> {
-            try (Scope ignored = captured.makeCurrent()) {
-                if (error == null) {
-                    response.complete(result);
-                } else {
-                    response.completeExceptionally(error);
-                }
-            } catch (RuntimeException | Error failure) {
-                serialized.completeExceptionally(failure);
-            }
-            // Register outside the scope. For an already-completed business
-            // future the outer router wrapper also waits until the handler returns.
-            serialized.whenComplete((unused, failure) -> {
-                if (failure == null) {
-                    completion.complete(null);
-                } else {
-                    completion.completeExceptionally(failure);
-                }
-            });
-        });
-    }
-
     private Observation tryBegin(Context request, String route, boolean asynchronous) {
         try {
             return begin(request, route, asynchronous);
@@ -336,6 +310,7 @@ public final class OtlpRuntime implements AutoCloseable {
     private Observation begin(Context request, String route, boolean asynchronous) {
         long start = duration == null ? 0 : System.nanoTime();
         String scheme = request.Request.getScheme();
+        String protocol = request.Request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0";
         String original = request.Request.getMethod();
         String method = METHODS.contains(original) ? original : "_OTHER";
         io.opentelemetry.context.Context parent = io.opentelemetry.context.Context.root();
@@ -348,17 +323,19 @@ public final class OtlpRuntime implements AutoCloseable {
                 .setAttribute("http.request.method", method)
                 .setAttribute("http.route", route)
                 .setAttribute("url.scheme", scheme)
+                .setAttribute("url.path", request.Request.getRequestURI())
+                .setAttribute("network.protocol.version", protocol)
                 .startSpan();
+        Observation observation = null;
         try {
-            if (span != null && request.Request.getProtocol() != null) {
-                span.setAttribute("network.protocol.version",
-                        request.Request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0");
-            }
             if (span != null && "_OTHER".equals(method) && original != null) {
                 span.setAttribute("http.request.method_original", original);
             }
-            Observation observation = new Observation(request, route, method, scheme, span,
+            observation = new Observation(request, route, method, scheme, protocol, span,
                     span == null ? parent : parent.with(span), start, asynchronous);
+            // Count before publishing to pending: a disconnect can complete an
+            // observation immediately after it becomes visible to another thread.
+            observation.incrementActive();
             if (asynchronous) {
                 pending.put(request.Request, observation);
                 // Close/shutdown may have happened before insertion. Recheck
@@ -372,7 +349,9 @@ public final class OtlpRuntime implements AutoCloseable {
             }
             return observation;
         } catch (RuntimeException failure) {
-            if (span != null) {
+            if (observation != null) {
+                observation.finish(failure, false);
+            } else if (span != null) {
                 span.end();
             }
             throw failure;
@@ -382,8 +361,9 @@ public final class OtlpRuntime implements AutoCloseable {
     private final class Observation {
         private final Context request;
         private final String route;
-        private final String method;
-        private final String scheme;
+        private final String protocol;
+        private final Attributes activeAttributes;
+        private boolean countedActive;
         private final Span span;
         private final io.opentelemetry.context.Context context;
         private final long start;
@@ -391,16 +371,28 @@ public final class OtlpRuntime implements AutoCloseable {
         // Accessed under this observation's monitor, only on the asynchronous path.
         private boolean ended;
 
-        private Observation(Context request, String route, String method, String scheme, Span span,
+        private Observation(Context request, String route, String method, String scheme, String protocol, Span span,
                             io.opentelemetry.context.Context context, long start, boolean asynchronous) {
             this.request = request;
             this.route = route;
-            this.method = method;
-            this.scheme = scheme;
+            this.protocol = protocol;
+            this.activeAttributes = activeRequests == null ? null : Attributes.builder()
+                    .put("http.request.method", method).put("url.scheme", scheme).build();
             this.span = span;
             this.context = context;
             this.start = start;
             this.asynchronous = asynchronous;
+        }
+
+        private void incrementActive() {
+            if (activeAttributes != null) {
+                try {
+                    activeRequests.add(1, activeAttributes, context);
+                    countedActive = true;
+                } catch (RuntimeException failure) {
+                    warn(failure);
+                }
+            }
         }
 
         private void finish(Throwable error, boolean disconnected) {
@@ -451,10 +443,9 @@ public final class OtlpRuntime implements AutoCloseable {
                     }
                 }
                 if (duration != null) {
-                    AttributesBuilder attributes = Attributes.builder()
-                            .put("http.request.method", method)
+                    AttributesBuilder attributes = Attributes.builder().putAll(activeAttributes)
                             .put("http.route", route)
-                            .put("url.scheme", scheme);
+                            .put("network.protocol.version", protocol);
                     if (status != null) {
                         attributes.put("http.response.status_code", status.longValue());
                     }
@@ -466,6 +457,13 @@ public final class OtlpRuntime implements AutoCloseable {
             } catch (RuntimeException failure) {
                 warn(failure);
             } finally {
+                if (countedActive) {
+                    try {
+                        activeRequests.add(-1, activeAttributes, context);
+                    } catch (RuntimeException failure) {
+                        warn(failure);
+                    }
+                }
                 if (span != null) {
                     try {
                         span.end();

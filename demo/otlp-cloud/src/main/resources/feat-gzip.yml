@@ -1,0 +1,9 @@
+server:
+  gzip: true
+  gzipThreshold: 1
+feat:
+  observability:
+    otlp:
+      enabled: true
+      traces: true
+      metrics: true
