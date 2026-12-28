@@ -69,8 +69,23 @@ public final class OtlpRuntime implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean warned = new AtomicBoolean();
 
-    private boolean traces = true;
+    private final boolean cloudOwned;
+    private boolean traces;
     private boolean metrics;
+
+    public OtlpRuntime() {
+        this(false);
+    }
+
+    private OtlpRuntime(boolean cloudOwned) {
+        this.cloudOwned = cloudOwned;
+        traces = !cloudOwned;
+    }
+
+    /** Internal factory for the generated Cloud service, with both signals initially off. */
+    public static OtlpRuntime forCloud() {
+        return new OtlpRuntime(true);
+    }
 
     /**
      * Called by generated Cloud code before business postConstruct callbacks.
@@ -164,6 +179,10 @@ public final class OtlpRuntime implements AutoCloseable {
 
     /** Merge enabled signals from independently generated modules before application startup. */
     public synchronized void enableSignals(boolean traces, boolean metrics) {
+        // Do not adopt a user-supplied Bean and silently take ownership of its SDK.
+        if (!cloudOwned) {
+            throw new IllegalStateException("duplicated name[otlpRuntime] for external Bean");
+        }
         checkConfigurable();
         this.traces |= traces;
         this.metrics |= metrics;

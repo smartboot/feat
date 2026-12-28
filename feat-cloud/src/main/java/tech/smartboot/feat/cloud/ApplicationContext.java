@@ -17,12 +17,9 @@ import tech.smartboot.feat.core.common.logging.LoggerFactory;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.ServiceLoader;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 
 /**
  * 应用上下文类，负责管理云应用的生命周期
@@ -60,9 +57,7 @@ public final class ApplicationContext {
 
     private final Map<Class, MethodInterceptor> interceptors = new HashMap<>();
 
-    // Only allocated for application-level infrastructure contributed by AOT modules.
-    private List<Runnable> beanInitializers;
-    private Map<String, Runnable> beanDestroyers;
+    private List<Runnable> destroyHooks;
 
     /**
      * 构造函数，创建应用上下文实例
@@ -89,9 +84,8 @@ public final class ApplicationContext {
      * 1. 通过ServiceLoader加载所有CloudService实现
      * 2. 依次调用各服务的loadBean方法加载Bean
      * 3. 依次调用各服务的autowired方法执行依赖注入
-     * 4. 初始化应用级基础设施Bean
-     * 5. 依次调用各服务的postConstruct方法执行初始化
-     * 6. 依次调用各服务的router方法配置路由
+     * 4. 依次调用各服务的postConstruct方法执行初始化
+     * 5. 依次调用各服务的router方法配置路由
      * </p>
      *
      * @throws Throwable 启动过程中可能出现的异常
@@ -116,13 +110,6 @@ public final class ApplicationContext {
         // 依次调用各服务的autowired方法执行依赖注入
         for (CloudService service : services) {
             service.autowired(this);
-        }
-
-        // Initialize shared infrastructure after all modules have contributed configuration,
-        // but before any business postConstruct callback can use it.
-        if (beanInitializers != null) {
-            beanInitializers.forEach(Runnable::run);
-            beanInitializers = null;
         }
 
         // 依次调用各服务的postConstruct方法执行初始化
@@ -166,28 +153,13 @@ public final class ApplicationContext {
     }
 
     /**
-     * Register or reuse an application-scoped infrastructure Bean during loadBean.
-     * All modules contribute to the same instance; initialize runs once before business
-     * postConstruct callbacks, destroy runs after all services (also on startup failure).
-     * Regular named Beans still reject duplicates, including collisions with this name.
+     * 注册应用销毁钩子，在所有CloudService的destroy方法执行后调用，包含启动失败的回滚场景。
      */
-    public <T> T getOrCreateManagedBean(String name, Supplier<T> factory,
-                                       Consumer<T> initialize, Consumer<T> destroy) {
-        if (namedBeans.containsKey(name)) {
-            if (beanDestroyers != null && beanDestroyers.containsKey(name)) {
-                return getBean(name);
-            }
-            throw new IllegalStateException("duplicated name[" + name + "] for managed bean");
+    public void addDestroyHook(Runnable hook) {
+        if (destroyHooks == null) {
+            destroyHooks = new ArrayList<>();
         }
-        T bean = factory.get();
-        addBean(name, bean);
-        if (beanDestroyers == null) {
-            beanInitializers = new ArrayList<>();
-            beanDestroyers = new LinkedHashMap<>();
-        }
-        beanInitializers.add(() -> initialize.accept(bean));
-        beanDestroyers.put(name, () -> destroy.accept(bean));
-        return bean;
+        destroyHooks.add(hook);
     }
 
     /**
@@ -206,17 +178,16 @@ public final class ApplicationContext {
                 LOGGER.error("error destroying apt loader", e);
             }
         }
-        // Keep shared infrastructure alive until every module has finished its destroy callbacks.
-        if (beanDestroyers != null) {
-            for (Runnable destroy : beanDestroyers.values()) {
+        if (destroyHooks != null) {
+            List<Runnable> hooks = destroyHooks;
+            destroyHooks = null;
+            for (Runnable hook : hooks) {
                 try {
-                    destroy.run();
+                    hook.run();
                 } catch (Throwable e) {
-                    LOGGER.error("error destroying managed bean", e);
+                    LOGGER.error("error executing application destroy hook", e);
                 }
             }
-            beanDestroyers = null;
-            beanInitializers = null;
         }
     }
 

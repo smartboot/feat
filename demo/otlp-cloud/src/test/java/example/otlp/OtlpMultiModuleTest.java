@@ -38,10 +38,26 @@ import static org.junit.Assert.*;
 public class OtlpMultiModuleTest {
     @Rule public TemporaryFolder temp = new TemporaryFolder();
     private static final String SERVICES = "META-INF/services/" + CloudService.class.getName();
+    private static final Map<String, OtlpRuntime> INJECTED = new HashMap<>();
     private static final Map<String, OtlpRuntime> INITIALIZED = new HashMap<>();
     private static final List<String> DESTROYED = new ArrayList<>();
+    private static String failAutowired;
     private static String failInit;
     private static String failDestroy;
+    private static boolean runningAtInjectionFailure;
+
+    public static void injected(String module, OtlpRuntime runtime) {
+        INJECTED.put(module, runtime);
+        if (module.equals(failAutowired)) {
+            try {
+                runtime.getTracer();
+                runningAtInjectionFailure = true;
+            } catch (IllegalStateException notStarted) {
+                runningAtInjectionFailure = false;
+            }
+            throw new IllegalStateException("autowire-" + module);
+        }
+    }
 
     public static void initialized(String module, OtlpRuntime runtime) {
         assertTrue("all modules must see the final tracing configuration", runtime.isTracingEnabled());
@@ -53,7 +69,7 @@ public class OtlpMultiModuleTest {
     }
 
     public static void destroyed(String module, OtlpRuntime runtime) {
-        if (INITIALIZED.get(module) != runtime) return;
+        if (runtime == null || INITIALIZED.get(module) != runtime) return;
         Span span = runtime.getTracer("test").spanBuilder("destroy-" + module).startSpan();
         assertTrue(span.isRecording());
         span.end();
@@ -104,6 +120,7 @@ public class OtlpMultiModuleTest {
         try {
             OtlpRuntime last = null;
             for (URL[] order : new URL[][]{{a, b, disabled}, {b, a, disabled}}) {
+                INJECTED.clear();
                 INITIALIZED.clear();
                 DESTROYED.clear();
                 metricRoutes.clear();
@@ -116,6 +133,8 @@ public class OtlpMultiModuleTest {
                         runtime = INITIALIZED.get("A");
                         assertNotNull(runtime);
                         assertSame(runtime, INITIALIZED.get("B"));
+                        // An uninstrumented module can use the shared Bean too.
+                        assertSame(runtime, INITIALIZED.get("Disabled"));
                         assertNotSame(last, runtime);
                         assertEquals("true", get(port, "/A"));
                         assertEquals("true", get(port, "/B"));
@@ -125,12 +144,32 @@ public class OtlpMultiModuleTest {
                         server.shutdown();
                         failDestroy = null;
                     }
-                    assertEquals(new HashSet<>(Arrays.asList("A", "B")), new HashSet<>(DESTROYED));
-                    assertEquals(2, DESTROYED.size());
+                    assertEquals(new HashSet<>(Arrays.asList("A", "B", "Disabled")), new HashSet<>(DESTROYED));
+                    assertEquals(3, DESTROYED.size());
                     assertThrows(IllegalStateException.class, runtime::getTracer);
                     assertEquals(new HashSet<>(Arrays.asList("/A", "/B")), metricRoutes);
                     assertTrue(errors.toString(), errors.isEmpty());
                     last = runtime;
+                }
+            }
+            // Autowiring can fail either before the owner starts the SDK or after it has started.
+            for (String module : Arrays.asList("A", "B")) {
+                INJECTED.clear();
+                INITIALIZED.clear();
+                DESTROYED.clear();
+                failAutowired = module;
+                runningAtInjectionFailure = false;
+                try (URLClassLoader modules = moduleLoader(new URL[]{a, b}, original)) {
+                    Thread.currentThread().setContextClassLoader(modules);
+                    RuntimeException failure = assertThrows(RuntimeException.class, () -> FeatCloud.cloudServer());
+                    assertEquals("autowire-" + module, failure.getCause().getMessage());
+                    assertEquals("B".equals(module), runningAtInjectionFailure);
+                    assertTrue(INITIALIZED.isEmpty());
+                    OtlpRuntime runtime = INJECTED.get(module);
+                    assertNotNull(runtime);
+                    assertThrows(IllegalStateException.class, runtime::start);
+                } finally {
+                    failAutowired = null;
                 }
             }
             // A user-supplied normal Bean is not an implicit lifecycle owner.
@@ -146,6 +185,9 @@ public class OtlpMultiModuleTest {
                     assertThrows(IllegalStateException.class, external::getTracer);
                     assertSame(external, external.start()); // the caller still owns it
                 }
+                RuntimeException failure = assertThrows(RuntimeException.class,
+                        () -> FeatCloud.cloudServer(opts -> opts.registerBean("otlpRuntime", new Object())));
+                assertTrue(failure.getCause().getMessage().contains("duplicated name[otlpRuntime]"));
             }
             // Fail the second module's PostConstruct in each loading order. All initialized
             // modules can still record during rollback, then the common runtime is closed.
@@ -169,8 +211,10 @@ public class OtlpMultiModuleTest {
             previous.forEach((key, value) -> {
                 if (value == null) System.clearProperty(key); else System.setProperty(key, value);
             });
+            failAutowired = null;
             failInit = null;
             failDestroy = null;
+            INJECTED.clear();
             INITIALIZED.clear();
             DESTROYED.clear();
             collector.stop(0);
@@ -188,10 +232,10 @@ public class OtlpMultiModuleTest {
         String java = "package fixture;\nimport tech.smartboot.feat.cloud.annotation.*;\n"
                 + "import io.opentelemetry.api.trace.Span;\n"
                 + "@Controller public class " + className + " {\n"
-                + (enabled ? "@Autowired private tech.smartboot.feat.otlp.OtlpRuntime otlpRuntime;\n"
-                + "public void setOtlpRuntime(tech.smartboot.feat.otlp.OtlpRuntime value) { otlpRuntime = value; }\n"
+                + "@Autowired private tech.smartboot.feat.otlp.OtlpRuntime otlpRuntime;\n"
+                + "public void setOtlpRuntime(tech.smartboot.feat.otlp.OtlpRuntime value) { otlpRuntime = value; example.otlp.OtlpMultiModuleTest.injected(\"" + name + "\", value); }\n"
                 + "@PostConstruct public void init() { example.otlp.OtlpMultiModuleTest.initialized(\"" + name + "\", otlpRuntime); }\n"
-                + "@PreDestroy public void destroy() { example.otlp.OtlpMultiModuleTest.destroyed(\"" + name + "\", otlpRuntime); }\n" : "")
+                + "@PreDestroy public void destroy() { example.otlp.OtlpMultiModuleTest.destroyed(\"" + name + "\", otlpRuntime); }\n"
                 + "@RequestMapping(\"/" + name + "\") public String probe() { return String.valueOf(Span.current().getSpanContext().isValid()); }\n}\n";
         Files.write(source, java.getBytes(StandardCharsets.UTF_8));
         ByteArrayOutputStream output = new ByteArrayOutputStream();

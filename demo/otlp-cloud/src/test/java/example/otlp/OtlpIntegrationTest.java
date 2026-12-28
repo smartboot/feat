@@ -600,8 +600,15 @@ public class OtlpIntegrationTest {
         for (Path source : sources) {
             String name = source.getFileName().toString();
             String code = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+            assertFalse(name + " must not use a separate managed Bean API", code.contains("getOrCreateManagedBean"));
             if (name.contains("Prod")) {
                 prod |= code.contains("tech.smartboot.feat.otlp.OtlpRuntime");
+            }
+            if (name.startsWith("FeatApplication") && code.contains("OtlpRuntime.forCloud()")) {
+                assertTrue(code.contains("applicationContext.getBean(\"otlpRuntime\")"));
+                assertTrue(code.contains("applicationContext.addBean(\"otlpRuntime\", featOtlpRuntime)"));
+                assertTrue(code.contains("applicationContext.addDestroyHook(featOtlpRuntime::close)"));
+                assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.start()"));
             }
             // Every profile must retain the original AsyncResponse and completion
             // call. There is no tracing-specific branch or bridge allocation.
@@ -621,6 +628,7 @@ public class OtlpIntegrationTest {
             if (name.contains("Dev")) {
                 dev = true;
                 assertFalse(code.contains("tech.smartboot.feat.otlp.OtlpRuntime"));
+                assertFalse(code.contains("addDestroyHook"));
             }
             if (name.equals("FeatApplication.java") || name.equals("OrdersControllerCloudService.java")) {
                 assertFalse(code.contains("tech.smartboot.feat.otlp.OtlpRuntime"));
