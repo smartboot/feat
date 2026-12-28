@@ -268,6 +268,10 @@ public class OtlpIntegrationTest {
         CountDownLatch rejectedMetrics = new CountDownLatch(1);
         com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
                 new InetSocketAddress("127.0.0.1", 0), 0);
+        // A mock Collector must serve both exporters concurrently (JDK 8's default
+        // HttpServer executor is single-threaded, unlike a real OTLP Collector).
+        ExecutorService receiver = Executors.newFixedThreadPool(4);
+        collector.setExecutor(receiver);
         collector.createContext("/v1/traces", exchange -> receiveOrReject(exchange, true, healthy, rejectedTraces));
         collector.createContext("/v1/metrics", exchange -> receiveOrReject(exchange, false, healthy, rejectedMetrics));
         collector.start();
@@ -282,7 +286,7 @@ public class OtlpIntegrationTest {
             System.setProperty("otel.exporter.otlp.endpoint", "http://127.0.0.1:" + collector.getAddress().getPort());
             System.setProperty("otel.exporter.otlp.protocol", "http/protobuf");
             System.setProperty("otel.exporter.otlp.headers", "X-Feat-Test=local-credential");
-            System.setProperty("otel.exporter.otlp.timeout", "1000");
+            System.setProperty("otel.exporter.otlp.timeout", "5000");
             System.setProperty("otel.traces.exporter", "otlp");
             System.setProperty("otel.metrics.exporter", "otlp");
             System.setProperty("otel.bsp.schedule.delay", "50");
@@ -306,7 +310,9 @@ public class OtlpIntegrationTest {
         } finally {
             healthy.set(true);
             if (server != null) server.shutdown();
-            collector.stop(0);
+            // Finish in-flight HTTP exchanges instead of aborting the receiver immediately.
+            collector.stop(1);
+            receiver.shutdownNow();
             for (int i = 0; i < keys.length; i++) {
                 if (before[i] == null) System.clearProperty(keys[i]);
                 else System.setProperty(keys[i], before[i]);
