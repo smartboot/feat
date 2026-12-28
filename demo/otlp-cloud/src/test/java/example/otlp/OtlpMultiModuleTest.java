@@ -1,6 +1,7 @@
 package example.otlp;
 
 import io.opentelemetry.api.trace.Span;
+import io.opentelemetry.api.trace.Tracer;
 import io.opentelemetry.proto.collector.metrics.v1.ExportMetricsServiceRequest;
 import org.junit.Rule;
 import org.junit.Test;
@@ -41,6 +42,7 @@ public class OtlpMultiModuleTest {
     private static final Map<String, OtlpRuntime> INJECTED = new HashMap<>();
     private static final Map<String, OtlpRuntime> INITIALIZED = new HashMap<>();
     private static final List<String> DESTROYED = new ArrayList<>();
+    private static final List<String> TRACED_DURING_DESTROY = new ArrayList<>();
     private static String failAutowired;
     private static String failInit;
     private static String failDestroy;
@@ -70,10 +72,20 @@ public class OtlpMultiModuleTest {
 
     public static void destroyed(String module, OtlpRuntime runtime) {
         if (runtime == null || INITIALIZED.get(module) != runtime) return;
-        Span span = runtime.getTracer("test").spanBuilder("destroy-" + module).startSpan();
-        assertTrue(span.isRecording());
-        span.end();
         DESTROYED.add(module);
+        // Only the owner guarantees SDK availability during its own destruction.
+        Tracer tracer;
+        try {
+            tracer = runtime.getTracer("test");
+        } catch (IllegalStateException closed) {
+            tracer = null;
+        }
+        if (tracer != null) {
+            Span span = tracer.spanBuilder("destroy-" + module).startSpan();
+            assertTrue(span.isRecording());
+            span.end();
+            TRACED_DURING_DESTROY.add(module);
+        }
         if (module.equals(failDestroy)) throw new IllegalStateException("destroy-" + module);
     }
 
@@ -123,6 +135,7 @@ public class OtlpMultiModuleTest {
                 INJECTED.clear();
                 INITIALIZED.clear();
                 DESTROYED.clear();
+                TRACED_DURING_DESTROY.clear();
                 metricRoutes.clear();
                 try (URLClassLoader modules = moduleLoader(order, original)) {
                     Thread.currentThread().setContextClassLoader(modules);
@@ -139,13 +152,15 @@ public class OtlpMultiModuleTest {
                         assertEquals("true", get(port, "/A"));
                         assertEquals("true", get(port, "/B"));
                         assertEquals("false", get(port, "/Disabled"));
-                        failDestroy = "A"; // one module's destroy failure must not close the SDK early
+                        failDestroy = "A"; // both owner and non-owner cleanup failures, across the two orders
                     } finally {
                         server.shutdown();
                         failDestroy = null;
                     }
-                    assertEquals(new HashSet<>(Arrays.asList("A", "B", "Disabled")), new HashSet<>(DESTROYED));
-                    assertEquals(3, DESTROYED.size());
+                    String owner = order[0].equals(a) ? "A" : "B";
+                    String other = owner.equals("A") ? "B" : "A";
+                    assertEquals(Arrays.asList(owner, other, "Disabled"), DESTROYED);
+                    assertEquals(Arrays.asList(owner), TRACED_DURING_DESTROY);
                     assertThrows(IllegalStateException.class, runtime::getTracer);
                     assertEquals(new HashSet<>(Arrays.asList("/A", "/B")), metricRoutes);
                     assertTrue(errors.toString(), errors.isEmpty());
@@ -157,6 +172,7 @@ public class OtlpMultiModuleTest {
                 INJECTED.clear();
                 INITIALIZED.clear();
                 DESTROYED.clear();
+                TRACED_DURING_DESTROY.clear();
                 failAutowired = module;
                 runningAtInjectionFailure = false;
                 try (URLClassLoader modules = moduleLoader(new URL[]{a, b}, original)) {
@@ -175,6 +191,7 @@ public class OtlpMultiModuleTest {
             // A user-supplied normal Bean is not an implicit lifecycle owner.
             INITIALIZED.clear();
             DESTROYED.clear();
+            TRACED_DURING_DESTROY.clear();
             try (URLClassLoader modules = moduleLoader(new URL[]{a, b}, original)) {
                 Thread.currentThread().setContextClassLoader(modules);
                 try (OtlpRuntime external = new OtlpRuntime()) {
@@ -189,11 +206,12 @@ public class OtlpMultiModuleTest {
                         () -> FeatCloud.cloudServer(opts -> opts.registerBean("otlpRuntime", new Object())));
                 assertTrue(failure.getCause().getMessage().contains("duplicated name[otlpRuntime]"));
             }
-            // Fail the second module's PostConstruct in each loading order. All initialized
-            // modules can still record during rollback, then the common runtime is closed.
+            // Fail the second module's PostConstruct in each loading order. The owner
+            // closes during rollback, and later modules still receive their destroy callbacks.
             for (URL[] order : new URL[][]{{a, b}, {b, a}}) {
                 INITIALIZED.clear();
                 DESTROYED.clear();
+                TRACED_DURING_DESTROY.clear();
                 failInit = order[0].equals(a) ? "B" : "A";
                 try (URLClassLoader modules = moduleLoader(order, original)) {
                     Thread.currentThread().setContextClassLoader(modules);
@@ -202,7 +220,9 @@ public class OtlpMultiModuleTest {
                     OtlpRuntime runtime = INITIALIZED.get("A");
                     assertNotNull(runtime);
                     assertSame(runtime, INITIALIZED.get("B"));
-                    assertEquals(new HashSet<>(Arrays.asList("A", "B")), new HashSet<>(DESTROYED));
+                    String owner = order[0].equals(a) ? "A" : "B";
+                    assertEquals(Arrays.asList(owner, failInit), DESTROYED);
+                    assertEquals(Arrays.asList(owner), TRACED_DURING_DESTROY);
                     assertThrows(IllegalStateException.class, runtime::getTracer);
                 }
             }
@@ -217,6 +237,7 @@ public class OtlpMultiModuleTest {
             INJECTED.clear();
             INITIALIZED.clear();
             DESTROYED.clear();
+            TRACED_DURING_DESTROY.clear();
             collector.stop(0);
         }
     }

@@ -111,4 +111,4 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 
 - OTLP 多 AOT 模块：原先每个模块注册并关闭同名 Bean，导致重复注册与生命周期顺序问题。已在中英文 `cloud/options.mdx` 回写应用级共享、信号并集、标准 SDK 关闭和异步终止原因；由独立模块编译及真实 HTTP 测试验证。
 
-- OTLP 生命周期简化：复用 `ApplicationContext.getBean/addBean` 及现有 `autowired` 阶段，应用销毁钩子确保先完成业务销毁再关闭 SDK；中英文配置文档明确 SDK 从 `@PostConstruct` 起可用，补充依赖注入阶段失败回滚验证。
+- OTLP 生命周期简化：复用 `ApplicationContext.getBean/addBean` 及现有 `autowired` 阶段，由首个注册 Bean 的 CloudService 在自身 `destroy()` 中关闭 SDK，无需修改 ApplicationContext；中英文配置文档明确 SDK 从 `@PostConstruct` 起可用、其他模块的 `@PreDestroy` 阶段不保证可用，补充依赖注入及销毁阶段失败回滚验证。

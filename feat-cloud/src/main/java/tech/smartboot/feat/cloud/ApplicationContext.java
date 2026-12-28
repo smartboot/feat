@@ -57,8 +57,6 @@ public final class ApplicationContext {
 
     private final Map<Class, MethodInterceptor> interceptors = new HashMap<>();
 
-    private List<Runnable> destroyHooks;
-
     /**
      * 构造函数，创建应用上下文实例
      *
@@ -153,16 +151,6 @@ public final class ApplicationContext {
     }
 
     /**
-     * 注册应用销毁钩子，在所有CloudService的destroy方法执行后调用，包含启动失败的回滚场景。
-     */
-    public void addDestroyHook(Runnable hook) {
-        if (destroyHooks == null) {
-            destroyHooks = new ArrayList<>();
-        }
-        destroyHooks.add(hook);
-    }
-
-    /**
      * 销毁应用上下文，执行清理工作
      * <p>
      * 依次调用所有云服务的destroy方法，执行资源清理工作
@@ -176,17 +164,6 @@ public final class ApplicationContext {
             } catch (Throwable e) {
                 // 如果某个服务清理过程中出现异常，记录日志但继续处理其他服务
                 LOGGER.error("error destroying apt loader", e);
-            }
-        }
-        if (destroyHooks != null) {
-            List<Runnable> hooks = destroyHooks;
-            destroyHooks = null;
-            for (Runnable hook : hooks) {
-                try {
-                    hook.run();
-                } catch (Throwable e) {
-                    LOGGER.error("error executing application destroy hook", e);
-                }
             }
         }
     }

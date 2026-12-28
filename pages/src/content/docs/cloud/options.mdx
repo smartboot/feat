@@ -104,7 +104,7 @@ Span 包含实际请求路径 `url.path`，指标不包含原始路径、查询�
 
 不包含路由前拒绝、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。异步路由直接复用业务返回的 `AsyncResponse`，在路由完成时结束 Span、记录指标；不会自动向跨线程的响应序列化回调注入 Trace Context。业务自行创建的异步任务须显式捕获并包装 OTel Context。旧开发分支 OTLP 生成代码需要 `mvn clean compile` 重新生成。[可运行验收示例](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。
 
-生成的 `FeatApplication*` 在开启的 Profile 中共同注册一个应用级 Bean `otlpRuntime`，独立编译的多个模块共享同一 SDK。所有启用模块的 Trace/Metrics 开关取并集，应用级信号对所有已插桩路由生效，不受模块加载顺序影响；未启用的模块依旧不生成插桩。业务可以注入 `@Autowired private OtlpRuntime otlpRuntime;`，从任意模块的 `@PostConstruct` 回调起使用 `getTracer("orders")` 和 `getMeter("orders")` 手工埋点；关闭的信号返回 OpenTelemetry 官方空操作实现。SDK 由首个注册该 Bean 的模块在依赖注入阶段启动，不要在构造方法、Bean 工厂方法或依赖注入 setter 中使用 SDK。应用销毁或启动失败回滚时，在所有模块的业务销毁回调之后尝试刷新待导出指标并关闭已启动的 SDK；导出仍为尽力而为，不保证远端接收。
+生成的 `FeatApplication*` 在开启的 Profile 中共同注册一个应用级 Bean `otlpRuntime`，独立编译的多个模块共享同一 SDK。所有启用模块的 Trace/Metrics 开关取并集，应用级信号对所有已插桩路由生效，不受模块加载顺序影响；未启用的模块依旧不生成插桩。业务可以注入 `@Autowired private OtlpRuntime otlpRuntime;`，从任意模块的 `@PostConstruct` 回调起使用 `getTracer("orders")` 和 `getMeter("orders")` 手工埋点；关闭的信号返回 OpenTelemetry 官方空操作实现。SDK 由首个注册该 Bean 的模块在依赖注入阶段启动，不要在构造方法、Bean 工厂方法或依赖注入 setter 中使用 SDK。应用销毁或启动失败回滚时，负责注册 Bean 的模块在自己的销毁阶段尝试刷新待导出指标并关闭 SDK。其他模块的 `@PreDestroy` 回调可能在 SDK 关闭后执行，不应依赖此时仍可手工埋点。导出仍为尽力而为，不保证远端接收。
 
 编译时关闭 OTLP 的模块不注册该 Bean；只有应用中至少一个激活的模块开启 OTLP 时才存在该 Bean，因此不要在需要跨开启/关闭 Profile 运行的业务类中强制注入它。若需要在同一产物中灵活切换信号，可保持 `enabled: true` 并使用上述运行期信号占位符。
 

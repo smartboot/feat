@@ -275,7 +275,6 @@ public final class CloudOptionsSerializer implements Serializer {
             printWriter.println("\t\tif (otlpBean == null) {");
             printWriter.println("\t\t\tfeatOtlpRuntime = " + OtlpConfig.TYPE + ".forCloud();");
             printWriter.println("\t\t\tapplicationContext.addBean(\"" + OtlpConfig.BEAN + "\", featOtlpRuntime);");
-            printWriter.println("\t\t\tapplicationContext.addDestroyHook(featOtlpRuntime::close);");
             printWriter.println("\t\t\totlpBean = featOtlpRuntime;");
             printWriter.println("\t\t}");
             printWriter.println("\t\tif (!(otlpBean instanceof " + OtlpConfig.TYPE + ")) {");
@@ -392,7 +391,20 @@ public final class CloudOptionsSerializer implements Serializer {
         printWriter.println("\t\t\t\tservice.destroy();");
         printWriter.println("\t\t\t}");
         printWriter.println("\t\t} finally {");
+        // Close only the runtime owned by this generated service, even if cleanup fails.
+        if (otlp.enabled && !extensions.isEmpty()) {
+            printWriter.println("\t\t\ttry {");
+        }
         extensions.forEach(Serializer::serializeDestroy);
+        if (otlp.enabled) {
+            if (!extensions.isEmpty()) {
+                printWriter.println("\t\t\t} finally {");
+            }
+            printWriter.println("\t\t\tif (featOtlpRuntime != null) featOtlpRuntime.close();");
+            if (!extensions.isEmpty()) {
+                printWriter.println("\t\t\t}");
+            }
+        }
         printWriter.println("\t\t}");
     }
 }
