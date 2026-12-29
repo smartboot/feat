@@ -88,7 +88,7 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     /**
-     * Called by generated Cloud code before business postConstruct callbacks.
+     * Called by generated Cloud code after all modules load their Beans, before dependency injection.
      * Idempotent while open; configuration is frozen once started.
      */
     public synchronized OtlpRuntime start() {

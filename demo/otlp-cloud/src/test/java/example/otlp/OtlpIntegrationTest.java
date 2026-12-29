@@ -615,7 +615,13 @@ public class OtlpIntegrationTest {
                 assertTrue(code.contains("applicationContext.getBean(\"otlpRuntime\")"));
                 assertTrue(code.contains("applicationContext.addBean(\"otlpRuntime\", featOtlpRuntime)"));
                 assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.close()"));
-                assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.start()"));
+                String start = "if (featOtlpRuntime != null) featOtlpRuntime.start()";
+                int methodBean = code.indexOf("public void loadMethodBean(");
+                int autowired = code.indexOf("public void autowired(");
+                assertTrue(methodBean >= 0 && autowired > methodBean);
+                assertTrue(code.substring(methodBean, autowired).contains(start));
+                assertEquals("SDK must be started once in generated loadMethodBean", 1,
+                        code.split(Pattern.quote(start), -1).length - 1);
             }
             // Every profile must retain the original AsyncResponse and completion
             // call. There is no tracing-specific branch or bridge allocation.

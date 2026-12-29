@@ -46,17 +46,32 @@ public class OtlpMultiModuleTest {
     private static String failAutowired;
     private static String failInit;
     private static String failDestroy;
-    private static boolean runningAtInjectionFailure;
+    private static String failFactory;
+    private static OtlpRuntime factoryFailureRuntime;
+
+    public static Object methodBean(String module, OtlpRuntime runtime) {
+        if (!"Disabled".equals(module)) {
+            // Each enabled module's factory runs at or after the SDK owner's initialization.
+            assertTrue("SDK must already be running in the enabled module's factory", runtime.isTracingEnabled());
+        }
+        if (module.equals(failFactory)) {
+            // For the failure fixture, the disabled module runs before the SDK owner.
+            if ("Disabled".equals(module)) {
+                assertThrows(IllegalStateException.class, runtime::getTracer);
+            }
+            factoryFailureRuntime = runtime;
+            throw new IllegalStateException("factory-" + module);
+        }
+        return new Object();
+    }
 
     public static void injected(String module, OtlpRuntime runtime) {
         INJECTED.put(module, runtime);
+        assertTrue("SDK must be running before every module's dependency injection", runtime.isTracingEnabled());
+        Span span = runtime.getTracer("test").spanBuilder("inject-" + module).startSpan();
+        assertTrue(span.isRecording());
+        span.end();
         if (module.equals(failAutowired)) {
-            try {
-                runtime.getTracer();
-                runningAtInjectionFailure = true;
-            } catch (IllegalStateException notStarted) {
-                runningAtInjectionFailure = false;
-            }
             throw new IllegalStateException("autowire-" + module);
         }
     }
@@ -131,7 +146,7 @@ public class OtlpMultiModuleTest {
         ClassLoader original = Thread.currentThread().getContextClassLoader();
         try {
             OtlpRuntime last = null;
-            for (URL[] order : new URL[][]{{a, b, disabled}, {b, a, disabled}}) {
+            for (URL[] order : new URL[][]{{a, b, disabled}, {b, a, disabled}, {disabled, a, b}, {disabled, b, a}}) {
                 INJECTED.clear();
                 INITIALIZED.clear();
                 DESTROYED.clear();
@@ -157,29 +172,54 @@ public class OtlpMultiModuleTest {
                         server.shutdown();
                         failDestroy = null;
                     }
-                    String owner = order[0].equals(a) ? "A" : "B";
-                    String other = owner.equals("A") ? "B" : "A";
-                    assertEquals(Arrays.asList(owner, other, "Disabled"), DESTROYED);
-                    assertEquals(Arrays.asList(owner), TRACED_DURING_DESTROY);
+                    List<String> moduleOrder = new ArrayList<>();
+                    for (URL url : order) {
+                        moduleOrder.add(url.equals(a) ? "A" : url.equals(b) ? "B" : "Disabled");
+                    }
+                    String owner = order[0].equals(disabled) ? moduleOrder.get(1) : moduleOrder.get(0);
+                    assertEquals(moduleOrder, DESTROYED);
+                    assertEquals(moduleOrder.subList(0, moduleOrder.indexOf(owner) + 1), TRACED_DURING_DESTROY);
+                    assertEquals(3, INJECTED.size());
+                    for (OtlpRuntime injected : INJECTED.values()) {
+                        assertSame(runtime, injected);
+                    }
                     assertThrows(IllegalStateException.class, runtime::getTracer);
                     assertEquals(new HashSet<>(Arrays.asList("/A", "/B")), metricRoutes);
                     assertTrue(errors.toString(), errors.isEmpty());
                     last = runtime;
                 }
             }
-            // Autowiring can fail either before the owner starts the SDK or after it has started.
-            for (String module : Arrays.asList("A", "B")) {
+            // A method Bean can fail before SDK startup (an earlier disabled module)
+            // or after startup (the owner and subsequent enabled module).
+            for (String module : Arrays.asList("Disabled", "A", "B")) {
+                INJECTED.clear();
+                INITIALIZED.clear();
+                failFactory = module;
+                factoryFailureRuntime = null;
+                try (URLClassLoader modules = moduleLoader(new URL[]{disabled, a, b}, original)) {
+                    Thread.currentThread().setContextClassLoader(modules);
+                    RuntimeException failure = assertThrows(RuntimeException.class, () -> FeatCloud.cloudServer());
+                    assertEquals("factory-" + module, failure.getCause().getMessage());
+                    assertNotNull(factoryFailureRuntime);
+                    assertTrue(INJECTED.isEmpty());
+                    assertTrue(INITIALIZED.isEmpty());
+                    assertThrows(IllegalStateException.class, factoryFailureRuntime::start);
+                } finally {
+                    failFactory = null;
+                    factoryFailureRuntime = null;
+                }
+            }
+            // All autowiring now runs after SDK startup, even for a disabled module before the owner.
+            for (String module : Arrays.asList("Disabled", "A", "B")) {
                 INJECTED.clear();
                 INITIALIZED.clear();
                 DESTROYED.clear();
                 TRACED_DURING_DESTROY.clear();
                 failAutowired = module;
-                runningAtInjectionFailure = false;
-                try (URLClassLoader modules = moduleLoader(new URL[]{a, b}, original)) {
+                try (URLClassLoader modules = moduleLoader(new URL[]{disabled, a, b}, original)) {
                     Thread.currentThread().setContextClassLoader(modules);
                     RuntimeException failure = assertThrows(RuntimeException.class, () -> FeatCloud.cloudServer());
                     assertEquals("autowire-" + module, failure.getCause().getMessage());
-                    assertEquals("B".equals(module), runningAtInjectionFailure);
                     assertTrue(INITIALIZED.isEmpty());
                     OtlpRuntime runtime = INJECTED.get(module);
                     assertNotNull(runtime);
@@ -232,6 +272,8 @@ public class OtlpMultiModuleTest {
                 if (value == null) System.clearProperty(key); else System.setProperty(key, value);
             });
             failAutowired = null;
+            failFactory = null;
+            factoryFailureRuntime = null;
             failInit = null;
             failDestroy = null;
             INJECTED.clear();
@@ -254,6 +296,7 @@ public class OtlpMultiModuleTest {
                 + "import io.opentelemetry.api.trace.Span;\n"
                 + "@Controller public class " + className + " {\n"
                 + "@Autowired private tech.smartboot.feat.otlp.OtlpRuntime otlpRuntime;\n"
+                + "@Bean public Object factory" + name + "(tech.smartboot.feat.otlp.OtlpRuntime otlpRuntime) { return example.otlp.OtlpMultiModuleTest.methodBean(\"" + name + "\", otlpRuntime); }\n"
                 + "public void setOtlpRuntime(tech.smartboot.feat.otlp.OtlpRuntime value) { otlpRuntime = value; example.otlp.OtlpMultiModuleTest.injected(\"" + name + "\", value); }\n"
                 + "@PostConstruct public void init() { example.otlp.OtlpMultiModuleTest.initialized(\"" + name + "\", otlpRuntime); }\n"
                 + "@PreDestroy public void destroy() { example.otlp.OtlpMultiModuleTest.destroyed(\"" + name + "\", otlpRuntime); }\n"

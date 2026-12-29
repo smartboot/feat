@@ -330,6 +330,10 @@ public final class CloudOptionsSerializer implements Serializer {
 
     @Override
     public void serializeLoadMethodBean() {
+        if (otlp.enabled) {
+            // All modules have contributed signals in loadBean; start before dependency injection.
+            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.start();");
+        }
         printWriter.println("\t\tfor (CloudService service : services) {");
         printWriter.println("\t\t\tservice.loadMethodBean(applicationContext);");
         printWriter.println("\t\t}");
@@ -340,10 +344,6 @@ public final class CloudOptionsSerializer implements Serializer {
         printWriter.println("\t\tfor (CloudService service : services) {");
         printWriter.println("\t\t\tservice.autowired(applicationContext);");
         printWriter.println("\t\t}");
-        if (otlp.enabled) {
-            // All modules have loaded their Beans and contributed signals before autowired.
-            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.start();");
-        }
     }
 
     @Override
