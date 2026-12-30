@@ -20,7 +20,8 @@ verifies exactly-once observation of disconnected/unfinished requests on shutdow
 Generated sources for every profile must reuse the original `AsyncResponse` via
 `response` or `gzipResponse`, without creating any additional response or Future.
 It checks `http.server.active_requests` as a non-monotonic UpDownCounter (unit
-`{request}`), including 3 -> 2 -> 0 across normal completion, disconnect and shutdown, verifies
+`{request}`), including active counts remaining unchanged on disconnect and
+decreasing only on completion or shutdown, verifies
 HTTP protocol version and excludes raw path/query from metric attributes.
 A rejecting OTLP receiver returns HTTP 503 to the official exporters and then
 recovers; tests assert intact application responses, configured exporter headers,
@@ -52,9 +53,12 @@ wrapping the Controller's RouterHandler or modifying Core. Arbitrary user
 executor tasks require explicit context capture and wrapping. The original
 AsyncResponse and its business Future are reused. A single proxy completion
 ensures observation precedes Core's endpoint reset even when a synchronous
-Controller's interceptor completes asynchronously. Each proxy directly owns
-its pending observation; the SDK keeps only a set of unfinished observations
-for shutdown. No request Context
+Controller's interceptor completes asynchronously. The observation is local to
+the handler invocation and its completion callback. The SDK keeps only a set
+of unfinished observations for shutdown. Closing a TCP connection or response
+does not end a handler observation. Business futures that never complete retain
+their observations until SDK shutdown; applications must ensure eventual
+completion, timeout or cancellation. No request Context
 is automatically installed during cross-thread response serialization; inline
 serialization naturally runs in the Controller's scope. Rebuild applications
 compiled with earlier development-branch OTLP wiring using `mvn clean compile`.

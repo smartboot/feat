@@ -64,7 +64,7 @@ public final class OtlpRuntime implements AutoCloseable {
     private LongUpDownCounter activeRequests;
     // Publish fully initialized instrumentation to request and business threads.
     private volatile boolean started;
-    // The proxy owns its request; the SDK only needs unfinished observations at shutdown.
+    // Only unfinished handler completions are retained for SDK shutdown.
     private final Set<Observation> pending = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean warned = new AtomicBoolean();
@@ -226,7 +226,7 @@ public final class OtlpRuntime implements AutoCloseable {
     /**
      * Decorate the actual HTTP handler selected by Router.onHeaderComplete.
      * Generated routes supply a normalized route template and install the proxy
-     * on the current endpoint only. The proxy must not be shared across requests.
+     * on the matched endpoint. Observations are local to each handler invocation.
      * Disabled signals preserve the original handler and do not allocate a proxy.
      */
     public HttpHandler instrument(String route, HttpHandler handler) {
@@ -239,9 +239,6 @@ public final class OtlpRuntime implements AutoCloseable {
     private final class OtlpHttpHandler implements HttpHandler {
         private final String route;
         private final HttpHandler handler;
-        // Published only once the delegate has returned with an unfinished Future.
-        // onClose may run on a different thread.
-        private volatile Observation pendingObservation;
 
         private OtlpHttpHandler(String route, HttpHandler handler) {
             this.route = route;
@@ -293,26 +290,19 @@ public final class OtlpRuntime implements AutoCloseable {
                 return;
             }
 
-            // Only genuinely unfinished requests need pending tracking. A close
-            // may have occurred while the delegate was running (including an
-            // explicit Response.close followed by a never-completing response).
+            // The observation follows handler completion, not the socket lifetime.
+            // Retain only unfinished completions for SDK shutdown.
             if (!observed.isDone()) {
                 observation.tracked = true;
                 pending.add(observation);
-                // Publish to onClose only after registering for shutdown; an
-                // earlier disconnect is covered by the session check below.
-                pendingObservation = observation;
-                boolean shuttingDown = closed.get();
-                if (!observed.isDone() && (shuttingDown || (request instanceof HttpEndpoint
-                        && ((HttpEndpoint) request).getAioSession().isInvalid()))) {
-                    observation.finish(null, shuttingDown ? "server_shutdown" : "connection_closed");
+                if (closed.get()) {
+                    observation.finish(null, "server_shutdown");
                 }
             }
             observed.whenComplete((unused, error) -> {
                 try {
                     observation.finish(error, null);
                 } finally {
-                    pendingObservation = null;
                     if (error == null) {
                         completion.complete(null);
                     } else {
@@ -324,15 +314,7 @@ public final class OtlpRuntime implements AutoCloseable {
 
         @Override
         public void onClose(HttpEndpoint request) {
-            try {
-                handler.onClose(request);
-            } finally {
-                Observation observation = pendingObservation;
-                if (observation != null) {
-                    observation.finish(null, "connection_closed");
-                    pendingObservation = null;
-                }
-            }
+            handler.onClose(request);
         }
     }
 
@@ -394,7 +376,7 @@ public final class OtlpRuntime implements AutoCloseable {
         private final Span span;
         private final io.opentelemetry.context.Context context;
         private final long start;
-        // Completion, disconnect and SDK shutdown may race.
+        // Future completion and SDK shutdown may race.
         private boolean ended;
 
         private Observation(HttpRequest request, String route, String method, String scheme, String protocol, Span span,
@@ -421,8 +403,8 @@ public final class OtlpRuntime implements AutoCloseable {
         }
 
         private void finish(Throwable error, String abortReason) {
-            // A shutdown or disconnect can race the future. Keep the request in
-            // pending until recording is complete; shutdown must not close the
+            // Shutdown can race the future. Keep the observation in pending
+            // until recording is complete; shutdown must not close the
             // SDK while a winning completion is still exporting its result.
             synchronized (this) {
                 if (ended) {

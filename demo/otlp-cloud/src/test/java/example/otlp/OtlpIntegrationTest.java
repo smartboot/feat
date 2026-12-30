@@ -499,41 +499,49 @@ public class OtlpIntegrationTest {
                 post.disconnect();
             }
             get(port, "/orders/pending/explicit-close", TRACEPARENT, 204);
-            // The business future remains unfinished, but the connection was
-            // explicitly closed. The proxy must end the span before SDK shutdown.
+            // Closing a response is not a handler completion. This business
+            // future remains outstanding until SDK shutdown.
             assertFalse(OrdersController.PENDING.get("explicit-close").getFuture().isDone());
-            await(() -> spans().stream().anyMatch(span ->
+            await(() -> latestActiveGetRequests() == 1);
+            assertFalse(spans().stream().anyMatch(span ->
                     "/orders/pending/explicit-close".equals(attribute(span, "url.path"))));
-            OrdersController.PENDING.get("explicit-close").complete();
 
-            // Close a different request after the handler returned, while
-            // leaving another pending request alive. onClose must affect only
-            // the observation belonging to its own HttpHandler proxy.
+            // Close a different response after its handler returned. Neither
+            // the closed connection nor the still-open connection may finish
+            // the observation until its own Future completes.
             try (Socket closing = pendingRequest(port, "close-after-return");
                  Socket live = pendingRequest(port, "still-open")) {
-                await(() -> latestActiveGetRequests() == 2);
-                // The response is closed by the test thread, not the Controller.
+                await(() -> latestActiveGetRequests() == 3);
                 HttpResponse response = OrdersController.CLOSE_AFTER_RETURN.getAndSet(null);
                 assertNotNull(response);
                 response.close();
-                await(() -> spans().stream().anyMatch(span ->
-                        "/orders/pending/close-after-return".equals(attribute(span, "url.path"))));
-                await(() -> latestActiveGetRequests() == 1);
+                closing.setSoTimeout(5000);
+                read(closing.getInputStream()); // observe actual connection EOF
+                int exports = metrics.size();
+                await(() -> metrics.size() >= exports + 2);
+                assertEquals(3, latestActiveGetRequests());
                 assertFalse(OrdersController.PENDING.get("close-after-return").getFuture().isDone());
                 assertFalse(OrdersController.PENDING.get("still-open").getFuture().isDone());
                 assertFalse(spans().stream().anyMatch(span ->
-                        "/orders/pending/still-open".equals(attribute(span, "url.path"))));
+                        "GET /orders/pending/{id}".equals(span.getName())));
 
-                // The other connection completes normally. A late completion
-                // of the closed request must not end either observation twice.
                 OrdersController.PENDING.get("still-open").complete(RestResult.ok("done"));
                 live.setSoTimeout(5000);
                 assertTrue(readResponse(new BufferedInputStream(live.getInputStream()), 200).contains("done"));
-                await(() -> latestActiveGetRequests() == 0);
+                await(() -> latestActiveGetRequests() == 2);
+
+                // A closed connection can still have a successful handler
+                // completion. Only that Future ends this observation.
                 OrdersController.PENDING.get("close-after-return").complete();
+                await(() -> latestActiveGetRequests() == 1);
+                await(() -> spans().stream().anyMatch(span ->
+                        "/orders/pending/close-after-return".equals(attribute(span, "url.path"))));
+                assertFalse(spans().stream().anyMatch(span ->
+                        "/orders/pending/explicit-close".equals(attribute(span, "url.path"))));
             }
             server.shutdown();
             server = null;
+            OrdersController.PENDING.get("explicit-close").complete();
             await(() -> spans().size() >= 6 && !metrics.isEmpty());
             assertEquals(6, spans().size());
             assertEquals(6, spans().stream().map(Span::getSpanId).distinct().count());
@@ -547,11 +555,12 @@ public class OtlpIntegrationTest {
                         ("/orders/pending/" + id).equals(attribute(span, "url.path"))).collect(Collectors.toList());
                 assertEquals("exactly one span for " + id, 1, matching.size());
                 Span span = matching.get(0);
-                if ("still-open".equals(id)) {
+                if ("explicit-close".equals(id)) {
+                    assertEquals("204", attribute(span, "http.response.status_code"));
+                    assertEquals("server_shutdown", attribute(span, "error.type"));
+                } else {
                     assertEquals("200", attribute(span, "http.response.status_code"));
                     assertEquals("", attribute(span, "error.type"));
-                } else {
-                    assertEquals("connection_closed", attribute(span, "error.type"));
                 }
             }
             assertEquals(0, latestActiveGetRequests());
@@ -616,8 +625,7 @@ public class OtlpIntegrationTest {
                  Socket completed = pendingRequest(port, "completed")) {
                 await(() -> latestActiveGetRequests() == 3);
                 OrdersController.PENDING.get("completed").complete(RestResult.ok("done"));
-                // Normal delivery is a deterministic completion event. A peer
-                // reset is not necessarily observed while the AIO read is paused.
+                // A peer reset does not complete the handler's Future.
                 await(() -> latestActiveGetRequests() == 2);
                 disconnected.setSoLinger(true, 0);
                 disconnected.close();
@@ -664,12 +672,7 @@ public class OtlpIntegrationTest {
                 assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
                 continue;
             }
-            String reason = attribute(span, "error.type");
-            if (attribute(span, "url.path").endsWith("/unfinished")) {
-                assertEquals("server_shutdown", reason);
-            } else {
-                assertTrue(reason, "connection_closed".equals(reason) || "server_shutdown".equals(reason));
-            }
+            assertEquals("server_shutdown", attribute(span, "error.type"));
             assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
             assertEquals("", attribute(span, "http.response.status_code"));
         }

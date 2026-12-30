@@ -114,3 +114,5 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 - OTLP 生命周期简化：复用 `ApplicationContext.getBean/addBean` 及现有 `loadMethodBean()` 阶段，由首个注册 Bean 的 CloudService 在自身 `destroy()` 中关闭 SDK，无需修改 ApplicationContext；中英文配置文档明确 SDK 从所有模块的依赖注入阶段起可用、早于拥有者的 Bean 工厂方法及晚于拥有者销毁的 `@PreDestroy` 不保证可用，补充工厂方法、依赖注入及销毁阶段失败回滚验证。
 
 - OTLP 插桩位置简化：普通注解路由在 `onHeaderComplete()` 中代理实际匹配的 HttpHandler，不再包装 RouterHandler。中英文 Cloud options 及示例说明 body 阶段拦截器、单一完成代理、Keep-Alive 复用和显式关闭时未完成 Future 的边界。
+
+- OTLP 观测边界收敛：仅在 Handler 执行及 Future 完成时记录，断连不主动终止观测，SDK 销毁阶段收尾未完成异步观测。中英文 Cloud options 和示例明确活跃请求指标的含义、未完成 Future 的保留成本及业务超时/取消责任。
