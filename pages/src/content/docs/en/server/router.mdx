@@ -37,6 +37,8 @@ router.route("/preview", new String[]{"GET", "POST"},
         ctx -> ctx.Response.write("Preview"));
 ```
 Import HttpStatus from tech.smartboot.feat.core.common; setHttpStatus has no single-integer overload.
+The development branch offers an optional `route(path, method, handler, decorator)` overload (also for default methods and method arrays). A `UnaryOperator<HttpHandler>` decorates only the selected HTTP/1.x route, per request, before header interceptors run. The proxy should delegate lifecycle callbacks to the original handler. Routes without a decorator keep their existing behavior.
+
 ## Path parameters
 ```java
 router.route("/users/:id/orders/:orderId", ctx -> {

@@ -21,6 +21,9 @@ The following six types list directly declared public methods, including generic
 ## Release [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) and master
 
 - **master only** `Interceptor · default void onHeaderComplete(HttpEndpoint request) throws IOException;`
+- **master only** `Router · public Router route(String urlPattern, RouterHandler handler, UnaryOperator<HttpHandler> decorator);`
+- **master only** `Router · public Router route(String urlPattern, String method, RouterHandler handler, UnaryOperator<HttpHandler> decorator);`
+- **master only** `Router · public Router route(String urlPattern, String[] methods, RouterHandler handler, UnaryOperator<HttpHandler> decorator);`
 
 The following describes master. Differences are shown separately and cover only listed declarations, not method behavior or binary compatibility.
 
@@ -123,6 +126,9 @@ public void close();
 public Router route(String urlPattern, RouterHandler handler);
 public Router route(String urlPattern, String method, RouterHandler handler);
 public Router route(String urlPattern, String[] methods, RouterHandler handler);
+public Router route(String urlPattern, RouterHandler handler, UnaryOperator<HttpHandler> decorator);
+public Router route(String urlPattern, String method, RouterHandler handler, UnaryOperator<HttpHandler> decorator);
+public Router route(String urlPattern, String[] methods, RouterHandler handler, UnaryOperator<HttpHandler> decorator);
 public Router addInterceptor(String urlPattern, Interceptor interceptor);
 public Router addInterceptors(List<String> urlPatterns, Interceptor interceptor);
 public void setSessionManager(SessionManager sessionManager);

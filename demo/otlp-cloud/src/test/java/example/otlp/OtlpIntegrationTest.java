@@ -451,7 +451,9 @@ public class OtlpIntegrationTest {
             System.setProperty("otel.metric.export.interval", "100");
             System.setProperty("otel.traces.sampler", "parentbased_always_on");
             System.setProperty("otel.propagators", "tracecontext");
+            java.util.Map<String, String> headerSpans = new java.util.concurrent.ConcurrentHashMap<>();
             for (String profile : Arrays.asList("dev", "prod")) {
+                headerSpans.clear();
                 System.setProperty("feat.profiles.active", profile);
                 int port = freePort();
                 java.util.concurrent.atomic.AtomicInteger bodyCalls = new java.util.concurrent.atomic.AtomicInteger();
@@ -459,10 +461,16 @@ public class OtlpIntegrationTest {
                     options.threadNum(2);
                     // Register before the generated routes, just like a real auth interceptor.
                     options.getRouter().addInterceptors(Arrays.asList("/orders/head-closed",
-                            "/orders/head-committed", "/orders/head-exception"), new Interceptor() {
+                            "/orders/head-committed", "/orders/head-exception", "/orders/after-head",
+                            "/orders/proxy-body", "/not-a-generated-route"), new Interceptor() {
                         @Override
                         public void onHeaderComplete(HttpEndpoint request) throws IOException {
                             String path = request.getRequestURI();
+                            headerSpans.put(request.getMethod() + " " + path,
+                                    io.opentelemetry.api.trace.Span.current().getSpanContext().getSpanId());
+                            if (path.endsWith("after-head") || path.endsWith("proxy-body")) {
+                                return;
+                            }
                             if (path.endsWith("head-exception")) {
                                 throw new IOException("header failure");
                             }
@@ -512,7 +520,33 @@ public class OtlpIntegrationTest {
                         // Core closes the connection, rather than writing a synthetic 500.
                         assertEquals(-1, socket.getInputStream().read());
                     }
-                    assertEquals(0, bodyCalls.get());
+                    // A matched URL with a different HTTP method falls back to the
+                    // uninstrumented default handler, even when auth rejects it.
+                    HttpURLConnection wrongMethod = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/orders/head-closed").openConnection();
+                    wrongMethod.setRequestMethod("POST");
+                    wrongMethod.setConnectTimeout(3000);
+                    wrongMethod.setReadTimeout(5000);
+                    wrongMethod.setRequestProperty("traceparent", TRACEPARENT);
+                    try {
+                        assertEquals(401, wrongMethod.getResponseCode());
+                    } finally {
+                        wrongMethod.disconnect();
+                    }
+                    assertEquals("committed", get(port, "/not-a-generated-route", TRACEPARENT, 403));
+                    assertEquals("0000000000000000", headerSpans.get("POST /orders/head-closed"));
+                    assertEquals("0000000000000000", headerSpans.get("GET /not-a-generated-route"));
+                    // Disconnect after HEAD, before an asynchronous request body completes.
+                    try (Socket socket = new Socket("127.0.0.1", port)) {
+                        socket.getOutputStream().write(("POST /orders/proxy-body HTTP/1.1\r\nHost: localhost\r\n"
+                                + "Content-Type: application/json\r\nContent-Length: 100\r\n"
+                                + "traceparent: " + TRACEPARENT + "\r\n\r\n{").getBytes(StandardCharsets.US_ASCII));
+                        socket.getOutputStream().flush();
+                        await(() -> headerSpans.containsKey("POST /orders/proxy-body"));
+                    }
+                    if (profile.equals("prod")) {
+                        await(() -> spans().stream().anyMatch(span -> "POST /orders/proxy-body".equals(span.getName())));
+                    }
+                    assertEquals(1, bodyCalls.get());
                 } finally {
                     server.shutdown();
                 }
@@ -521,13 +555,14 @@ public class OtlpIntegrationTest {
                     assertTrue(metrics.isEmpty());
                 }
             }
-            await(() -> spans().size() >= 4 && !metrics.isEmpty());
-            assertEquals("exactly one span per rejected or handled request", 4, spans().size());
+            await(() -> spans().size() >= 5 && !metrics.isEmpty());
+            assertEquals("exactly one span per rejected or handled request", 5, spans().size());
             for (String path : Arrays.asList("/orders/head-closed", "/orders/head-committed", "/orders/head-exception")) {
                 Span span = spans().stream().filter(s -> path.equals(attribute(s, "url.path"))).findFirst()
                         .orElseThrow(() -> new AssertionError("Missing header span " + path));
-                assertEquals("GET", span.getName());
-                assertEquals("", attribute(span, "http.route"));
+                assertEquals("GET /orders/{id}", span.getName());
+                assertEquals("/orders/{id}", attribute(span, "http.route"));
+                assertEquals(hex(span.getSpanId()), headerSpans.get("GET " + path));
                 assertEquals(TRACE_ID, hex(span.getTraceId()));
                 assertEquals(PARENT_ID, hex(span.getParentSpanId()));
                 if (path.endsWith("exception")) {
@@ -540,11 +575,17 @@ public class OtlpIntegrationTest {
                     assertTrue("header latency included", span.getEndTimeUnixNano() - span.getStartTimeUnixNano() >= 25_000_000L);
                 }
             }
-            Span normal = named(spans(), "GET /orders/{id}");
+            Span normal = spans().stream().filter(s -> "/orders/after-head".equals(attribute(s, "url.path"))).findFirst().get();
             assertEquals(TRACE_ID_2, hex(normal.getTraceId()));
-            assertEquals(1, histogramCount("", "401"));
-            assertEquals(1, histogramCount("", "403"));
-            assertEquals(1, histogramCount("", ""));
+            assertEquals(hex(normal.getSpanId()), headerSpans.get("GET /orders/after-head"));
+            Span disconnected = named(spans(), "POST /orders/proxy-body");
+            assertEquals("connection_closed", attribute(disconnected, "error.type"));
+            assertEquals("", attribute(disconnected, "http.response.status_code"));
+            assertEquals(TRACE_ID, hex(disconnected.getTraceId()));
+            assertEquals(hex(disconnected.getSpanId()), headerSpans.get("POST /orders/proxy-body"));
+            assertEquals(1, histogramCount("/orders/{id}", "401"));
+            assertEquals(1, histogramCount("/orders/{id}", "403"));
+            assertEquals(1, histogramCount("/orders/{id}", ""));
             assertEquals(1, histogramCount("/orders/{id}", "200"));
             assertEquals(0, latestActiveGetRequests());
             assertTrue("receiver errors: " + errors, errors.isEmpty());
@@ -890,8 +931,8 @@ public class OtlpIntegrationTest {
             if (name.contains("Prod")) {
                 prod |= code.contains("tech.smartboot.feat.otlp.OtlpRuntime");
                 if (name.startsWith("OrdersControllerCloudService")) {
-                    assertTrue(code.contains("request.setServerHandler(featOtlpRuntime.instrument("));
-                    assertTrue(code.contains("featOtlpRuntime.instrument(\"/orders/{id}\", request.getServerHandler())"));
+                    assertTrue(code.contains("handler -> featOtlpRuntime.instrument(\"/orders/{id}\", handler)"));
+                    assertFalse(code.contains("request.setServerHandler(featOtlpRuntime.instrument("));
                     assertFalse("no per-route RouterHandler wrapper", code.contains("applicationContext.getBean(\"otlpRuntime\")).instrument"));
                 }
             }
@@ -899,7 +940,7 @@ public class OtlpIntegrationTest {
                 assertTrue(code.contains("applicationContext.getBean(\"otlpRuntime\")"));
                 assertTrue(code.contains("applicationContext.addBean(\"otlpRuntime\", featOtlpRuntime)"));
                 assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.close()"));
-                assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.observeHeaderRejections(applicationContext.getOptions(), router)"));
+                assertFalse(code.contains("observeHeaderRejections"));
                 String start = "if (featOtlpRuntime != null) featOtlpRuntime.start()";
                 int methodBean = code.indexOf("public void loadMethodBean(");
                 int autowired = code.indexOf("public void autowired(");

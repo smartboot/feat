@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -78,6 +79,7 @@ public final class Router implements HttpHandler {
     private final List<InterceptorUnit> interceptors = new ArrayList<>();
 
 
+    private boolean hasDecorators;
     private SessionManager sessionManager = new LocalSessionManager();
 
 
@@ -119,7 +121,7 @@ public final class Router implements HttpHandler {
 
     @Override
     public void onHeaderComplete(HttpEndpoint request) throws IOException {
-        HttpHandler httpServerHandler = matchHandler(request.getRequestURI());
+        HttpHandler httpServerHandler = matchHandler(request);
 //        System.out.println("match: " + request.getRequestURI() + " : " + httpServerHandler);
         //更新本次请求的实际 Handler
         request.setServerHandler(httpServerHandler);
@@ -135,7 +137,7 @@ public final class Router implements HttpHandler {
     @Override
     public void handle(HttpRequest request, CompletableFuture<Void> completableFuture) throws Throwable {
         if (request.getProtocol() == HttpProtocol.HTTP_2) {
-            HttpHandler httpServerHandler = matchHandler(request.getRequestURI());
+            HttpHandler httpServerHandler = matchHandler(request);
             httpServerHandler.handle(request, completableFuture);
         } else {
             throw new UnsupportedOperationException();
@@ -167,8 +169,7 @@ public final class Router implements HttpHandler {
      * @return 路由管理器实例，支持链式调用
      */
     public Router route(String urlPattern, String method, RouterHandler handler) {
-        rootPath.add(urlPattern, new RouterHandlerImpl(this, urlPattern, method, handler, defaultHandler));
-        return this;
+        return route(urlPattern, method, handler, null);
     }
 
     /**
@@ -180,8 +181,26 @@ public final class Router implements HttpHandler {
      * @return 路由管理器实例，支持链式调用
      */
     public Router route(String urlPattern, String[] methods, RouterHandler handler) {
+        return route(urlPattern, methods, handler, null);
+    }
+
+    /**
+     * 注册路由，并在 HTTP/1.x 请求匹配后、请求头回调前装饰实际 HttpHandler（包含拦截器）。
+     * 装饰器按请求调用，返回的 Handler 仅用于本次请求；null 保持原有行为。
+     */
+    public Router route(String urlPattern, RouterHandler handler, UnaryOperator<HttpHandler> decorator) {
+        return route(urlPattern, "", handler, decorator);
+    }
+
+    public Router route(String urlPattern, String method, RouterHandler handler, UnaryOperator<HttpHandler> decorator) {
+        rootPath.add(urlPattern, new RouterHandlerImpl(this, urlPattern, method, handler, defaultHandler, decorator));
+        hasDecorators |= decorator != null;
+        return this;
+    }
+
+    public Router route(String urlPattern, String[] methods, RouterHandler handler, UnaryOperator<HttpHandler> decorator) {
         for (String method : methods) {
-            route(urlPattern, method, handler);
+            route(urlPattern, method, handler, decorator);
         }
         return this;
     }
@@ -189,23 +208,28 @@ public final class Router implements HttpHandler {
     /**
      * 匹配URI并返回对应的HTTP处理器
      *
-     * @param uri 待匹配的URI
+     * @param request 待匹配的请求
      * @return 匹配到的HTTP处理器
      */
-    private HttpHandler matchHandler(String uri) {
-        HttpHandler httpHandler = rootPath.match(uri);
-        if (httpHandler == null) {
-            httpHandler = defaultHandler;
+    private HttpHandler matchHandler(HttpRequest request) {
+        String uri = request.getRequestURI();
+        RouterHandlerImpl routerHandler = (RouterHandlerImpl) rootPath.match(uri);
+        if (routerHandler == null) {
+            routerHandler = defaultHandler;
         }
+        HttpHandler handler = intercept(routerHandler, uri);
+        return hasDecorators && request.getProtocol() != HttpProtocol.HTTP_2 ? routerHandler.decorate(request, handler) : handler;
+    }
+
+    private HttpHandler intercept(RouterHandlerImpl routerHandler, String uri) {
         if (interceptors.isEmpty()) {
-            return httpHandler;
+            return routerHandler;
         }
         // 检查是否存在匹配的拦截器
         List<Interceptor> list = interceptors.stream().filter(interceptor -> interceptor.path.stream().anyMatch(pattern -> pattern.match(uri) != null)).map(InterceptorUnit::getInterceptor).collect(Collectors.toList());
         if (list.isEmpty()) {
-            return httpHandler;
+            return routerHandler;
         }
-        RouterHandlerImpl routerHandler = (RouterHandlerImpl) httpHandler;
         return new HttpHandler() {
 
             @Override

@@ -54,6 +54,8 @@ router.route("/preview", new String[]{"GET", "POST"},
         ctx -> ctx.Response.write("Preview"));
 ```
 
+开发分支提供可选的 `route(path, method, handler, decorator)` 装饰入口（也支持默认方法和方法数组）。装饰器类型为 `UnaryOperator<HttpHandler>`，仅对匹配的 HTTP/1.x 路由按请求应用，在请求头拦截器之前生效；返回代理应将回调委托给原 Handler。未提供装饰器的路由保持原有行为。
+
 ### URI 匹配与 HTTP 方法分开处理
 
 先匹配 URI，再在命中的路径上查找方法。排查 404 时按以下顺序检查：

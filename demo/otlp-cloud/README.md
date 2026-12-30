@@ -43,34 +43,26 @@ classpath (e.g. from an IDE). GET `/orders/123` or `/orders/async/123`.
 The default protocol is `http/protobuf`; SDK options and credentials use
 standard OpenTelemetry configuration.
 
-Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse, and application-level header callback rejections.
+Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse.
 No HTTP client, MCP, RouterHandler factory, HTTP/2, SSE or WebSocket instrumentation.
-The duration measures the matched HTTP handler, including body-phase Router
-interceptors and async response serialization, not network flush, wire-level header parsing or asynchronous body
-reception. The generated
-header callback installs an HttpHandler proxy on eligible routes, without
-wrapping the Controller's RouterHandler or modifying Core. Arbitrary user
-executor tasks require explicit context capture and wrapping. The original
-AsyncResponse and its business Future are reused. A single proxy completion
-ensures observation precedes Core's endpoint reset even when a synchronous
-Controller's interceptor completes asynchronously. The observation is local to
-the handler invocation and its completion callback. The SDK keeps only a set
-of unfinished observations for shutdown. Closing a TCP connection or response
-does not end a handler observation. Business futures that never complete retain
-their observations until SDK shutdown; applications must ensure eventual
-completion, timeout or cancellation. No request Context
-is automatically installed during cross-thread response serialization; inline
-serialization naturally runs in the Controller's scope. Rebuild applications
-compiled with earlier development-branch OTLP wiring using `mvn clean compile`.
-A single application plugin also observes responses committed or closed in
-the header callback (including auth rejections), and exceptions from that
-callback. It records the callback duration retrospectively, without allocating
-a Future or installing Context in the callback. Normal requests retain their
-handler-only timing. When a route template is unavailable, no `http.route`
-attribute is recorded. This application-level rejection coverage can include
-disabled modules' routes when another module has OTLP enabled. Header errors
-with no committed response have no fabricated HTTP status. Fully disabled
-applications do not install the plugin.
+The compiler registers an optional HttpHandler decorator for each enabled route
+and method. Router applies it once per request, before header interceptors.
+A single observation covers header callbacks, body reception, Controller and
+async response serialization, not wire-level header parsing or network flush.
+Header rejection ends the observation synchronously, with no Future; an
+uncommitted header exception does not invent an HTTP status. Disabled and
+unmatched routes remain uninstrumented.
+
+The original AsyncResponse and its business Future are reused. A single proxy
+completion ensures observation precedes Core's endpoint reset. The SDK
+retains active observations for shutdown. Disconnects before handler execution
+end the observation; once the handler starts, only business completion or SDK
+shutdown ends it. Applications must ensure eventual completion, timeout or
+cancellation of business futures. Both header and handler callbacks see the
+same request Context. Cross-thread response serialization and user-owned
+executor tasks require explicit context capture and wrapping. Rebuild
+applications generated with earlier development-branch OTLP wiring using
+`mvn clean compile`.
 
 Shutdown uses the existing Cloud lifecycle, not graceful request drain.
 

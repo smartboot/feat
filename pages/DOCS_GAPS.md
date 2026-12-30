@@ -117,4 +117,4 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 
 - OTLP 观测边界收敛：仅在 Handler 执行及 Future 完成时记录，断连不主动终止观测，SDK 销毁阶段收尾未完成异步观测。中英文 Cloud options 和示例明确活跃请求指标的含义、未完成 Future 的保留成本及业务超时/取消责任。
 
-- OTLP 请求头提前结束：鉴权拦截器可在生成路由的头回调之前提交/关闭响应或抛出异常，原 Handler 插桩不会执行。复用 smart-socket Plugin 在 Router 回调前安装代理，同步记录提前结束事件（不创建 Future，不修改 Core/Cloud）；未取得模板时省略 http.route，正常路由保持原插桩及计时边界。中英文 Cloud options 与 OTLP 示例明确应用级拒绝范围及头回调 Context 边界。
+- OTLP 请求头提前结束：Router 的鉴权拦截器可在生成路由回调之前提交/关闭响应或抛出异常。采用路由注册时可选的通用 HttpHandler 装饰器，在匹配路径及方法后、头部回调前安装单次请求代理；不走 Plugin，Core 无 OTLP 依赖。中英文 Cloud options 和示例明确头部请求、断连与 Future 完成边界，并验证未插桩路由不误采。

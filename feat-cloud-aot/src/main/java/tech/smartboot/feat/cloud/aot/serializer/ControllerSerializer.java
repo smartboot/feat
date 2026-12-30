@@ -367,21 +367,19 @@ public final class ControllerSerializer extends AbstractSerializer {
                 }
                 printWriter.println("\t\t\t}");
 
-                if (hasBody || otlp.enabled) {
+                if (hasBody) {
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void onHeaderComplete(HttpEndpoint request) throws IOException {");
-                    if (otlp.enabled) {
-                        // Route metadata is normalized once at compile time, not per HTTP request.
-                        String route = requestURL.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
-                        printWriter.println("\t\t\t\trequest.setServerHandler(featOtlpRuntime.instrument(\"" + route
-                                + "\", request.getServerHandler()));");
-                    }
-                    if (hasBody) {
-                        printWriter.println("\t\t\t\tbodyAsyncRead(request);");
-                    }
+                    printWriter.println("\t\t\t\tbodyAsyncRead(request);");
                     printWriter.println("\t\t\t}");
                 }
-                printWriter.println("\t\t});");
+                if (otlp.enabled) {
+                    // Register the decorator for this route and method, before HEAD interceptors run.
+                    String route = requestURL.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
+                    printWriter.println("\t\t}, handler -> featOtlpRuntime.instrument(\"" + route + "\", handler));");
+                } else {
+                    printWriter.println("\t\t});");
+                }
             }
         }
 
