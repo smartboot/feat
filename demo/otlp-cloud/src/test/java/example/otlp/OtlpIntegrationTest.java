@@ -12,8 +12,13 @@ import io.opentelemetry.proto.trace.v1.Status;
 import org.junit.Test;
 import tech.smartboot.feat.cloud.FeatCloud;
 import tech.smartboot.feat.cloud.RestResult;
+import tech.smartboot.feat.core.common.HttpStatus;
 import tech.smartboot.feat.core.server.HttpResponse;
 import tech.smartboot.feat.core.server.HttpServer;
+import tech.smartboot.feat.core.server.impl.HttpEndpoint;
+import tech.smartboot.feat.router.Chain;
+import tech.smartboot.feat.router.Context;
+import tech.smartboot.feat.router.Interceptor;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
@@ -427,6 +432,132 @@ public class OtlpIntegrationTest {
     }
 
     @Test
+    public void headerRejectionsWithoutHandlerCompletion() throws Exception {
+        com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
+        collector.createContext("/v1/traces", exchange -> receive(exchange, true));
+        collector.createContext("/v1/metrics", exchange -> receive(exchange, false));
+        collector.start();
+        String[] keys = {"feat.profiles.active", "otel.exporter.otlp.endpoint", "otel.exporter.otlp.protocol",
+                "otel.traces.exporter", "otel.metrics.exporter", "otel.bsp.schedule.delay",
+                "otel.metric.export.interval", "otel.traces.sampler", "otel.propagators"};
+        String[] before = Arrays.stream(keys).map(System::getProperty).toArray(String[]::new);
+        try {
+            System.setProperty("otel.exporter.otlp.endpoint", "http://127.0.0.1:" + collector.getAddress().getPort());
+            System.setProperty("otel.exporter.otlp.protocol", "http/protobuf");
+            System.setProperty("otel.traces.exporter", "otlp");
+            System.setProperty("otel.metrics.exporter", "otlp");
+            System.setProperty("otel.bsp.schedule.delay", "50");
+            System.setProperty("otel.metric.export.interval", "100");
+            System.setProperty("otel.traces.sampler", "parentbased_always_on");
+            System.setProperty("otel.propagators", "tracecontext");
+            for (String profile : Arrays.asList("dev", "prod")) {
+                System.setProperty("feat.profiles.active", profile);
+                int port = freePort();
+                java.util.concurrent.atomic.AtomicInteger bodyCalls = new java.util.concurrent.atomic.AtomicInteger();
+                HttpServer server = FeatCloud.cloudServer(options -> {
+                    options.threadNum(2);
+                    // Register before the generated routes, just like a real auth interceptor.
+                    options.getRouter().addInterceptors(Arrays.asList("/orders/head-closed",
+                            "/orders/head-committed", "/orders/head-exception"), new Interceptor() {
+                        @Override
+                        public void onHeaderComplete(HttpEndpoint request) throws IOException {
+                            String path = request.getRequestURI();
+                            if (path.endsWith("head-exception")) {
+                                throw new IOException("header failure");
+                            }
+                            boolean close = path.endsWith("head-closed");
+                            // Ensure HEAD execution time is part of the rejection's duration.
+                            try {
+                                Thread.sleep(35);
+                            } catch (InterruptedException error) {
+                                Thread.currentThread().interrupt();
+                                throw new IOException(error);
+                            }
+                            byte[] body = (close ? "closed" : "committed").getBytes(StandardCharsets.UTF_8);
+                            request.getResponse().setHttpStatus(close ? HttpStatus.UNAUTHORIZED : HttpStatus.FORBIDDEN);
+                            request.getResponse().setContentLength(body.length);
+                            request.getResponse().write(body);
+                            if (close) {
+                                request.getResponse().close();
+                            } else {
+                                request.getResponse().getOutputStream().flush();
+                            }
+                        }
+
+                        @Override
+                        public void intercept(Context context, CompletableFuture<Void> completion, Chain chain) throws Throwable {
+                            bodyCalls.incrementAndGet();
+                            chain.proceed(context, completion);
+                        }
+                    });
+                });
+                server.listen("127.0.0.1", port);
+                try {
+                    assertEquals("closed", get(port, "/orders/head-closed", TRACEPARENT, 401));
+                    try (Socket socket = new Socket("127.0.0.1", port)) {
+                        socket.setSoTimeout(5000);
+                        BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                        assertEquals("committed", keepAlive(socket, in, "/orders/head-committed", TRACEPARENT, 403));
+                        // Same TCP connection, different trace, normal generated route.
+                        String expected = profile.equals("prod") ? TRACE_ID_2 : "00000000000000000000000000000000";
+                        assertEquals(expected + ":after-head", keepAlive(socket, in, "/orders/after-head",
+                                "00-" + TRACE_ID_2 + "-" + PARENT_ID + "-01"));
+                    }
+                    try (Socket socket = new Socket("127.0.0.1", port)) {
+                        socket.setSoTimeout(5000);
+                        socket.getOutputStream().write(("GET /orders/head-exception HTTP/1.1\r\nHost: localhost\r\n"
+                                + "traceparent: " + TRACEPARENT + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+                        socket.getOutputStream().flush();
+                        // Core closes the connection, rather than writing a synthetic 500.
+                        assertEquals(-1, socket.getInputStream().read());
+                    }
+                    assertEquals(0, bodyCalls.get());
+                } finally {
+                    server.shutdown();
+                }
+                if (profile.equals("dev")) {
+                    assertTrue(traces.isEmpty());
+                    assertTrue(metrics.isEmpty());
+                }
+            }
+            await(() -> spans().size() >= 4 && !metrics.isEmpty());
+            assertEquals("exactly one span per rejected or handled request", 4, spans().size());
+            for (String path : Arrays.asList("/orders/head-closed", "/orders/head-committed", "/orders/head-exception")) {
+                Span span = spans().stream().filter(s -> path.equals(attribute(s, "url.path"))).findFirst()
+                        .orElseThrow(() -> new AssertionError("Missing header span " + path));
+                assertEquals("GET", span.getName());
+                assertEquals("", attribute(span, "http.route"));
+                assertEquals(TRACE_ID, hex(span.getTraceId()));
+                assertEquals(PARENT_ID, hex(span.getParentSpanId()));
+                if (path.endsWith("exception")) {
+                    assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
+                    assertEquals("java.io.IOException", attribute(span, "error.type"));
+                    assertEquals("", attribute(span, "http.response.status_code"));
+                } else {
+                    assertEquals(path.endsWith("closed") ? "401" : "403", attribute(span, "http.response.status_code"));
+                    assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
+                    assertTrue("header latency included", span.getEndTimeUnixNano() - span.getStartTimeUnixNano() >= 25_000_000L);
+                }
+            }
+            Span normal = named(spans(), "GET /orders/{id}");
+            assertEquals(TRACE_ID_2, hex(normal.getTraceId()));
+            assertEquals(1, histogramCount("", "401"));
+            assertEquals(1, histogramCount("", "403"));
+            assertEquals(1, histogramCount("", ""));
+            assertEquals(1, histogramCount("/orders/{id}", "200"));
+            assertEquals(0, latestActiveGetRequests());
+            assertTrue("receiver errors: " + errors, errors.isEmpty());
+        } finally {
+            collector.stop(0);
+            for (int i = 0; i < keys.length; i++) {
+                if (before[i] == null) System.clearProperty(keys[i]);
+                else System.setProperty(keys[i], before[i]);
+            }
+        }
+    }
+
+    @Test
     public void httpHandlerProxyIncludesRouterInterceptorAndBodyRead() throws Exception {
         com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
                 new InetSocketAddress("127.0.0.1", 0), 0);
@@ -768,6 +899,7 @@ public class OtlpIntegrationTest {
                 assertTrue(code.contains("applicationContext.getBean(\"otlpRuntime\")"));
                 assertTrue(code.contains("applicationContext.addBean(\"otlpRuntime\", featOtlpRuntime)"));
                 assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.close()"));
+                assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.observeHeaderRejections(applicationContext.getOptions(), router)"));
                 String start = "if (featOtlpRuntime != null) featOtlpRuntime.start()";
                 int methodBean = code.indexOf("public void loadMethodBean(");
                 int autowired = code.indexOf("public void autowired(");

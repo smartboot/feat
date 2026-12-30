@@ -116,3 +116,5 @@ grep -rnE 'JSONPath\.eval\(config' feat-cloud-aot/src/main/java \
 - OTLP 插桩位置简化：普通注解路由在 `onHeaderComplete()` 中代理实际匹配的 HttpHandler，不再包装 RouterHandler。中英文 Cloud options 及示例说明 body 阶段拦截器、单一完成代理、Keep-Alive 复用和显式关闭时未完成 Future 的边界。
 
 - OTLP 观测边界收敛：仅在 Handler 执行及 Future 完成时记录，断连不主动终止观测，SDK 销毁阶段收尾未完成异步观测。中英文 Cloud options 和示例明确活跃请求指标的含义、未完成 Future 的保留成本及业务超时/取消责任。
+
+- OTLP 请求头提前结束：鉴权拦截器可在生成路由的头回调之前提交/关闭响应或抛出异常，原 Handler 插桩不会执行。复用 smart-socket Plugin 在 Router 回调前安装代理，同步记录提前结束事件（不创建 Future，不修改 Core/Cloud）；未取得模板时省略 http.route，正常路由保持原插桩及计时边界。中英文 Cloud options 与 OTLP 示例明确应用级拒绝范围及头回调 Context 边界。

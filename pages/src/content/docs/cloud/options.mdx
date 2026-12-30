@@ -95,14 +95,16 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4318
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
-第一阶段仅覆盖 HTTP/1.x 的普通注解路由（含 AsyncResponse），导出服务端 Span 和两项 HTTP 指标：
+第一阶段覆盖 HTTP/1.x 的普通注解路由（含 AsyncResponse）及请求头回调阶段提前结束的请求，导出服务端 Span 和两项 HTTP 指标：
 
 - `http.server.request.duration`：秒级直方图，按路由模板、协议版本、状态码与 error.type 聚合请求量、错误量和延迟；在标准桶边界之外增加 100µs、250µs、500µs、1ms 和 2.5ms 桶。
 - `http.server.active_requests`：启用 metrics 后采集（OpenTelemetry 的开发阶段约定），按方法和 scheme 统计尚未结束的路由处理数，包含未完成的 AsyncResponse，Handler 完成（含异常或取消）时减少，SDK 关闭时通过 `server_shutdown` 统一收尾未完成的异步观测。客户端断连或显式关闭响应不会单独结束观测；若业务 Future 始终不完成，会保留对应观测直到 SDK 关闭，因此业务应自行保证异步操作最终完成、超时或取消。该指标不是实时 TCP 连接数，也不代表响应已送达客户端；应用关闭不等同于等待所有同步请求完成。
 
 Span 包含实际请求路径 `url.path`，指标不包含原始路径、查询字符串或用户 ID；默认不采集查询参数、请求头或请求体。请勿将密钥放进 URL 路径。Collector 不可达或返回错误时，SDK 后台导出失败不会改变业务 HTTP 响应；链路采样不影响 HTTP 指标。
 
-编译期在已匹配的普通注解路由的请求头回调中安装 `HttpHandler` 代理；计时覆盖 body 阶段的 Router 拦截器、Controller 及异步响应序列化，不包含网络层请求头解析、异步请求体接收、路由前拒绝、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。直接复用业务返回的 `AsyncResponse` 及其 Future，HTTP Handler 完成阶段仅使用一个代理 Future，确保在 Core 重置长连接请求之前结束 Span、记录指标；不会自动向跨线程的响应序列化回调注入 Trace Context。业务自行创建的异步任务须显式捕获并包装 OTel Context。旧开发分支 OTLP 生成代码需要 `mvn clean compile` 重新生成。[可运行验收示例](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。
+编译期在已匹配的普通注解路由的请求头回调中安装 `HttpHandler` 代理；计时覆盖 body 阶段的 Router 拦截器、Controller 及异步响应序列化，不包含网络层请求头解析、异步请求体接收、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。直接复用业务返回的 `AsyncResponse` 及其 Future，HTTP Handler 完成阶段仅使用一个代理 Future，确保在 Core 重置长连接请求之前结束 Span、记录指标；不会自动向跨线程的响应序列化回调注入 Trace Context。业务自行创建的异步任务须显式捕获并包装 OTel Context。旧开发分支 OTLP 生成代码需要 `mvn clean compile` 重新生成。[可运行验收示例](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。
+
+应用通过现有 smart-socket Plugin 在 Router 的请求头回调前安装代理。若鉴权等请求头回调直接提交/关闭响应或抛出异常，则同步记录一次观测（包含该回调耗时），不创建 Future；未提交响应的异常如导致连接关闭，不虚构 HTTP 状态码。未进入生成路由时无法取得模板，Span 使用 HTTP 方法作为名称，指标省略 `http.route`，不使用原始 URI 替代。此类拒绝属于应用级观测，即使发生在未启用模块的路由上也可能被记录；正常路由仍按编译配置插桩。请求头拒绝的 Span 在回调结束后记录，不向鉴权代码注入 Context，活跃请求指标仍主要反映 Handler 阶段，正常请求的计时也不包含请求头拦截器执行。
 
 生成的 `FeatApplication*` 在开启的 Profile 中共同注册一个应用级 Bean `otlpRuntime`，独立编译的多个模块共享同一 SDK。所有启用模块的 Trace/Metrics 开关取并集，应用级信号对所有已插桩路由生效，不受模块加载顺序影响；未启用的模块依旧不生成插桩。业务可以注入 `@Autowired private OtlpRuntime otlpRuntime;`，从任意模块的依赖注入 setter 起使用 `getTracer("orders")` 和 `getMeter("orders")` 手工埋点；关闭的信号返回 OpenTelemetry 官方空操作实现。SDK 由首个注册该 Bean 的模块在 `loadMethodBean()` 阶段启动，早于所有模块的依赖注入及路由注册。构造方法和排在该模块之前的 Bean 工厂方法不保证 SDK 已启动。应用销毁或启动失败回滚时，负责注册 Bean 的模块在自己的销毁阶段尝试刷新待导出指标并关闭 SDK。其他模块的 `@PreDestroy` 回调可能在 SDK 关闭后执行，不应依赖此时仍可手工埋点。导出仍为尽力而为，不保证远端接收。
 

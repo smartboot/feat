@@ -43,11 +43,11 @@ classpath (e.g. from an IDE). GET `/orders/123` or `/orders/async/123`.
 The default protocol is `http/protobuf`; SDK options and credentials use
 standard OpenTelemetry configuration.
 
-Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse.
+Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse, and application-level header callback rejections.
 No HTTP client, MCP, RouterHandler factory, HTTP/2, SSE or WebSocket instrumentation.
 The duration measures the matched HTTP handler, including body-phase Router
 interceptors and async response serialization, not network flush, wire-level header parsing or asynchronous body
-reception; early routing/authentication rejections are excluded. The generated
+reception. The generated
 header callback installs an HttpHandler proxy on eligible routes, without
 wrapping the Controller's RouterHandler or modifying Core. Arbitrary user
 executor tasks require explicit context capture and wrapping. The original
@@ -62,6 +62,16 @@ completion, timeout or cancellation. No request Context
 is automatically installed during cross-thread response serialization; inline
 serialization naturally runs in the Controller's scope. Rebuild applications
 compiled with earlier development-branch OTLP wiring using `mvn clean compile`.
+A single application plugin also observes responses committed or closed in
+the header callback (including auth rejections), and exceptions from that
+callback. It records the callback duration retrospectively, without allocating
+a Future or installing Context in the callback. Normal requests retain their
+handler-only timing. When a route template is unavailable, no `http.route`
+attribute is recorded. This application-level rejection coverage can include
+disabled modules' routes when another module has OTLP enabled. Header errors
+with no committed response have no fabricated HTTP status. Fully disabled
+applications do not install the plugin.
+
 Shutdown uses the existing Cloud lifecycle, not graceful request drain.
 
 ## Reproducible performance comparison

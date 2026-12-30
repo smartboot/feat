@@ -364,6 +364,11 @@ public final class CloudOptionsSerializer implements Serializer {
         printWriter.println("\t\t\tservice.router(applicationContext, router);");
         printWriter.println("\t\t}");
 
+        if (otlp.enabled) {
+            // The first enabled module owns the SDK and registers the application plugin once.
+            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.observeHeaderRejections(applicationContext.getOptions(), router);");
+        }
+
         // license 为 null 时，添加拦截器打印请求日志
         if (license == null) {
             printWriter.println("\t\t");
