@@ -44,12 +44,16 @@ standard OpenTelemetry configuration.
 
 Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse.
 No HTTP client, MCP, RouterHandler factory, HTTP/2, SSE or WebSocket instrumentation.
-The duration measures the route handler (including async response serialization),
-not network flush or header/body parsing; early routing/authentication rejections
-are excluded. Arbitrary user executor tasks require explicit context capture and
-wrapping. The original AsyncResponse and its business Future are reused. The
-RouterHandler observes a single proxy of the existing route completion Future
-so it can record the result before Core resets the request. No request Context
+The duration measures the matched HTTP handler, including body-phase Router
+interceptors and async response serialization, not network flush, wire-level header parsing or asynchronous body
+reception; early routing/authentication rejections are excluded. The generated
+header callback installs an HttpHandler proxy on eligible routes, without
+wrapping the Controller's RouterHandler or modifying Core. Arbitrary user
+executor tasks require explicit context capture and wrapping. The original
+AsyncResponse and its business Future are reused. A single proxy completion
+ensures observation precedes Core's endpoint reset even when a synchronous
+Controller's interceptor completes asynchronously. Only unfinished requests
+are tracked for disconnect and shutdown. No request Context
 is automatically installed during cross-thread response serialization; inline
 serialization naturally runs in the Controller's scope. Rebuild applications
 compiled with earlier development-branch OTLP wiring using `mvn clean compile`.

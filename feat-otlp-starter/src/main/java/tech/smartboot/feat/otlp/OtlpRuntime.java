@@ -17,11 +17,10 @@ import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import tech.smartboot.feat.core.common.HttpProtocol;
 import tech.smartboot.feat.core.common.exception.HttpException;
+import tech.smartboot.feat.core.server.HttpHandler;
 import tech.smartboot.feat.core.server.HttpRequest;
 import tech.smartboot.feat.core.server.HttpResponse;
 import tech.smartboot.feat.core.server.impl.HttpEndpoint;
-import tech.smartboot.feat.router.Context;
-import tech.smartboot.feat.router.RouterHandler;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -224,125 +223,127 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     /**
-     * Wrap generated finite request/response handlers, once per registered route.
-     * Only asynchronous routes need a separate completion future to observe the
-     * final result before Core can reset a keep-alive request.
+     * Decorate the actual HTTP handler selected by Router.onHeaderComplete.
+     * Generated routes supply a normalized route template. Disabled signals
+     * preserve the original handler and do not allocate a proxy.
      */
-    public RouterHandler instrument(String pattern, boolean asynchronous, RouterHandler handler) {
-        checkStarted();
-        if (tracer == null && duration == null) {
+    public HttpHandler instrument(String route, HttpHandler handler) {
+        if (!started || closed.get() || (tracer == null && duration == null) || handler instanceof OtlpHttpHandler) {
             return handler;
         }
-        final String route = pattern.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
-        return new RouterHandler() {
-            @Override
-            public void onHeaderComplete(HttpEndpoint request) throws IOException {
-                handler.onHeaderComplete(request);
-            }
-
-            @Override
-            public void handle(Context context) throws Throwable {
-                if (closed.get() || context.Request.getProtocol() == HttpProtocol.HTTP_2) {
-                    handler.handle(context);
-                    return;
-                }
-                Observation observation = tryBegin(context, route, false);
-                if (observation == null) {
-                    handler.handle(context);
-                    return;
-                }
-                try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
-                    handler.handle(context);
-                } catch (Throwable error) {
-                    observation.finish(error, null);
-                    throw error;
-                }
-                observation.finish(null, null);
-            }
-
-            @Override
-            public void handle(Context context, CompletableFuture<Void> completion) throws Throwable {
-                if (closed.get() || context.Request.getProtocol() == HttpProtocol.HTTP_2) {
-                    handler.handle(context, completion);
-                    return;
-                }
-                // Generated synchronous routes implement only handle(Context). Preserve
-                // RouterHandler's completion contract without allocating a second future
-                // or tracking a request that cannot outlive this invocation.
-                if (!asynchronous) {
-                    try {
-                        handle(context);
-                    } finally {
-                        completion.complete(null);
-                    }
-                    return;
-                }
-                Observation observation = tryBegin(context, route, true);
-                if (observation == null) {
-                    handler.handle(context, completion);
-                    return;
-                }
-                // Reuse the Controller's original AsyncResponse. Only proxy the
-                // route completion so recording precedes Core resetting the request.
-                CompletableFuture<Void> observed = new CompletableFuture<>();
-                // Register only AFTER the delegate returns normally. Core's default
-                // RouterHandler completes its future in finally, even when it throws.
-                try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
-                    handler.handle(context, observed);
-                } catch (Throwable error) {
-                    observation.finish(error, null);
-                    throw error;
-                }
-                observed.whenComplete((unused, error) -> {
-                    // Capture the route result while the response still belongs to this request.
-                    // Never change the framework future's outcome, including disconnect races.
-                    try {
-                        observation.finish(error, null);
-                    } finally {
-                        if (error == null) {
-                            completion.complete(null);
-                        } else {
-                            completion.completeExceptionally(error);
-                        }
-                    }
-                });
-            }
-
-            @Override
-            public void onClose(HttpEndpoint request) {
-                try {
-                    handler.onClose(request);
-                } finally {
-                    Observation observation = pending.get(request);
-                    // Response.close() can synchronously close the socket while
-                    // the handler is still executing. Only an unexpected disconnect
-                    // races the future; an intentional close is observed at completion.
-                    if (observation != null && !request.getResponse().isClosed()) {
-                        observation.finish(null, "connection_closed");
-                    }
-                }
-            }
-        };
+        return new OtlpHttpHandler(route, handler);
     }
 
-    private Observation tryBegin(Context request, String route, boolean asynchronous) {
+    private final class OtlpHttpHandler implements HttpHandler {
+        private final String route;
+        private final HttpHandler handler;
+
+        private OtlpHttpHandler(String route, HttpHandler handler) {
+            this.route = route;
+            this.handler = handler;
+        }
+
+        @Override
+        public void onHeaderComplete(HttpEndpoint request) throws IOException {
+            handler.onHeaderComplete(request);
+        }
+
+        @Override
+        public void handle(HttpRequest request) throws Throwable {
+            handler.handle(request);
+        }
+
+        @Override
+        public void handle(HttpRequest request, CompletableFuture<Void> completion) throws Throwable {
+            if (closed.get() || request.getProtocol() == HttpProtocol.HTTP_2) {
+                handler.handle(request, completion);
+                return;
+            }
+            Observation observation = tryBegin(request, route);
+            if (observation == null) {
+                handler.handle(request, completion);
+                return;
+            }
+            // The actual HttpHandler (including interceptors) may complete later,
+            // even for a synchronous Controller. One proxy completion ensures
+            // recording happens before Core can reset or reuse the endpoint.
+            CompletableFuture<Void> observed = new CompletableFuture<>();
+            try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
+                handler.handle(request, observed);
+            } catch (Throwable error) {
+                // A default synchronous handler completes its Future in finally
+                // even when it throws; observe the thrown error instead.
+                observation.finish(error, null);
+                throw error;
+            }
+
+            // Synchronous and already-completed successful responses need no
+            // additional completion callback/dependent Future or pending entry.
+            if (observed.isDone() && !observed.isCompletedExceptionally()) {
+                try {
+                    observation.finish(null, null);
+                } finally {
+                    completion.complete(null);
+                }
+                return;
+            }
+
+            // Only genuinely unfinished requests need pending tracking. A close
+            // may have occurred while the delegate was running (including an
+            // explicit Response.close followed by a never-completing response).
+            if (!observed.isDone()) {
+                observation.tracked = true;
+                pending.put(request, observation);
+                boolean shuttingDown = closed.get();
+                if (!observed.isDone() && (shuttingDown || (request instanceof HttpEndpoint
+                        && ((HttpEndpoint) request).getAioSession().isInvalid()))) {
+                    observation.finish(null, shuttingDown ? "server_shutdown" : "connection_closed");
+                }
+            }
+            observed.whenComplete((unused, error) -> {
+                try {
+                    observation.finish(error, null);
+                } finally {
+                    if (error == null) {
+                        completion.complete(null);
+                    } else {
+                        completion.completeExceptionally(error);
+                    }
+                }
+            });
+        }
+
+        @Override
+        public void onClose(HttpEndpoint request) {
+            try {
+                handler.onClose(request);
+            } finally {
+                Observation observation = pending.get(request);
+                if (observation != null) {
+                    observation.finish(null, "connection_closed");
+                }
+            }
+        }
+    }
+
+    private Observation tryBegin(HttpRequest request, String route) {
         try {
-            return begin(request, route, asynchronous);
+            return begin(request, route);
         } catch (RuntimeException error) {
             warn(error);
             return null;
         }
     }
 
-    private Observation begin(Context request, String route, boolean asynchronous) {
+    private Observation begin(HttpRequest request, String route) {
         long start = duration == null ? 0 : System.nanoTime();
-        String scheme = request.Request.getScheme();
-        String protocol = request.Request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0";
-        String original = request.Request.getMethod();
+        String scheme = request.getScheme();
+        String protocol = request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0";
+        String original = request.getMethod();
         String method = METHODS.contains(original) ? original : "_OTHER";
         io.opentelemetry.context.Context parent = io.opentelemetry.context.Context.root();
         if (tracer != null) {
-            parent = sdk.getPropagators().getTextMapPropagator().extract(parent, request.Request, HEADERS);
+            parent = sdk.getPropagators().getTextMapPropagator().extract(parent, request, HEADERS);
         }
         Span span = tracer == null ? null : tracer.spanBuilder(("_OTHER".equals(method) ? "HTTP" : method) + " " + route)
                 .setSpanKind(SpanKind.SERVER)
@@ -350,7 +351,7 @@ public final class OtlpRuntime implements AutoCloseable {
                 .setAttribute("http.request.method", method)
                 .setAttribute("http.route", route)
                 .setAttribute("url.scheme", scheme)
-                .setAttribute("url.path", request.Request.getRequestURI())
+                .setAttribute("url.path", request.getRequestURI())
                 .setAttribute("network.protocol.version", protocol)
                 .startSpan();
         Observation observation = null;
@@ -359,22 +360,8 @@ public final class OtlpRuntime implements AutoCloseable {
                 span.setAttribute("http.request.method_original", original);
             }
             observation = new Observation(request, route, method, scheme, protocol, span,
-                    span == null ? parent : parent.with(span), start, asynchronous);
-            // Count before publishing to pending: a disconnect can complete an
-            // observation immediately after it becomes visible to another thread.
+                    span == null ? parent : parent.with(span), start);
             observation.incrementActive();
-            if (asynchronous) {
-                pending.put(request.Request, observation);
-                // Close/shutdown may have happened before insertion. Recheck
-                // after publishing so a never-completing future cannot leak a span.
-                boolean shuttingDown = closed.get();
-                if (shuttingDown || (request.Request instanceof HttpEndpoint
-                        && ((HttpEndpoint) request.Request).getAioSession().isInvalid()
-                        && !((HttpEndpoint) request.Request).getResponse().isClosed())) {
-                    observation.finish(null, shuttingDown ? "server_shutdown" : "connection_closed");
-                    return null;
-                }
-            }
             return observation;
         } catch (RuntimeException failure) {
             if (observation != null) {
@@ -387,20 +374,21 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     private final class Observation {
-        private final Context request;
+        private final HttpRequest request;
         private final String route;
         private final String protocol;
         private final Attributes activeAttributes;
         private boolean countedActive;
+        // Set before publishing to pending, so synchronous requests need no map access.
+        private boolean tracked;
         private final Span span;
         private final io.opentelemetry.context.Context context;
         private final long start;
-        private final boolean asynchronous;
-        // Accessed under this observation's monitor, only on the asynchronous path.
+        // Completion, disconnect and SDK shutdown may race.
         private boolean ended;
 
-        private Observation(Context request, String route, String method, String scheme, String protocol, Span span,
-                            io.opentelemetry.context.Context context, long start, boolean asynchronous) {
+        private Observation(HttpRequest request, String route, String method, String scheme, String protocol, Span span,
+                            io.opentelemetry.context.Context context, long start) {
             this.request = request;
             this.route = route;
             this.protocol = protocol;
@@ -409,7 +397,6 @@ public final class OtlpRuntime implements AutoCloseable {
             this.span = span;
             this.context = context;
             this.start = start;
-            this.asynchronous = asynchronous;
         }
 
         private void incrementActive() {
@@ -424,10 +411,6 @@ public final class OtlpRuntime implements AutoCloseable {
         }
 
         private void finish(Throwable error, String abortReason) {
-            if (!asynchronous) {
-                record(error, abortReason);
-                return;
-            }
             // A shutdown or disconnect can race the future. Keep the request in
             // pending until recording is complete; shutdown must not close the
             // SDK while a winning completion is still exporting its result.
@@ -439,14 +422,16 @@ public final class OtlpRuntime implements AutoCloseable {
                 try {
                     record(error, abortReason);
                 } finally {
-                    pending.remove(request.Request, this);
+                    if (tracked) {
+                        pending.remove(request, this);
+                    }
                 }
             }
         }
 
         private void record(Throwable error, String abortReason) {
             try {
-                HttpResponse response = request.Response;
+                HttpResponse response = request.getResponse();
                 boolean committed = response.getOutputStream().isCommitted();
                 // Match Core's responseError mapping before it writes the response.
                 Throwable cause = error;

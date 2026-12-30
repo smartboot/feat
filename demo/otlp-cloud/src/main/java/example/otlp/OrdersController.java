@@ -10,10 +10,12 @@ import tech.smartboot.feat.cloud.AsyncResponse;
 import tech.smartboot.feat.cloud.RestResult;
 import tech.smartboot.feat.cloud.annotation.Controller;
 import tech.smartboot.feat.cloud.annotation.PathParam;
+import tech.smartboot.feat.cloud.annotation.Param;
 import tech.smartboot.feat.cloud.annotation.RequestMapping;
 import tech.smartboot.feat.cloud.annotation.RequestMethod;
 import tech.smartboot.feat.core.common.HttpStatus;
 import tech.smartboot.feat.core.common.exception.HttpException;
+import tech.smartboot.feat.core.server.HttpResponse;
 
 import tech.smartboot.feat.router.RouterHandler;
 
@@ -158,10 +160,25 @@ public class OrdersController {
     }
 
     @RequestMapping(value = "/pending/{id}", method = RequestMethod.GET)
-    public AsyncResponse pending(@PathParam("id") String id) {
+    public AsyncResponse pending(@PathParam("id") String id, HttpResponse httpResponse) {
         AsyncResponse response = new AsyncResponse();
         PENDING.put(id, response);
+        if ("explicit-close".equals(id)) {
+            httpResponse.setHttpStatus(HttpStatus.NO_CONTENT);
+            httpResponse.close();
+        }
         return response;
+    }
+
+    @RequestMapping(value = "/proxy-status", method = RequestMethod.GET)
+    public String proxyStatus(HttpResponse response) {
+        response.setHttpStatus(HttpStatus.CREATED);
+        return Span.current().getSpanContext().getTraceId();
+    }
+
+    @RequestMapping(value = "/proxy-body", method = RequestMethod.POST)
+    public String proxyBody(@Param("value") String value) {
+        return Span.current().getSpanContext().getTraceId() + ":" + value;
     }
 
     // RouterHandler factories deliberately have no instrumentation. This observes

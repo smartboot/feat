@@ -30,6 +30,7 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -424,6 +425,107 @@ public class OtlpIntegrationTest {
         }
     }
 
+    @Test
+    public void httpHandlerProxyIncludesRouterInterceptorAndBodyRead() throws Exception {
+        com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
+        collector.createContext("/v1/traces", exchange -> receive(exchange, true));
+        collector.createContext("/v1/metrics", exchange -> receive(exchange, false));
+        collector.start();
+        String[] keys = {"feat.profiles.active", "otel.exporter.otlp.endpoint", "otel.exporter.otlp.protocol",
+                "otel.traces.exporter", "otel.metrics.exporter", "otel.bsp.schedule.delay",
+                "otel.metric.export.interval", "otel.traces.sampler", "otel.propagators"};
+        String[] before = Arrays.stream(keys).map(System::getProperty).toArray(String[]::new);
+        ExecutorService worker = Executors.newSingleThreadExecutor();
+        HttpServer server = null;
+        OrdersController.PENDING.clear();
+        try {
+            System.setProperty("feat.profiles.active", "prod");
+            System.setProperty("otel.exporter.otlp.endpoint", "http://127.0.0.1:" + collector.getAddress().getPort());
+            System.setProperty("otel.exporter.otlp.protocol", "http/protobuf");
+            System.setProperty("otel.traces.exporter", "otlp");
+            System.setProperty("otel.metrics.exporter", "otlp");
+            System.setProperty("otel.bsp.schedule.delay", "50");
+            System.setProperty("otel.metric.export.interval", "100");
+            System.setProperty("otel.traces.sampler", "always_on");
+            System.setProperty("otel.propagators", "tracecontext");
+            int port = freePort();
+            ConcurrentLinkedQueue<String> interceptorTraces = new ConcurrentLinkedQueue<>();
+            server = FeatCloud.cloudServer(options -> {
+                options.threadNum(2);
+                options.getRouter().addInterceptor("/orders/proxy-status", (context, completion, chain) -> {
+                    interceptorTraces.add(io.opentelemetry.api.trace.Span.current().getSpanContext().getTraceId());
+                    // A synchronous Controller can still have asynchronous HTTP completion.
+                    CompletableFuture<Void> routed = new CompletableFuture<>();
+                    chain.proceed(context, routed);
+                    worker.execute(() -> {
+                        try {
+                            routed.join();
+                            Thread.sleep(70);
+                            completion.complete(null);
+                        } catch (Throwable error) {
+                            completion.completeExceptionally(error);
+                        }
+                    });
+                });
+            });
+            server.listen("127.0.0.1", port);
+            try (Socket socket = new Socket("127.0.0.1", port)) {
+                socket.setSoTimeout(5000);
+                BufferedInputStream in = new BufferedInputStream(socket.getInputStream());
+                assertEquals(TRACE_ID, keepAlive(socket, in, "/orders/proxy-status", TRACEPARENT, 201));
+                assertEquals(TRACE_ID_2 + ":after", keepAlive(socket, in, "/orders/after",
+                        "00-" + TRACE_ID_2 + "-" + PARENT_ID + "-01"));
+            }
+            assertEquals(Arrays.asList(TRACE_ID), new ArrayList<>(interceptorTraces));
+            HttpURLConnection post = (HttpURLConnection) new URL("http://127.0.0.1:" + port + "/orders/proxy-body").openConnection();
+            post.setConnectTimeout(3000);
+            post.setReadTimeout(5000);
+            post.setRequestMethod("POST");
+            post.setRequestProperty("traceparent", TRACEPARENT);
+            post.setRequestProperty("Content-Type", "application/json");
+            post.setDoOutput(true);
+            try {
+                try (java.io.OutputStream out = post.getOutputStream()) {
+                    out.write("{\"value\":\"payload\"}".getBytes(StandardCharsets.UTF_8));
+                }
+                assertEquals(200, post.getResponseCode());
+                try (InputStream in = post.getInputStream()) {
+                    assertEquals(TRACE_ID + ":payload", new String(read(in), StandardCharsets.UTF_8));
+                }
+            } finally {
+                post.disconnect();
+            }
+            get(port, "/orders/pending/explicit-close", TRACEPARENT, 204);
+            // The business future remains unfinished, but the connection was
+            // explicitly closed. The proxy must end the span before SDK shutdown.
+            assertFalse(OrdersController.PENDING.get("explicit-close").getFuture().isDone());
+            await(() -> spans().stream().anyMatch(span ->
+                    "/orders/pending/explicit-close".equals(attribute(span, "url.path"))));
+            OrdersController.PENDING.get("explicit-close").complete();
+            server.shutdown();
+            server = null;
+            await(() -> spans().size() >= 4 && !metrics.isEmpty());
+            assertEquals(4, spans().size());
+            Span status = named(spans(), "GET /orders/proxy-status");
+            assertEquals("201", attribute(status, "http.response.status_code"));
+            assertTrue(status.getEndTimeUnixNano() - status.getStartTimeUnixNano() >= 40_000_000);
+            assertEquals(1, histogramCount("/orders/proxy-status", "201"));
+            assertEquals(TRACE_ID, hex(named(spans(), "POST /orders/proxy-body").getTraceId()));
+            assertEquals("connection_closed", attribute(named(spans(), "GET /orders/pending/{id}"), "error.type"));
+            assertTrue("receiver errors: " + errors, errors.isEmpty());
+        } finally {
+            if (server != null) server.shutdown();
+            worker.shutdownNow();
+            collector.stop(0);
+            OrdersController.PENDING.clear();
+            for (int i = 0; i < keys.length; i++) {
+                if (before[i] == null) System.clearProperty(keys[i]);
+                else System.setProperty(keys[i], before[i]);
+            }
+        }
+    }
+
     private void verifyConcurrentAndExceptionalRequests() throws Exception {
         final int port = freePort();
         final int total = 30;
@@ -610,6 +712,11 @@ public class OtlpIntegrationTest {
             assertFalse(name + " must not use a separate destroy hook", code.contains("addDestroyHook"));
             if (name.contains("Prod")) {
                 prod |= code.contains("tech.smartboot.feat.otlp.OtlpRuntime");
+                if (name.startsWith("OrdersControllerCloudService")) {
+                    assertTrue(code.contains("request.setServerHandler(featOtlpRuntime.instrument("));
+                    assertTrue(code.contains("featOtlpRuntime.instrument(\"/orders/{id}\", request.getServerHandler())"));
+                    assertFalse("no per-route RouterHandler wrapper", code.contains("applicationContext.getBean(\"otlpRuntime\")).instrument"));
+                }
             }
             if (name.startsWith("FeatApplication") && code.contains("OtlpRuntime.forCloud()")) {
                 assertTrue(code.contains("applicationContext.getBean(\"otlpRuntime\")"));
@@ -664,11 +771,15 @@ public class OtlpIntegrationTest {
     }
 
     private static String keepAlive(Socket socket, InputStream in, String path, String traceparent) throws IOException {
+        return keepAlive(socket, in, path, traceparent, 200);
+    }
+
+    private static String keepAlive(Socket socket, InputStream in, String path, String traceparent, int status) throws IOException {
         socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n"
                 + "traceparent: " + traceparent + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
         String line = line(in);
-        assertTrue(line, line.startsWith("HTTP/1.1 200"));
+        assertTrue(line, line.startsWith("HTTP/1.1 " + status + " "));
         int length = -1;
         while (!(line = line(in)).isEmpty()) {
             if (line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) {

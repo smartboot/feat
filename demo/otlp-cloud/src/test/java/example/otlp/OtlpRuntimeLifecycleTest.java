@@ -3,7 +3,7 @@ package example.otlp;
 import io.opentelemetry.api.trace.Span;
 import org.junit.Test;
 import tech.smartboot.feat.otlp.OtlpRuntime;
-import tech.smartboot.feat.router.RouterHandler;
+import tech.smartboot.feat.core.server.HttpHandler;
 
 import static org.junit.Assert.*;
 
@@ -42,8 +42,8 @@ public class OtlpRuntimeLifecycleTest {
             assertFalse(span.isRecording());
             span.end();
             runtime.getMeter("test").counterBuilder("noop").build().add(1);
-            RouterHandler delegate = context -> {};
-            assertSame(delegate, runtime.instrument("/test", true, delegate));
+            HttpHandler delegate = context -> {};
+            assertSame(delegate, runtime.instrument("/test", delegate));
             assertThrows(IllegalStateException.class, () -> runtime.setTraces(true));
         }
     }
@@ -57,9 +57,8 @@ public class OtlpRuntimeLifecycleTest {
             runtime.start();
             assertFalse(runtime.isTracingEnabled());
             assertFalse(runtime.getTracer("test").spanBuilder("disabled").startSpan().isRecording());
-            RouterHandler handler = context -> {};
-            assertSame(handler, runtime.instrument("/test", false, handler));
-            assertSame(handler, runtime.instrument("/test", true, handler));
+            HttpHandler handler = context -> {};
+            assertSame(handler, runtime.instrument("/test", handler));
         } finally {
             if (before == null) System.clearProperty(key); else System.setProperty(key, before);
         }

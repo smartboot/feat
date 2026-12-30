@@ -116,6 +116,10 @@ public final class ControllerSerializer extends AbstractSerializer {
         if (!FeatUtils.startsWith(basePath, "/")) {
             basePath = "/" + basePath;
         }
+        if (otlp.enabled) {
+            printWriter.println("\t\tfinal " + OtlpConfig.TYPE + " featOtlpRuntime = (" + OtlpConfig.TYPE
+                    + ") applicationContext.getBean(\"" + OtlpConfig.BEAN + "\");");
+        }
         for (Element se : element.getEnclosedElements()) {
             RequestMapping requestMapping = se.getAnnotation(RequestMapping.class);
             if (requestMapping != null) {
@@ -175,11 +179,8 @@ public final class ControllerSerializer extends AbstractSerializer {
                     continue;
                 }
                 boolean async = returnTypeInt == RETURN_TYPE_OBJECT && AsyncResponse.class.getName().equals(returnType.toString());
-                String wrapper = otlp.enabled
-                        ? "((" + OtlpConfig.TYPE + ") applicationContext.getBean(\"" + OtlpConfig.BEAN
-                        + "\")).instrument(\"" + requestURL + "\", " + async + ", " : "";
                 if (async) {
-                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new " + RouterHandler.class.getName() + "()  {");
+                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", new " + RouterHandler.class.getName() + "()  {");
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx) throws Throwable {");
                     printWriter.println();
@@ -188,7 +189,7 @@ public final class ControllerSerializer extends AbstractSerializer {
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx, " + CompletableFuture.class.getName() + "<Void> completableFuture) throws Throwable {");
                 } else {
-                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new RouterHandler() {");
+                    printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", new RouterHandler() {");
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx) throws Throwable {");
                 }
@@ -366,13 +367,21 @@ public final class ControllerSerializer extends AbstractSerializer {
                 }
                 printWriter.println("\t\t\t}");
 
-                if (hasBody) {
+                if (hasBody || otlp.enabled) {
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void onHeaderComplete(HttpEndpoint request) throws IOException {");
-                    printWriter.println("\t\t\t\tbodyAsyncRead(request);");
+                    if (otlp.enabled) {
+                        // Route metadata is normalized once at compile time, not per HTTP request.
+                        String route = requestURL.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
+                        printWriter.println("\t\t\t\trequest.setServerHandler(featOtlpRuntime.instrument(\"" + route
+                                + "\", request.getServerHandler()));");
+                    }
+                    if (hasBody) {
+                        printWriter.println("\t\t\t\tbodyAsyncRead(request);");
+                    }
                     printWriter.println("\t\t\t}");
                 }
-                printWriter.println(otlp.enabled ? "\t\t}));" : "\t\t});");
+                printWriter.println("\t\t});");
             }
         }
 
