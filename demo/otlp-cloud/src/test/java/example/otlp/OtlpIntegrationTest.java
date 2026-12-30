@@ -12,6 +12,7 @@ import io.opentelemetry.proto.trace.v1.Status;
 import org.junit.Test;
 import tech.smartboot.feat.cloud.FeatCloud;
 import tech.smartboot.feat.cloud.RestResult;
+import tech.smartboot.feat.core.server.HttpResponse;
 import tech.smartboot.feat.core.server.HttpServer;
 
 import java.io.BufferedInputStream;
@@ -153,7 +154,7 @@ public class OtlpIntegrationTest {
             assertEquals(1L, histogramCount("/orders/async-error", "500"));
             assertEquals(2L, histogramCount("/orders/async/{id}", "200"));
             assertEquals(1L, histogramCount("/orders/missing", "404"));
-            assertEquals(0L, latestActiveRequests());
+            assertEquals(0L, latestActiveGetRequests());
             assertTrue("service name exported", traces.stream().flatMap(t -> t.getResourceSpansList().stream())
                     .anyMatch(r -> r.getResource().getAttributesList().stream().anyMatch(k -> k.getKey().equals("service.name") && k.getValue().getStringValue().equals("feat-otlp-test"))));
             assertTrue("receiver errors: " + errors, errors.isEmpty());
@@ -174,7 +175,7 @@ public class OtlpIntegrationTest {
             await(() -> !metrics.isEmpty());
             assertTrue("metrics-only profile must not export spans", traces.isEmpty());
             assertEquals(1, histogramCount("/orders/{id}", "200"));
-            assertEquals(0L, latestActiveRequests());
+            assertEquals(0L, latestActiveGetRequests());
 
             traces.clear();
             metrics.clear();
@@ -322,7 +323,7 @@ public class OtlpIntegrationTest {
         assertFalse("remote unsampled parent must not export", spans().stream()
                 .anyMatch(span -> TRACE_ID_2.equals(hex(span.getTraceId()))));
         assertEquals(4, histogramCount("/orders/{id}", "200"));
-        assertEquals(0, latestActiveRequests());
+        assertEquals(0, latestActiveGetRequests());
         assertTrue("receiver errors: " + errors, errors.isEmpty());
     }
 
@@ -439,6 +440,7 @@ public class OtlpIntegrationTest {
         ExecutorService worker = Executors.newSingleThreadExecutor();
         HttpServer server = null;
         OrdersController.PENDING.clear();
+        OrdersController.CLOSE_AFTER_RETURN.set(null);
         try {
             System.setProperty("feat.profiles.active", "prod");
             System.setProperty("otel.exporter.otlp.endpoint", "http://127.0.0.1:" + collector.getAddress().getPort());
@@ -503,22 +505,63 @@ public class OtlpIntegrationTest {
             await(() -> spans().stream().anyMatch(span ->
                     "/orders/pending/explicit-close".equals(attribute(span, "url.path"))));
             OrdersController.PENDING.get("explicit-close").complete();
+
+            // Close a different request after the handler returned, while
+            // leaving another pending request alive. onClose must affect only
+            // the observation belonging to its own HttpHandler proxy.
+            try (Socket closing = pendingRequest(port, "close-after-return");
+                 Socket live = pendingRequest(port, "still-open")) {
+                await(() -> latestActiveGetRequests() == 2);
+                // The response is closed by the test thread, not the Controller.
+                HttpResponse response = OrdersController.CLOSE_AFTER_RETURN.getAndSet(null);
+                assertNotNull(response);
+                response.close();
+                await(() -> spans().stream().anyMatch(span ->
+                        "/orders/pending/close-after-return".equals(attribute(span, "url.path"))));
+                await(() -> latestActiveGetRequests() == 1);
+                assertFalse(OrdersController.PENDING.get("close-after-return").getFuture().isDone());
+                assertFalse(OrdersController.PENDING.get("still-open").getFuture().isDone());
+                assertFalse(spans().stream().anyMatch(span ->
+                        "/orders/pending/still-open".equals(attribute(span, "url.path"))));
+
+                // The other connection completes normally. A late completion
+                // of the closed request must not end either observation twice.
+                OrdersController.PENDING.get("still-open").complete(RestResult.ok("done"));
+                live.setSoTimeout(5000);
+                assertTrue(readResponse(new BufferedInputStream(live.getInputStream()), 200).contains("done"));
+                await(() -> latestActiveGetRequests() == 0);
+                OrdersController.PENDING.get("close-after-return").complete();
+            }
             server.shutdown();
             server = null;
-            await(() -> spans().size() >= 4 && !metrics.isEmpty());
-            assertEquals(4, spans().size());
+            await(() -> spans().size() >= 6 && !metrics.isEmpty());
+            assertEquals(6, spans().size());
+            assertEquals(6, spans().stream().map(Span::getSpanId).distinct().count());
             Span status = named(spans(), "GET /orders/proxy-status");
             assertEquals("201", attribute(status, "http.response.status_code"));
             assertTrue(status.getEndTimeUnixNano() - status.getStartTimeUnixNano() >= 40_000_000);
             assertEquals(1, histogramCount("/orders/proxy-status", "201"));
             assertEquals(TRACE_ID, hex(named(spans(), "POST /orders/proxy-body").getTraceId()));
-            assertEquals("connection_closed", attribute(named(spans(), "GET /orders/pending/{id}"), "error.type"));
+            for (String id : Arrays.asList("explicit-close", "close-after-return", "still-open")) {
+                List<Span> matching = spans().stream().filter(span ->
+                        ("/orders/pending/" + id).equals(attribute(span, "url.path"))).collect(Collectors.toList());
+                assertEquals("exactly one span for " + id, 1, matching.size());
+                Span span = matching.get(0);
+                if ("still-open".equals(id)) {
+                    assertEquals("200", attribute(span, "http.response.status_code"));
+                    assertEquals("", attribute(span, "error.type"));
+                } else {
+                    assertEquals("connection_closed", attribute(span, "error.type"));
+                }
+            }
+            assertEquals(0, latestActiveGetRequests());
             assertTrue("receiver errors: " + errors, errors.isEmpty());
         } finally {
             if (server != null) server.shutdown();
             worker.shutdownNow();
             collector.stop(0);
             OrdersController.PENDING.clear();
+            OrdersController.CLOSE_AFTER_RETURN.set(null);
             for (int i = 0; i < keys.length; i++) {
                 if (before[i] == null) System.clearProperty(keys[i]);
                 else System.setProperty(keys[i], before[i]);
@@ -571,11 +614,11 @@ public class OtlpIntegrationTest {
             try (Socket disconnected = pendingRequest(port, "disconnected");
                  Socket unfinished = pendingRequest(port, "unfinished");
                  Socket completed = pendingRequest(port, "completed")) {
-                await(() -> latestActiveRequests() == 3);
+                await(() -> latestActiveGetRequests() == 3);
                 OrdersController.PENDING.get("completed").complete(RestResult.ok("done"));
                 // Normal delivery is a deterministic completion event. A peer
                 // reset is not necessarily observed while the AIO read is paused.
-                await(() -> latestActiveRequests() == 2);
+                await(() -> latestActiveGetRequests() == 2);
                 disconnected.setSoLinger(true, 0);
                 disconnected.close();
                 server.shutdown();
@@ -635,7 +678,7 @@ public class OtlpIntegrationTest {
         }
         assertEquals(2, histogramCount("/orders/pending/{id}", ""));
         assertEquals(1, histogramCount("/orders/pending/{id}", "200"));
-        assertEquals("shutdown and late completions must balance active requests", 0, latestActiveRequests());
+        assertEquals("shutdown and late completions must balance active requests", 0, latestActiveGetRequests());
         assertTrue("receiver errors: " + errors, errors.isEmpty());
     }
 
@@ -681,7 +724,7 @@ public class OtlpIntegrationTest {
         }
         assertEquals(1, histogramCount("/orders/immediate", "200"));
         assertEquals(1, histogramCount("/orders/async/{id}", "200"));
-        assertEquals(0, latestActiveRequests());
+        assertEquals(0, latestActiveGetRequests());
     }
 
     private static Socket pendingRequest(int port, String id) throws Exception {
@@ -778,6 +821,10 @@ public class OtlpIntegrationTest {
         socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n"
                 + "traceparent: " + traceparent + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
+        return readResponse(in, status);
+    }
+
+    private static String readResponse(InputStream in, int status) throws IOException {
         String line = line(in);
         assertTrue(line, line.startsWith("HTTP/1.1 " + status + " "));
         int length = -1;
@@ -873,7 +920,7 @@ public class OtlpIntegrationTest {
                 .mapToLong(HistogramDataPoint::getCount).max().orElse(0);
     }
 
-    private long latestActiveRequests() {
+    private long latestActiveGetRequests() {
         NumberDataPoint latest = null;
         for (ExportMetricsServiceRequest request : metrics) {
             for (io.opentelemetry.proto.metrics.v1.ResourceMetrics resource : request.getResourceMetricsList()) {
@@ -884,9 +931,9 @@ public class OtlpIntegrationTest {
                         assertFalse(metric.getSum().getIsMonotonic());
                         for (NumberDataPoint point : metric.getSum().getDataPointsList()) {
                             assertEquals(2, point.getAttributesCount());
-                            assertEquals("GET", attribute(point.getAttributesList(), "http.request.method"));
                             assertEquals("http", attribute(point.getAttributesList(), "url.scheme"));
                             assertTrue("active requests must never become negative", point.getAsInt() >= 0);
+                            if (!"GET".equals(attribute(point.getAttributesList(), "http.request.method"))) continue;
                             if (latest == null || point.getTimeUnixNano() >= latest.getTimeUnixNano()) {
                                 latest = point;
                             }

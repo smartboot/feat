@@ -27,6 +27,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 @Controller("orders")
 public class OrdersController {
@@ -35,6 +36,7 @@ public class OrdersController {
     static final AtomicInteger WORKER_SERIALIZATIONS = new AtomicInteger();
     static final String AMBIENT_TRACE_ID = "11111111111111111111111111111111";
     static final ConcurrentHashMap<String, AsyncResponse> PENDING = new ConcurrentHashMap<>();
+    static final AtomicReference<HttpResponse> CLOSE_AFTER_RETURN = new AtomicReference<>();
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor(task -> {
         Thread thread = new Thread(task, "otlp-isolation-worker");
         thread.setDaemon(true);
@@ -162,6 +164,9 @@ public class OrdersController {
     @RequestMapping(value = "/pending/{id}", method = RequestMethod.GET)
     public AsyncResponse pending(@PathParam("id") String id, HttpResponse httpResponse) {
         AsyncResponse response = new AsyncResponse();
+        if ("close-after-return".equals(id)) {
+            CLOSE_AFTER_RETURN.set(httpResponse);
+        }
         PENDING.put(id, response);
         if ("explicit-close".equals(id)) {
             httpResponse.setHttpStatus(HttpStatus.NO_CONTENT);

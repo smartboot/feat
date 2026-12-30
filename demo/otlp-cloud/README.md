@@ -52,8 +52,9 @@ wrapping the Controller's RouterHandler or modifying Core. Arbitrary user
 executor tasks require explicit context capture and wrapping. The original
 AsyncResponse and its business Future are reused. A single proxy completion
 ensures observation precedes Core's endpoint reset even when a synchronous
-Controller's interceptor completes asynchronously. Only unfinished requests
-are tracked for disconnect and shutdown. No request Context
+Controller's interceptor completes asynchronously. Each proxy directly owns
+its pending observation; the SDK keeps only a set of unfinished observations
+for shutdown. No request Context
 is automatically installed during cross-thread response serialization; inline
 serialization naturally runs in the Controller's scope. Rebuild applications
 compiled with earlier development-branch OTLP wiring using `mvn clean compile`.

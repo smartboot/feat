@@ -64,7 +64,8 @@ public final class OtlpRuntime implements AutoCloseable {
     private LongUpDownCounter activeRequests;
     // Publish fully initialized instrumentation to request and business threads.
     private volatile boolean started;
-    private final Map<HttpRequest, Observation> pending = new ConcurrentHashMap<>();
+    // The proxy owns its request; the SDK only needs unfinished observations at shutdown.
+    private final Set<Observation> pending = ConcurrentHashMap.newKeySet();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean warned = new AtomicBoolean();
 
@@ -224,8 +225,9 @@ public final class OtlpRuntime implements AutoCloseable {
 
     /**
      * Decorate the actual HTTP handler selected by Router.onHeaderComplete.
-     * Generated routes supply a normalized route template. Disabled signals
-     * preserve the original handler and do not allocate a proxy.
+     * Generated routes supply a normalized route template and install the proxy
+     * on the current endpoint only. The proxy must not be shared across requests.
+     * Disabled signals preserve the original handler and do not allocate a proxy.
      */
     public HttpHandler instrument(String route, HttpHandler handler) {
         if (!started || closed.get() || (tracer == null && duration == null) || handler instanceof OtlpHttpHandler) {
@@ -237,6 +239,9 @@ public final class OtlpRuntime implements AutoCloseable {
     private final class OtlpHttpHandler implements HttpHandler {
         private final String route;
         private final HttpHandler handler;
+        // Published only once the delegate has returned with an unfinished Future.
+        // onClose may run on a different thread.
+        private volatile Observation pendingObservation;
 
         private OtlpHttpHandler(String route, HttpHandler handler) {
             this.route = route;
@@ -293,7 +298,10 @@ public final class OtlpRuntime implements AutoCloseable {
             // explicit Response.close followed by a never-completing response).
             if (!observed.isDone()) {
                 observation.tracked = true;
-                pending.put(request, observation);
+                pending.add(observation);
+                // Publish to onClose only after registering for shutdown; an
+                // earlier disconnect is covered by the session check below.
+                pendingObservation = observation;
                 boolean shuttingDown = closed.get();
                 if (!observed.isDone() && (shuttingDown || (request instanceof HttpEndpoint
                         && ((HttpEndpoint) request).getAioSession().isInvalid()))) {
@@ -304,6 +312,7 @@ public final class OtlpRuntime implements AutoCloseable {
                 try {
                     observation.finish(error, null);
                 } finally {
+                    pendingObservation = null;
                     if (error == null) {
                         completion.complete(null);
                     } else {
@@ -318,9 +327,10 @@ public final class OtlpRuntime implements AutoCloseable {
             try {
                 handler.onClose(request);
             } finally {
-                Observation observation = pending.get(request);
+                Observation observation = pendingObservation;
                 if (observation != null) {
                     observation.finish(null, "connection_closed");
+                    pendingObservation = null;
                 }
             }
         }
@@ -379,7 +389,7 @@ public final class OtlpRuntime implements AutoCloseable {
         private final String protocol;
         private final Attributes activeAttributes;
         private boolean countedActive;
-        // Set before publishing to pending, so synchronous requests need no map access.
+        // Set before publishing to pending, so synchronous requests need no set access.
         private boolean tracked;
         private final Span span;
         private final io.opentelemetry.context.Context context;
@@ -423,7 +433,7 @@ public final class OtlpRuntime implements AutoCloseable {
                     record(error, abortReason);
                 } finally {
                     if (tracked) {
-                        pending.remove(request, this);
+                        pending.remove(this);
                     }
                 }
             }
@@ -538,7 +548,7 @@ public final class OtlpRuntime implements AutoCloseable {
             return;
         }
         try {
-            pending.values().forEach(observation -> observation.finish(null, "server_shutdown"));
+            pending.forEach(observation -> observation.finish(null, "server_shutdown"));
             if (duration != null) {
                 flushMetrics();
             }
