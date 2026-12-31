@@ -102,7 +102,7 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 
 Span 包含实际请求路径 `url.path`，指标不包含原始路径、查询字符串或用户 ID；默认不采集查询参数、请求头或请求体。请勿将密钥放进 URL 路径。Collector 不可达或返回错误时，SDK 后台导出失败不会改变业务 HTTP 响应；链路采样不影响 HTTP 指标。
 
-编译期给启用 OTLP 的普通注解路由注册一个可选 `HttpHandler` 装饰器，Router 匹配路径和 HTTP 方法后，在头阶段拦截器执行前安装单次请求代理。计时覆盖头部拦截器、异步请求体接收、Controller 及异步响应序列化；不包含网络层头部解析、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。未启用模块、未匹配的路由及手写路由不会插桩。
+AOT 在启用 OTLP 的普通注解处理器上保留路由模板。持有 SDK 的模块统一设置 Router 的 `setHandlerDecorator`，会替换此前设置的装饰器。每次命中这些路由时，在头部拦截器执行前创建请求代理。计时覆盖头部拦截器、异步请求体接收、Controller 及异步响应序列化；不包含网络层头部解析、网络写缓冲完成、RouterHandler 工厂、MCP、HTTP Client、HTTP/2 和流式升级。未启用模块、未匹配的路由及手写路由不会插桩。
 
 鉴权等头部回调提前提交或关闭响应时，同步结束观测，不创建 Future；头部异常导致连接关闭且未提交响应时不虚构 HTTP 状态码。正常请求继续复用业务 `AsyncResponse` 及其 Future，HTTP Handler 完成阶段仅使用一个代理 Future，确保在 Core 重置长连接请求之前结束 Span、记录指标。请求在进入 Handler 前断连时结束观测；进入 Handler 后仍以业务 Future 或 SDK 关闭为终点，业务须保证异步操作最终完成、超时或取消。头部和 Handler 执行期间传播同一 Trace Context，跨线程响应序列化及用户任务不自动传播，用户应显式捕获并包装 OTel Context。旧开发分支 OTLP 生成代码需要 `mvn clean compile` 重新生成。[可运行验收示例](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。
 

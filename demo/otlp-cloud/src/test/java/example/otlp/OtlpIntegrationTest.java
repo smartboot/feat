@@ -931,16 +931,16 @@ public class OtlpIntegrationTest {
             if (name.contains("Prod")) {
                 prod |= code.contains("tech.smartboot.feat.otlp.OtlpRuntime");
                 if (name.startsWith("OrdersControllerCloudService")) {
-                    assertTrue(code.contains("handler -> featOtlpRuntime.instrument(\"/orders/{id}\", handler)"));
-                    assertFalse(code.contains("request.setServerHandler(featOtlpRuntime.instrument("));
-                    assertFalse("no per-route RouterHandler wrapper", code.contains("applicationContext.getBean(\"otlpRuntime\")).instrument"));
+                    assertTrue(code.contains("new tech.smartboot.feat.otlp.OtlpRuntime.Route(\"/orders/{id}\")"));
+                    assertFalse(code.contains("featOtlpRuntime"));
+                    assertFalse(code.contains("request.setServerHandler("));
                 }
             }
             if (name.startsWith("FeatApplication") && code.contains("OtlpRuntime.forCloud()")) {
                 assertTrue(code.contains("applicationContext.getBean(\"otlpRuntime\")"));
                 assertTrue(code.contains("applicationContext.addBean(\"otlpRuntime\", featOtlpRuntime)"));
                 assertTrue(code.contains("if (featOtlpRuntime != null) featOtlpRuntime.close()"));
-                assertFalse(code.contains("observeHeaderRejections"));
+                assertTrue(code.contains("if (featOtlpRuntime != null) router.setHandlerDecorator(featOtlpRuntime::instrument)"));
                 String start = "if (featOtlpRuntime != null) featOtlpRuntime.start()";
                 int methodBean = code.indexOf("public void loadMethodBean(");
                 int autowired = code.indexOf("public void autowired(");

@@ -24,9 +24,7 @@ description: 按常见编译错误和运行时行为检查 Cloud、Core 与 AI �
 ## 正式版 [2.5.0](https://github.com/smartboot/feat/tree/v2.5.0) 与 master
 
 - **仅 master** `Interceptor · default void onHeaderComplete(HttpEndpoint request) throws IOException;`
-- **仅 master** `Router · public Router route(String urlPattern, RouterHandler handler, UnaryOperator<HttpHandler> decorator);`
-- **仅 master** `Router · public Router route(String urlPattern, String method, RouterHandler handler, UnaryOperator<HttpHandler> decorator);`
-- **仅 master** `Router · public Router route(String urlPattern, String[] methods, RouterHandler handler, UnaryOperator<HttpHandler> decorator);`
+- **仅 master** `Router · public void setHandlerDecorator(BiFunction<RouterHandler, HttpHandler, HttpHandler> handlerDecorator);`
 
 下文按 master 展示。变更前后分别列出，仅比较本页收录项，不判断方法体行为或二进制兼容性。
 
@@ -122,6 +120,7 @@ public void close();
 [tech.smartboot.feat.router](https://github.com/smartboot/feat/blob/master/feat-core/src/main/java/tech/smartboot/feat/router/Router.java)
 
 ```java
+public void setHandlerDecorator(BiFunction<RouterHandler, HttpHandler, HttpHandler> handlerDecorator);
 @Override public void onHeaderComplete(HttpEndpoint request) throws IOException;
 @Override public void onClose(HttpEndpoint request);
 @Override public void handle(HttpRequest request, CompletableFuture<Void> completableFuture) throws Throwable;
@@ -129,9 +128,6 @@ public void close();
 public Router route(String urlPattern, RouterHandler handler);
 public Router route(String urlPattern, String method, RouterHandler handler);
 public Router route(String urlPattern, String[] methods, RouterHandler handler);
-public Router route(String urlPattern, RouterHandler handler, UnaryOperator<HttpHandler> decorator);
-public Router route(String urlPattern, String method, RouterHandler handler, UnaryOperator<HttpHandler> decorator);
-public Router route(String urlPattern, String[] methods, RouterHandler handler, UnaryOperator<HttpHandler> decorator);
 public Router addInterceptor(String urlPattern, Interceptor interceptor);
 public Router addInterceptors(List<String> urlPatterns, Interceptor interceptor);
 public void setSessionManager(SessionManager sessionManager);

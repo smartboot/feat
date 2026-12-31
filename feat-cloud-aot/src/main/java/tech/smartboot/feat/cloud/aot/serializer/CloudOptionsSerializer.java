@@ -348,6 +348,9 @@ public final class CloudOptionsSerializer implements Serializer {
 
     @Override
     public void serializeRouter() throws IOException {
+        if (otlp.enabled) {
+            printWriter.println("\t\tif (featOtlpRuntime != null) router.setHandlerDecorator(featOtlpRuntime::instrument);");
+        }
         Object obj = JSONPath.eval(config, "$.server.session.timeout");
         if (redisSession) {
             printWriter.println("\t\tRedisun redisun = applicationContext.getBean(\"redisun\");");

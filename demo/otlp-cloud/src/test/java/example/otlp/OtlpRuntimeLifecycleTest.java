@@ -8,6 +8,12 @@ import tech.smartboot.feat.core.server.HttpHandler;
 import static org.junit.Assert.*;
 
 public class OtlpRuntimeLifecycleTest {
+    private static final OtlpRuntime.Route ROUTE = new OtlpRuntime.Route("/test") {
+        @Override
+        public void handle(tech.smartboot.feat.router.Context context) {
+        }
+    };
+
     @Test
     public void closeBeforeStartAndAfterFailedStart() {
         OtlpRuntime runtime = new OtlpRuntime();
@@ -43,7 +49,7 @@ public class OtlpRuntimeLifecycleTest {
             span.end();
             runtime.getMeter("test").counterBuilder("noop").build().add(1);
             HttpHandler delegate = context -> {};
-            assertSame(delegate, runtime.instrument("/test", delegate));
+            assertSame(delegate, runtime.instrument(ROUTE, delegate));
             assertThrows(IllegalStateException.class, () -> runtime.setTraces(true));
         }
     }
@@ -58,7 +64,7 @@ public class OtlpRuntimeLifecycleTest {
             assertFalse(runtime.isTracingEnabled());
             assertFalse(runtime.getTracer("test").spanBuilder("disabled").startSpan().isRecording());
             HttpHandler handler = context -> {};
-            assertSame(handler, runtime.instrument("/test", handler));
+            assertSame(handler, runtime.instrument(ROUTE, handler));
         } finally {
             if (before == null) System.clearProperty(key); else System.setProperty(key, before);
         }

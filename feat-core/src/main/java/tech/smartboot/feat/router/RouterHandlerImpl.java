@@ -23,7 +23,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.UnaryOperator;
 
 /**
  * 路由处理器实现类，负责具体路由请求的处理和分发
@@ -86,7 +85,7 @@ final class RouterHandlerImpl implements HttpHandler {
      * @param routerHandler 路由处理器
      */
     public RouterHandlerImpl(Router router, String urlPattern, RouterHandler routerHandler) {
-        this(router, urlPattern, null, routerHandler, null, null);
+        this(router, urlPattern, null, routerHandler, null);
     }
 
     /**
@@ -98,7 +97,7 @@ final class RouterHandlerImpl implements HttpHandler {
      * @param routerHandler        路由处理器
      * @param routerDefaultHandler 默认路由处理器实现
      */
-    public RouterHandlerImpl(Router router, String urlPattern, String method, RouterHandler routerHandler, RouterHandlerImpl routerDefaultHandler, UnaryOperator<HttpHandler> decorator) {
+    public RouterHandlerImpl(Router router, String urlPattern, String method, RouterHandler routerHandler, RouterHandlerImpl routerDefaultHandler) {
         this.router = router;
         this.urlPattern = urlPattern;
         this.routerDefaultHandler = routerDefaultHandler;
@@ -112,12 +111,7 @@ final class RouterHandlerImpl implements HttpHandler {
         if (pathIndexes.isEmpty()) {
             pathIndexes = Collections.emptyList();
         }
-        this.routerUnit = new RouterUnit(method, pathIndexes, routerHandler, decorator);
-    }
-
-    HttpHandler decorate(HttpRequest request, HttpHandler handler) {
-        UnaryOperator<HttpHandler> decorator = getRouterUnit(request).decorator;
-        return decorator == null ? handler : decorator.apply(handler);
+        this.routerUnit = new RouterUnit(method, pathIndexes, routerHandler);
     }
 
     @Override
@@ -298,7 +292,6 @@ final class RouterHandlerImpl implements HttpHandler {
          * 路由处理器实例
          */
         private final RouterHandler routerHandler;
-        private final UnaryOperator<HttpHandler> decorator;
 
         /**
          * 构造一个路由单元实例
@@ -307,11 +300,10 @@ final class RouterHandlerImpl implements HttpHandler {
          * @param pathIndexes   路径索引列表
          * @param routerHandler 路由处理器
          */
-        public RouterUnit(String method, List<PathIndex> pathIndexes, RouterHandler routerHandler, UnaryOperator<HttpHandler> decorator) {
+        public RouterUnit(String method, List<PathIndex> pathIndexes, RouterHandler routerHandler) {
             this.method = method;
             this.pathIndexes = pathIndexes;
             this.routerHandler = routerHandler;
-            this.decorator = decorator;
         }
     }
 }

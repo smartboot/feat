@@ -21,6 +21,7 @@ import tech.smartboot.feat.core.server.HttpHandler;
 import tech.smartboot.feat.core.server.HttpRequest;
 import tech.smartboot.feat.core.server.HttpResponse;
 import tech.smartboot.feat.core.server.impl.HttpEndpoint;
+import tech.smartboot.feat.router.RouterHandler;
 
 import java.io.IOException;
 import java.util.Arrays;
@@ -223,17 +224,21 @@ public final class OtlpRuntime implements AutoCloseable {
         return duration == null ? OpenTelemetry.noop().getMeter(scope) : sdk.getMeter(scope);
     }
 
-    /**
-     * Decorate the actual HTTP handler selected by Router.onHeaderComplete.
-     * Generated routes supply a normalized route template. Router installs one
-     * proxy per matched request, before header interceptors run.
-     * Disabled signals preserve the original handler and do not allocate a proxy.
-     */
-    public HttpHandler instrument(String route, HttpHandler handler) {
-        if (!started || closed.get() || (tracer == null && duration == null) || handler instanceof OtlpHttpHandler) {
+    /** The generated handler itself carries the template. No second route lookup. */
+    public abstract static class Route implements RouterHandler {
+        private final String template;
+
+        protected Route(String template) {
+            this.template = template;
+        }
+    }
+
+    /** Called once per request before header interceptors, only wrapping enabled routes. */
+    public HttpHandler instrument(RouterHandler route, HttpHandler handler) {
+        if (!(route instanceof Route) || !started || closed.get() || (tracer == null && duration == null)) {
             return handler;
         }
-        return new OtlpHttpHandler(route, handler);
+        return new OtlpHttpHandler(((Route) route).template, handler);
     }
 
     private final class OtlpHttpHandler implements HttpHandler {

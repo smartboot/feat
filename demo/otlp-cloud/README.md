@@ -45,8 +45,8 @@ standard OpenTelemetry configuration.
 
 Scope: finite HTTP/1.x Cloud `@RequestMapping` methods, including AsyncResponse.
 No HTTP client, MCP, RouterHandler factory, HTTP/2, SSE or WebSocket instrumentation.
-The compiler registers an optional HttpHandler decorator for each enabled route
-and method. Router applies it once per request, before header interceptors.
+The SDK owner sets one Router decorator. The generated handler carries the
+route template. Only enabled routes are wrapped, before header interceptors.
 A single observation covers header callbacks, body reception, Controller and
 async response serialization, not wire-level header parsing or network flush.
 Header rejection ends the observation synchronously, with no Future; an
