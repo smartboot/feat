@@ -1,6 +1,6 @@
 feat:
   observability:
     otlp:
-      enabled: false
-      traces: false
-      metrics: false
+      enabled: true
+      traces: true
+      metrics: true

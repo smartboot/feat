@@ -177,7 +177,7 @@ public final class ControllerSerializer extends AbstractSerializer {
                 boolean async = returnTypeInt == RETURN_TYPE_OBJECT && AsyncResponse.class.getName().equals(returnType.toString());
                 String wrapper = otlp.enabled
                         ? "((" + OtlpConfig.TYPE + ") applicationContext.getBean(\"" + OtlpConfig.BEAN
-                        + "\")).instrument(\"" + requestURL + "\", " + async + ", " : "";
+                        + "\")).instrument(\"" + requestURL + "\", " : "";
                 if (async) {
                     printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new " + RouterHandler.class.getName() + "()  {");
                     printWriter.println("\t\t\t@Override");
