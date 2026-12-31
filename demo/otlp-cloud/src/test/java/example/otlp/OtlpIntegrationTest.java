@@ -385,22 +385,20 @@ public class OtlpIntegrationTest {
             server = start("prod", port);
             get(port, "/orders/warm", TRACEPARENT, 200);
             assertTrue("expected a periodic metric export", inFlight.await(5, TimeUnit.SECONDS));
-            try (Socket disconnected = pendingRequest(port, "disconnected");
-                 Socket unfinished = pendingRequest(port, "unfinished")) {
-                disconnected.setSoLinger(true, 0);
-                disconnected.close();
-                HttpServer running = server;
-                Future<?> closed = shutdown.submit(running::shutdown);
+            try (Socket first = pendingRequest(port, "first");
+                 Socket second = pendingRequest(port, "second")) {
+                OrdersController.PENDING.get("first").complete();
+                OrdersController.PENDING.get("second").complete();
                 // Observe both spans while the first metric export is still blocked.
                 await(() -> spans().stream().filter(s -> s.getName().equals("GET /orders/pending/{id}")).count() == 2);
+                HttpServer running = server;
+                Future<?> closed = shutdown.submit(running::shutdown);
                 // Keep the exporter busy through the final collection attempt.
                 Thread.sleep(300);
                 release.countDown();
                 closed.get(15, TimeUnit.SECONDS);
-                OrdersController.PENDING.get("disconnected").complete();
-                OrdersController.PENDING.get("unfinished").complete();
             }
-            assertEquals(2, histogramCount("/orders/pending/{id}", ""));
+            assertEquals(2, histogramCount("/orders/pending/{id}", "200"));
             assertEquals(3, spans().size());
             assertTrue("receiver errors: " + errors, errors.isEmpty());
         } finally {
@@ -455,23 +453,18 @@ public class OtlpIntegrationTest {
             assertTrue(get(port, "/orders/immediate", TRACEPARENT, 200).contains("immediate"));
             get(port, "/orders/cancelled", TRACEPARENT, 500);
             get(port, "/orders/serialization-error", TRACEPARENT, 500);
-            // Leave an unfinished route on a live connection and race a second
-            // request's completion with client disconnection. Shutdown must drain
-            // pending observations exactly once; late business completions must not
-            // create another span or touch a reused request's observation.
-            try (Socket disconnected = pendingRequest(port, "disconnected");
-                 Socket unfinished = pendingRequest(port, "unfinished");
-                 Socket completed = pendingRequest(port, "completed")) {
+            // A route observation ends with the request's completion future.
+            // Complete all pending routes before shutting down; client disconnect
+            // alone no longer terminates an in-flight observation.
+            try (Socket completed = pendingRequest(port, "completed");
+                 Socket second = pendingRequest(port, "second");
+                 Socket third = pendingRequest(port, "third")) {
                 await(() -> latestActiveRequests() == 3);
                 OrdersController.PENDING.get("completed").complete(RestResult.ok("done"));
-                // Normal delivery is a deterministic completion event. A peer
-                // reset is not necessarily observed while the AIO read is paused.
-                await(() -> latestActiveRequests() == 2);
-                disconnected.setSoLinger(true, 0);
-                disconnected.close();
+                OrdersController.PENDING.get("second").complete(RestResult.ok("second"));
+                OrdersController.PENDING.get("third").complete(RestResult.ok("third"));
+                await(() -> latestActiveRequests() == 0);
                 server.shutdown();
-                OrdersController.PENDING.get("disconnected").complete();
-                OrdersController.PENDING.get("unfinished").complete();
             }
         } finally {
             clients.shutdownNow();
@@ -507,21 +500,14 @@ public class OtlpIntegrationTest {
         List<Span> pending = spans.stream().filter(s -> s.getName().equals("GET /orders/pending/{id}")).collect(Collectors.toList());
         assertEquals(3, pending.size());
         for (Span span : pending) {
-            if (attribute(span, "url.path").equals("/orders/pending/completed")) {
-                assertEquals("200", attribute(span, "http.response.status_code"));
-                assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
-                continue;
-            }
-            assertEquals("connection_closed", attribute(span, "error.type"));
-            assertEquals(Status.StatusCode.STATUS_CODE_ERROR, span.getStatus().getCode());
-            assertEquals("", attribute(span, "http.response.status_code"));
+            assertEquals("200", attribute(span, "http.response.status_code"));
+            assertEquals(Status.StatusCode.STATUS_CODE_UNSET, span.getStatus().getCode());
         }
         for (String status : new String[]{"200", "404", "500"}) {
             assertEquals(total / 3, histogramCount("/orders/isolated/{id}", status));
         }
-        assertEquals(2, histogramCount("/orders/pending/{id}", ""));
-        assertEquals(1, histogramCount("/orders/pending/{id}", "200"));
-        assertEquals("shutdown and late completions must balance active requests", 0, latestActiveRequests());
+        assertEquals(3, histogramCount("/orders/pending/{id}", "200"));
+        assertEquals("completions must balance active requests", 0, latestActiveRequests());
         assertTrue("receiver errors: " + errors, errors.isEmpty());
     }
 

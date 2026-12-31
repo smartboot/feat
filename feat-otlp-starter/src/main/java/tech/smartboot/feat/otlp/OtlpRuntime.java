@@ -31,7 +31,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
@@ -65,7 +64,6 @@ public final class OtlpRuntime implements AutoCloseable {
     private LongUpDownCounter activeRequests;
     // Publish fully initialized instrumentation to request and business threads.
     private volatile boolean started;
-    private final Map<HttpRequest, Observation> pending = new ConcurrentHashMap<>();
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicBoolean warned = new AtomicBoolean();
 
@@ -228,30 +226,22 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
-                // The framework's completion future is the request-end signal.
-                // Observe it directly instead of proxying it for the handler.
-                completion.whenComplete((unused, error) -> observation.finish(error, false));
                 try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
                     handler.handle(context, completion);
                 } catch (Throwable error) {
-                    observation.finish(error, false);
+                    observation.finish(error);
                     throw error;
                 }
+                // Register only after the delegate returns normally. The default
+                // RouterHandler completes completion in finally even when handle
+                // throws, so observing it earlier would record a failed route as OK.
+                // The framework's completion future is the request-end signal.
+                completion.whenComplete((unused, error) -> observation.finish(error));
             }
 
             @Override
             public void onClose(HttpEndpoint request) {
-                try {
-                    handler.onClose(request);
-                } finally {
-                    Observation observation = pending.get(request);
-                    // Response.close() can synchronously close the socket while
-                    // the handler is still executing. Only an unexpected disconnect
-                    // races the future; an intentional close is observed at completion.
-                    if (observation != null && !request.getResponse().isClosed()) {
-                        observation.finish(null, true);
-                    }
-                }
+                handler.onClose(request);
             }
         };
     }
@@ -291,22 +281,11 @@ public final class OtlpRuntime implements AutoCloseable {
             }
             observation = new Observation(request, route, method, scheme, protocol, span,
                     span == null ? parent : parent.with(span), start);
-            // Count before publishing to pending: a disconnect can complete an
-            // observation immediately after it becomes visible to another thread.
             observation.incrementActive();
-            pending.put(request.Request, observation);
-            // Close/shutdown may have happened before insertion. Recheck
-            // after publishing so a never-completing future cannot leak a span.
-            if (closed.get() || (request.Request instanceof HttpEndpoint
-                    && ((HttpEndpoint) request.Request).getAioSession().isInvalid()
-                    && !((HttpEndpoint) request.Request).getResponse().isClosed())) {
-                observation.finish(null, true);
-                return null;
-            }
             return observation;
         } catch (RuntimeException failure) {
             if (observation != null) {
-                observation.finish(failure, false);
+                observation.finish(failure);
             } else if (span != null) {
                 span.end();
             }
@@ -349,24 +328,18 @@ public final class OtlpRuntime implements AutoCloseable {
             }
         }
 
-        private void finish(Throwable error, boolean disconnected) {
-            // A shutdown or disconnect can race the future. Keep the request in
-            // pending until recording is complete; shutdown must not close the
-            // SDK while a winning completion is still exporting its result.
+        private void finish(Throwable error) {
+            // The completion callback and a synchronous handler failure can race.
             synchronized (this) {
                 if (ended) {
                     return;
                 }
                 ended = true;
-                try {
-                    record(error, disconnected);
-                } finally {
-                    pending.remove(request.Request, this);
-                }
+                record(error);
             }
         }
 
-        private void record(Throwable error, boolean disconnected) {
+        private void record(Throwable error) {
             try {
                 HttpResponse response = request.Response;
                 boolean committed = response.getOutputStream().isCommitted();
@@ -376,12 +349,10 @@ public final class OtlpRuntime implements AutoCloseable {
                         && cause.getCause() != null && cause.getCause() != cause) {
                     cause = cause.getCause();
                 }
-                Integer status = disconnected && !committed ? null
-                        : !committed && cause != null
+                Integer status = !committed && cause != null
                         ? (cause instanceof HttpException ? ((HttpException) cause).getHttpStatus().value() : 500)
                         : response.getHttpStatus().value();
-                String errorType = disconnected ? "connection_closed"
-                        : cause != null && !(cause instanceof HttpException) ? cause.getClass().getName()
+                String errorType = cause != null && !(cause instanceof HttpException) ? cause.getClass().getName()
                         : status != null && status >= 500 ? status.toString() : null;
                 if (span != null) {
                     if (status != null) {
@@ -433,8 +404,8 @@ public final class OtlpRuntime implements AutoCloseable {
 
     /**
      * The OTLP metric reader can reject a final collection while a periodic
-     * export is in flight. After recording pending requests, try an explicit
-     * bounded flush before shutting down the SDK. Delivery is still best effort.
+     * export is in flight. Try an explicit bounded flush before shutting down
+     * the SDK. Delivery is still best effort.
      */
     private void flushMetrics() {
         long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
@@ -475,7 +446,6 @@ public final class OtlpRuntime implements AutoCloseable {
             return;
         }
         try {
-            pending.values().forEach(observation -> observation.finish(null, true));
             if (duration != null) {
                 flushMetrics();
             }
