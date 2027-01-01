@@ -6,7 +6,7 @@ export const topics = [
   { label: '开始使用 Feat Cloud', description: '从 Cloud 快速开始，进入注解式业务应用开发', paths: ['cloud'] },
   { label: 'AI 辅助开发 Feat Cloud', description: '让 AI 编程助手依据官方知识生成、编译和验证 Feat Cloud 应用', paths: ['building/ai-coding-guide'] },
   { label: '构建业务应用', description: '从第一个接口到完整业务案例', paths: ['building', 'building/**'] },
-  { label: 'Feat Cloud 开发指南', description: 'Controller、Bean、配置、数据库与 Cloud 运行模型', paths: ['cloud', 'cloud/**'] },
+  { label: 'Feat Cloud 开发指南', description: 'Controller、Bean、配置、数据库、OTLP 与 Cloud 运行模型', paths: ['cloud', 'cloud/**'] },
   { label: '生产实践', description: '迁移、安全、部署、性能、测试与故障排查', paths: ['practices/**'] },
   { label: 'Feat AI', description: '模型、Embedding、Agent 与工具协作能力', paths: ['ai', 'ai/**'] },
   { label: 'Feat Core', description: 'HTTP Server、HTTP Client 与底层网络能力', paths: ['server', 'server/**', 'client', 'client/**'] },
@@ -86,6 +86,7 @@ function small(docs) {
     markdown(cloud, base),
     '## 开发任务',
     '[任务接口](' + base + 'building/first-business-application/) → [持久化](' + base + 'cloud/mybatis/) → [测试](' + base + 'practices/testing/) → [部署](' + base + 'cloud/deployment/)',
+    '[原生可观测性（OTLP，仅 master）](' + base + 'cloud/otlp/)',
     '[专题索引](' + base + 'llms.txt) · [完整文档](' + base + 'llms-full.txt) · [项目约定](' + base + 'feat-cloud-AGENTS.md)',
     ...['cloud', 'server', 'ai'].map(id => page(get(id))),
   ].join('\n\n') + '\n'

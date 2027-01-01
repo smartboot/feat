@@ -3,6 +3,8 @@ title: "Logging and observability"
 description: "Set log levels, class overrides and safe production log collection."
 ---
 
+For Cloud tracing and HTTP metrics, see [Native observability (OTLP)](/feat/en/cloud/otlp/). OTLP log export is not supported yet.
+
 LoggerFactory uses RunLogger and JUL. Put JVM property before -jar.
 ```bash
 java -Dfeat.log.level=CONFIG -jar app.jar

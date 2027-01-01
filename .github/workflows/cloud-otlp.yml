@@ -11,6 +11,8 @@ on:
       - 'feat-cloud-starter/**'
       - 'feat-otlp-starter/**'
       - 'demo/otlp-cloud/**'
+      - 'pages/src/content/docs/cloud/otlp.mdx'
+      - 'pages/src/content/docs/en/cloud/otlp.mdx'
       - '.github/workflows/cloud-otlp.yml'
   push:
     branches: [master]
@@ -22,6 +24,8 @@ on:
       - 'feat-cloud-starter/**'
       - 'feat-otlp-starter/**'
       - 'demo/otlp-cloud/**'
+      - 'pages/src/content/docs/cloud/otlp.mdx'
+      - 'pages/src/content/docs/en/cloud/otlp.mdx'
       - '.github/workflows/cloud-otlp.yml'
   workflow_dispatch:
 

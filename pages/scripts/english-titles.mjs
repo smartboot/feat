@@ -20,6 +20,7 @@ export const englishTitles = {
   "ai/agent": "Agents and tool calls",
   "ai/memory": "Agent memory",
   "ai/mcp-tools": "MCP tool integration",
+  "cloud/otlp": "Native observability (OTLP)",
   "cloud/mcp": "Publish MCP services",
   "cloud/nacos": "Nacos integration",
   "cloud/xxljob": "XXL-Job integration",
