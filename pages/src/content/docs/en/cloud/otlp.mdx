@@ -1,31 +1,31 @@
 ---
 title: Native observability (OTLP)
-description: Enable tracing and HTTP metrics for Feat Cloud annotation routes and verify actual OTLP exports.
+description: Enable tracing and HTTP metrics for Feat Cloud routes.
 sidebar:
   order: 10
 ---
 
-Feat Cloud generates observability wiring at compile time through an optional Starter. No Java agent or business Controller changes are required. Data is sent to a Collector using OpenTelemetry Protocol (OTLP).
+Feat Cloud integrates OpenTelemetry through an optional Starter, without a Java agent or Controller changes.
 
-**Version requirement:** This capability is currently master-only, not part of the published 2.5.0 release. First build the framework from the same master checkout using the first Maven command in section 2; do not mix it with artifacts of the same version from Maven Central.
+**Version requirement:** Master only; not included in the 2.5.0 release. Run `mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests` from the framework checkout root. Use matching local artifacts, not same-version Maven Central artifacts.
 
-## Why is native observability lightweight?
+## Why lightweight?
 
-Feat's [AOT compilation](/feat/en/cloud/runtime/) already knows the routes and handlers for each Controller. Observability therefore needs no Java agent, runtime annotation scanning or bytecode rewriting; generated route registration code only needs to decide whether to decorate the handler.
+[AOT compilation](/feat/en/cloud/runtime/) already knows the routes and handlers, so no runtime scanning or bytecode rewriting is needed.
 
-| Scenario | Actual execution path |
+**HTTP route → OTLP decorator → existing handler**
+
+| Mode | Actual overhead |
 |---|---|
-| Disabled at compile time | Register the original handler directly, with no generated OTLP bean or instrumentation code; regular Cloud applications need no OpenTelemetry dependency |
-| Enabled at compile time, both signals disabled at startup | Keep the optional Starter and bean, but initialize no SDK and decorate no routes |
-| At least one signal enabled | Decorate each supported handler once at route registration and record the selected signals at route start and completion |
+| Disabled at compile time | No generated instrumentation; regular Cloud needs no OpenTelemetry dependency |
+| All signals disabled at startup | No SDK initialization or handler decoration |
+| Enabled | Decorate each supported handler once at route registration; observe its lifecycle |
 
-When enabled, the observation point is **HTTP route → OTLP decorator → existing handler (Controller)**. Using the known route template and framework completion signal, the decorator handles synchronous and asynchronous responses uniformly. It reuses the application's AsyncResponse and only proxies the framework's route completion Future to finish observation before the request context is recycled. The SDK is managed through Cloud's existing bean lifecycle.
+The decorator reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK. Recording and exporting still have a cost when enabled.
 
-Lightweight does not mean free when enabled. Signal recording, completion callbacks and SDK export consume resources; when disabled, no OTLP observation logic runs on the request path. Use the [reproducible performance comparison](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud#reproducible-performance-comparison) to compare overhead across enablement states and sampling rates.
+## 1. Enable
 
-## 1. Enable an existing application
-
-Keep both Cloud dependencies from the [Cloud quick start](/feat/en/cloud/) POM and add the matching Starter (required on both compile and runtime classpaths, not provided):
+Keep the existing dependencies of your [Cloud application](/feat/en/cloud/) and add the matching Starter (not provided):
 
 ```xml
 <dependency>
@@ -34,8 +34,6 @@ Keep both Cloud dependencies from the [Cloud quick start](/feat/en/cloud/) POM a
     <version>${feat.version}</version>
 </dependency>
 ```
-
-Enable observability in `src/main/resources/feat-prod.yml`, then run `mvn clean compile`:
 
 ```yaml title="feat-prod.yml"
 feat:
@@ -46,57 +44,52 @@ feat:
       metrics: true
 ```
 
-Select prod at startup (JVM option `-Dfeat.profiles.active=prod`) and configure standard OpenTelemetry environment variables. This endpoint assumes a local Collector listening on OTLP HTTP port 4318.
-
-```bash
-export OTEL_SERVICE_NAME=orders
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-```
+Place the configuration in `src/main/resources/` and rebuild after changes (`mvn clean compile`).
 
 ## 2. Run and verify
 
-Reuse the repository's [complete integration example](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud). Run from the master checkout root:
+With a local Collector listening on OTLP HTTP port 4318, configure and launch from your application root (using the Cloud quick-start Maven launch command):
 
 ```bash
-mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
-mvn -f demo/otlp-cloud/pom.xml clean test
+export OTEL_SERVICE_NAME=hello-cloud
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
+FEAT_PROFILES_ACTIVE=prod mvn clean compile exec:exec
 ```
 
-Tests start real Cloud HTTP servers and a local OTLP HTTP receiver that decodes official protobuf messages, with no external Collector required. They verify spans, metrics, synchronous and asynchronous successes/failures, status codes and profiles.
-
-With a Collector already running, open the example in an IDE, run `example.otlp.Bootstrap` with the environment variables and prod JVM option above, then make requests:
+Alternatively, use your existing launch method and select prod (JVM option `-Dfeat.profiles.active=prod`). Request an existing endpoint in another terminal (using the quick-start `/hello` here):
 
 ```bash
-curl -fsS http://localhost:8080/orders/123
-curl -fsS http://localhost:8080/orders/async/123
+curl -fsS http://localhost:8080/hello
 ```
 
-Inspect server spans for service `orders` and the following metrics in the Collector backend (allow time for periodic SDK metric export):
+Find the following data in your observability backend by service name `hello-cloud` (allow time for periodic metric export):
 
-| Signal | Observed data |
+| Signal | Data |
 |---|---|
-| Traces | Server spans, HTTP method, route template, status and Trace Context |
-| `http.server.request.duration` | Histogram in seconds; request counts, errors and latency by route template, protocol version, status and error type |
-| `http.server.active_requests` | Unfinished route handlers by method and scheme (OpenTelemetry development-stage convention), not TCP connection count |
+| Traces | Server spans, route, HTTP status, Trace Context |
+| `http.server.request.duration` | Histogram in seconds: request counts, errors and latency, grouped by route template and other attributes |
+| `http.server.active_requests` | Unfinished route handlers by method and scheme (development-stage convention), not connections |
+
+If spans are missing in local verification, temporarily set `OTEL_TRACES_SAMPLER=parentbased_always_on` and restart.
 
 ## 3. Configuration and boundaries
 
-All keys are under `feat.observability.otlp`:
+Configuration prefix: `feat.observability.otlp`.
 
-| Key | Default | When resolved |
+| Key | Default | Meaning |
 |---|---|---|
 | enabled | false | Compile-time boolean |
 | traces | true (when enabled) | Boolean or startup placeholder |
 | metrics | false | Boolean or startup placeholder |
-| logs | false | Enabling is not supported yet |
+| logs | false | Not supported yet |
 
-To select signals at runtime within the same build, use `${probe.traces:false}` and `${probe.metrics:true}` as the respective values. They follow the [profile configuration](/feat/en/cloud/options/) precedence: system property, environment variable, default. When enabled at compile time, at least one signal must be potentially enabled (both cannot be literal false). When both signals resolve to false at runtime, no SDK or route wrapper is created. A compile-time disabled profile generates no OTLP wiring. Run `mvn clean compile` after changing compile-time configuration or upgrading earlier development-branch generated code.
+Signals can use [placeholders](/feat/en/cloud/options/) such as `${probe.traces:false}` and `${probe.metrics:true}`, resolved at startup (system property > environment variable > default). When enabled at compile time, at least one signal must not be literal false.
 
-- Covers finite HTTP/1.x Cloud `@RequestMapping` handlers, including `AsyncResponse`. Duration ends at route completion (including async serialization), excluding network flush, request parsing and early rejection. RouterHandler factories, MCP, HTTP client, HTTP/2, SSE and WebSocket are excluded.
-- An unfinished business Future is not automatically finalized by a disconnect or shutdown. Explicitly capture and wrap OpenTelemetry Context for user-owned async tasks; Trace Context is not automatically installed around cross-thread serialization.
-- Spans include actual `url.path`; metrics never include raw paths, query strings or user IDs. Query parameters, headers and bodies are not collected by default. Do not put secrets in URL paths. Export failure does not change HTTP responses, and trace sampling does not suppress metrics.
+- Covers finite HTTP/1.x annotation routes including AsyncResponse. Duration includes async serialization, not network flush, request parsing or early rejection. Excludes RouterHandler factories, MCP, HTTP client, HTTP/2, SSE and WebSocket.
+- Disconnect or shutdown does not finalize an unfinished business Future. Explicitly propagate OTel Context for user-owned asynchronous tasks; cross-thread serialization does not install it automatically.
+- Spans include actual URL paths; metrics never include raw paths, query strings or user IDs. Query parameters, headers and bodies are not collected by default. Keep secrets out of URL paths. Export failure does not change HTTP responses; trace sampling does not affect metrics.
 
 ### Manual instrumentation (optional)
 
-Enabled profiles register the bean `otlpRuntime`. Inject it with `@Autowired private OtlpRuntime otlpRuntime;` (type `tech.smartboot.feat.otlp.OtlpRuntime`) and call `getTracer("orders")` or `getMeter("orders")` from business `@PostConstruct` callbacks onward. Disabled signals return official no-op implementations. The SDK is not ready in constructors or bean factory methods. After destruction callbacks, pending metrics are flushed on a best-effort basis before the SDK closes, without guaranteed remote delivery. Compile-time disabled profiles do not register this bean; do not require it in business classes shared with such profiles.
+Enabled profiles register the `otlpRuntime` bean (`tech.smartboot.feat.otlp.OtlpRuntime`). Inject it and call `getTracer("orders")` or `getMeter("orders")` from `@PostConstruct` onward. Disabled signals return no-op APIs; the SDK attempts a final flush and closes after destruction callbacks. Compile-time disabled profiles have no such bean; do not require it.
