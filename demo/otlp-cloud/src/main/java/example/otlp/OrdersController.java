@@ -182,6 +182,9 @@ public class OrdersController {
 
     @RequestMapping(value = "/async/{id}", method = RequestMethod.GET)
     public AsyncResponse async(@PathParam("id") String id, tech.smartboot.feat.router.Context ctx) {
+        if ("throw-early".equals(id)) {
+            throw new IllegalStateException("async controller failed before returning a response");
+        }
         AsyncResponse response = new AsyncResponse();
         CompletableFuture.runAsync(() -> {
             delay();

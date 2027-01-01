@@ -38,6 +38,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.Calendar;
 import java.util.Date;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 /**
  * 抽象云服务类，提供云服务的基础实现和工具方法
@@ -237,38 +238,40 @@ public abstract class AbstractCloudService implements CloudService {
      * @param threshold         启用gzip压缩的阈值，当响应数据大小超过此值时启用压缩
      */
     protected void gzipResponse(AsyncResponse response, Context ctx, CompletableFuture<Void> completableFuture, int threshold) {
-        // 当异步响应完成时执行以下操作
-        response.getFuture().thenAccept(result -> {
-            // 如果响应结果为空，则完成异步操作
-            if (result == null) {
+        gzipResponse(response, ctx, threshold).whenComplete((unused, error) -> {
+            if (error == null) {
                 completableFuture.complete(null);
+            } else {
+                completableFuture.completeExceptionally(error);
+            }
+        });
+    }
+
+    protected CompletableFuture<Void> response(AsyncResponse response, Context ctx) {
+        return gzipResponse(response, ctx, Integer.MAX_VALUE);
+    }
+
+    /**
+     * 返回现有异步响应的序列化阶段，调用方决定何时完成请求。
+     */
+    protected CompletableFuture<Void> gzipResponse(AsyncResponse response, Context ctx, int threshold) {
+        return response.getFuture().thenAccept(result -> {
+            if (result == null) {
                 return;
             }
             try {
-                // 将响应结果转换为JSON字符串并获取字节数组
                 byte[] bytes = JSONObject.toJSONString(result).getBytes();
-                // 设置响应内容类型为JSON
                 ctx.Response.setContentType(HeaderValue.ContentType.APPLICATION_JSON);
-                // 如果数据大小超过阈值，则进行gzip压缩
                 if (bytes.length > threshold) {
                     bytes = FeatUtils.gzip(bytes);
                     ctx.Response.setHeader("Content-Encoding", "gzip");
                 }
-                // 设置响应内容长度并写入响应数据
                 ctx.Response.setContentLength(bytes.length);
                 ctx.Response.write(bytes);
-                // 完成异步操作
-                completableFuture.complete(null);
             } catch (IOException e) {
-                // 如果出现IO异常，则以异常完成异步操作
-                completableFuture.completeExceptionally(e);
+                throw new CompletionException(e);
             }
-        }).exceptionally(throwable -> {
-            // 如果在处理过程中出现异常，则以异常完成异步操作
-            completableFuture.completeExceptionally(throwable);
-            return null;
         });
-
     }
 
     /**

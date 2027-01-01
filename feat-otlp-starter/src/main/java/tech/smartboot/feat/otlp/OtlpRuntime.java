@@ -34,6 +34,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.BiConsumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -174,8 +175,7 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     /**
-     * Wrap generated finite request/response handlers, once per registered route.
-     * Finish observation before notifying Core, which can reset the request.
+     * Wrap a generated synchronous route once at registration.
      */
     public RouterHandler instrument(String pattern, RouterHandler handler) {
         checkStarted();
@@ -191,37 +191,18 @@ public final class OtlpRuntime implements AutoCloseable {
 
             @Override
             public void handle(Context context) throws Throwable {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public void handle(Context context, CompletableFuture<Void> completion) throws Throwable {
-                Observation observation = closed || context.Request.getProtocol() == HttpProtocol.HTTP_2
-                        ? null : begin(context.Request, route);
+                Observation observation = begin(context.Request, route);
                 if (observation == null) {
-                    handler.handle(context, completion);
+                    handler.handle(context);
                     return;
                 }
-                CompletableFuture<Void> routeCompletion = new CompletableFuture<>();
-                try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
-                    handler.handle(context, routeCompletion);
+                try (Scope ignored = observation.makeCurrent()) {
+                    handler.handle(context);
                 } catch (Throwable error) {
                     observation.finish(error);
                     throw error;
                 }
-                // Core can reset the response on completion. Observe the result
-                // first, then complete Core's original future.
-                routeCompletion.whenComplete((unused, error) -> {
-                    try {
-                        observation.finish(error);
-                    } finally {
-                        if (error == null) {
-                            completion.complete(null);
-                        } else {
-                            completion.completeExceptionally(error);
-                        }
-                    }
-                });
+                observation.finish(null);
             }
 
             @Override
@@ -231,7 +212,13 @@ public final class OtlpRuntime implements AutoCloseable {
         };
     }
 
-    private Observation begin(HttpRequest request, String route) {
+    /**
+     * Start observation for a generated route. The route label is normalized at registration or compilation.
+     */
+    public Observation begin(HttpRequest request, String route) {
+        if (closed || (tracer == null && duration == null) || request.getProtocol() == HttpProtocol.HTTP_2) {
+            return null;
+        }
         Span span = null;
         try {
             long start = duration == null ? 0 : System.nanoTime();
@@ -273,7 +260,26 @@ public final class OtlpRuntime implements AutoCloseable {
         }
     }
 
-    private final class Observation {
+    /**
+     * Complete the original Core future only after response serialization and observation.
+     */
+    public static BiConsumer<Void, Throwable> completion(CompletableFuture<Void> completion, Observation observation) {
+        return (unused, error) -> {
+            try {
+                if (observation != null) {
+                    observation.finish(error);
+                }
+            } finally {
+                if (error == null) {
+                    completion.complete(null);
+                } else {
+                    completion.completeExceptionally(error);
+                }
+            }
+        };
+    }
+
+    public final class Observation {
         private final HttpRequest request;
         private final String route;
         private final String protocol;
@@ -294,7 +300,11 @@ public final class OtlpRuntime implements AutoCloseable {
             this.start = start;
         }
 
-        private void finish(Throwable error) {
+        public Scope makeCurrent() {
+            return span == null ? null : context.makeCurrent();
+        }
+
+        public void finish(Throwable error) {
             try {
                 record(error);
             } catch (RuntimeException failure) {
