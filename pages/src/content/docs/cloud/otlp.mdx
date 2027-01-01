@@ -7,7 +7,7 @@ sidebar:
 
 Feat Cloud 通过可选 Starter 在编译期生成观测装配，无需 Java Agent 或修改业务 Controller。数据通过 OpenTelemetry Protocol（OTLP）发送给 Collector。
 
-**版本要求：** 当前能力仅在 master 开发分支提供，已发布的 2.5.0 不包含它。按第 2 节的第一条 Maven 命令先从同一份 master 源码构建框架，不要混用 Maven Central 中的同版本制品。
+**版本要求：** 当前能力仅在 master 开发分支提供，已发布的 2.5.0 不包含它。先在 master 源码仓库根目录执行 `mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests`，安装同一版本的本地制品，不要混用 Maven Central 中的同版本制品。
 
 ## 为什么它是轻量的原生观测？
 
@@ -21,7 +21,7 @@ Feat 的 [AOT 编译](/feat/cloud/runtime/) 已经知道 Controller 对应的路
 
 启用时，观测的位置是 **HTTP 路由 → OTLP 装饰器 → 原有 Handler（Controller）**。装饰器利用已知的路由模板及框架完成信号统一处理同步、异步响应；复用业务返回的 AsyncResponse，仅代理框架的路由完成 Future，在请求上下文回收前结束观测。SDK 则由 Cloud 原有的 Bean 生命周期管理。
 
-轻量不等于启用后没有成本。信号记录、完成回调与 SDK 导出仍会消耗资源；未启用时则不在请求路径中执行 OTLP 观测逻辑。可通过[可复现性能对照](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud#reproducible-performance-comparison)比较不同启用状态及采样率下的开销。
+轻量不等于启用后没有成本。信号记录、完成回调与 SDK 导出仍会消耗资源；未启用时则不在请求路径中执行 OTLP 观测逻辑。
 
 ## 1. 接入现有应用
 
@@ -49,30 +49,26 @@ feat:
 启动时选择 prod（JVM 参数 `-Dfeat.profiles.active=prod`），并配置标准 OpenTelemetry 环境变量。以下地址假设 Collector 已在本机监听 OTLP HTTP 端口 4318。
 
 ```bash
-export OTEL_SERVICE_NAME=orders
+export OTEL_SERVICE_NAME=hello-cloud
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
 ## 2. 运行并验证
 
-复用仓库中的[完整验收工程](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud)。在 master 仓库根目录执行：
+启动支持 OTLP HTTP 的 Collector 及其观测后端。按上节配置环境变量后，运行现有 Cloud 应用，例如 [Cloud 快速开始](/feat/cloud/) 中的启动命令（在应用根目录执行）：
 
 ```bash
-mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
-mvn -f demo/otlp-cloud/pom.xml clean test
+FEAT_PROFILES_ACTIVE=prod mvn clean compile exec:exec
 ```
 
-测试启动真实 Cloud HTTP 服务和本地 OTLP HTTP 接收器，解析官方 protobuf 消息，无需另装 Collector。通过测试即可验证 Span、指标、同步及异步成功/失败、状态码和 Profile 行为。
-
-若已有 Collector，可在 IDE 中打开该示例，使用上面的环境变量与 prod JVM 参数运行 `example.otlp.Bootstrap`，再发起请求：
+另开终端，访问应用已有的 Controller 接口（这里以 `/hello` 为例）：
 
 ```bash
-curl -fsS http://localhost:8080/orders/123
-curl -fsS http://localhost:8080/orders/async/123
+curl -fsS http://localhost:8080/hello
 ```
 
-在 Collector 后端查看服务 `orders` 的服务端 Span，及以下指标（指标需等待 SDK 周期导出）：
+若使用快速开始中的接口，应返回 `hello Feat Cloud`。在观测后端按服务名 `hello-cloud` 查询对应的服务端 Span 和以下指标（指标需等待 SDK 周期导出）。若本地验证未看到 Span，确认采样未关闭；可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 后重启应用：
 
 | 信号 | 观测内容 |
 |---|---|

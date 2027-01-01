@@ -7,7 +7,7 @@ sidebar:
 
 Feat Cloud generates observability wiring at compile time through an optional Starter. No Java agent or business Controller changes are required. Data is sent to a Collector using OpenTelemetry Protocol (OTLP).
 
-**Version requirement:** This capability is currently master-only, not part of the published 2.5.0 release. First build the framework from the same master checkout using the first Maven command in section 2; do not mix it with artifacts of the same version from Maven Central.
+**Version requirement:** This capability is currently master-only, not part of the published 2.5.0 release. First install matching local artifacts by running `mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests` from the master checkout root; do not mix it with artifacts of the same version from Maven Central.
 
 ## Why is native observability lightweight?
 
@@ -21,7 +21,7 @@ Feat's [AOT compilation](/feat/en/cloud/runtime/) already knows the routes and h
 
 When enabled, the observation point is **HTTP route → OTLP decorator → existing handler (Controller)**. Using the known route template and framework completion signal, the decorator handles synchronous and asynchronous responses uniformly. It reuses the application's AsyncResponse and only proxies the framework's route completion Future to finish observation before the request context is recycled. The SDK is managed through Cloud's existing bean lifecycle.
 
-Lightweight does not mean free when enabled. Signal recording, completion callbacks and SDK export consume resources; when disabled, no OTLP observation logic runs on the request path. Use the [reproducible performance comparison](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud#reproducible-performance-comparison) to compare overhead across enablement states and sampling rates.
+Lightweight does not mean free when enabled. Signal recording, completion callbacks and SDK export consume resources; when disabled, no OTLP observation logic runs on the request path.
 
 ## 1. Enable an existing application
 
@@ -49,30 +49,26 @@ feat:
 Select prod at startup (JVM option `-Dfeat.profiles.active=prod`) and configure standard OpenTelemetry environment variables. This endpoint assumes a local Collector listening on OTLP HTTP port 4318.
 
 ```bash
-export OTEL_SERVICE_NAME=orders
+export OTEL_SERVICE_NAME=hello-cloud
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 ```
 
 ## 2. Run and verify
 
-Reuse the repository's [complete integration example](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud). Run from the master checkout root:
+Start an OTLP HTTP-compatible Collector and its observability backend. With the environment variables above configured, run your existing Cloud application, for instance using the [Cloud quick start](/feat/en/cloud/) launch command (from the application root):
 
 ```bash
-mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
-mvn -f demo/otlp-cloud/pom.xml clean test
+FEAT_PROFILES_ACTIVE=prod mvn clean compile exec:exec
 ```
 
-Tests start real Cloud HTTP servers and a local OTLP HTTP receiver that decodes official protobuf messages, with no external Collector required. They verify spans, metrics, synchronous and asynchronous successes/failures, status codes and profiles.
-
-With a Collector already running, open the example in an IDE, run `example.otlp.Bootstrap` with the environment variables and prod JVM option above, then make requests:
+In a separate terminal, request an existing Controller endpoint (using `/hello` here):
 
 ```bash
-curl -fsS http://localhost:8080/orders/123
-curl -fsS http://localhost:8080/orders/async/123
+curl -fsS http://localhost:8080/hello
 ```
 
-Inspect server spans for service `orders` and the following metrics in the Collector backend (allow time for periodic SDK metric export):
+The quick-start endpoint returns `hello Feat Cloud`. In the observability backend, find the corresponding server span and the following metrics by service name `hello-cloud` (allow time for periodic SDK metric export). If spans are missing in local verification, check sampling; temporarily set `OTEL_TRACES_SAMPLER=parentbased_always_on` and restart the application:
 
 | Signal | Observed data |
 |---|---|
