@@ -13,15 +13,20 @@ Feat Cloud integrates OpenTelemetry through an optional Starter, without a Java 
 
 [AOT compilation](/feat/en/cloud/runtime/) already knows the routes and handlers, so no runtime scanning or bytecode rewriting is needed.
 
-**HTTP route → OTLP decorator → existing handler**
+```mermaid
+flowchart TD
+    A["AOT route generation"] -->|Compile-time off| B["Original handler · no OTLP code"]
+    A -->|Compile-time on| C{"Any signal enabled at startup?"}
+    C -->|No| D["Original handler · no SDK"]
+    C -->|Yes| E["OTLP decorator"]
+    E --> F["Existing handler"]
+    E -. Route start and completion .-> G["OpenTelemetry SDK"]
+    G --> H["Collector · OTLP"]
+```
 
-| Mode | Actual overhead |
-|---|---|
-| Disabled at compile time | No generated instrumentation; regular Cloud needs no OpenTelemetry dependency |
-| All signals disabled at startup | No SDK initialization or handler decoration |
-| Enabled | Decorate each supported handler once at route registration; observe its lifecycle |
+Regular Cloud needs no OpenTelemetry dependency without the Starter.
 
-The decorator reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK. Recording and exporting still have a cost when enabled.
+The decorator is created once per supported route. It reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK. Recording and exporting still have a cost when enabled.
 
 ## 1. Enable
 

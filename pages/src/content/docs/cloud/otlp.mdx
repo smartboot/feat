@@ -13,15 +13,20 @@ Feat Cloud 通过可选 Starter 接入 OpenTelemetry，无需 Java Agent 或修�
 
 [AOT 编译](/feat/cloud/runtime/) 已知路由与 Handler，无需运行时扫描或字节码改写。
 
-**HTTP 路由 → OTLP 装饰器 → 原有 Handler**
+```mermaid
+flowchart TD
+    A["AOT 生成路由"] -->|编译期关闭| B["原 Handler：无 OTLP 代码"]
+    A -->|编译期启用| C{"启动时有信号开启？"}
+    C -->|否| D["原 Handler：无 SDK"]
+    C -->|是| E["OTLP 装饰器"]
+    E --> F["原有 Handler"]
+    E -. 路由开始与完成 .-> G["OpenTelemetry SDK"]
+    G --> H["Collector · OTLP"]
+```
 
-| 模式 | 实际开销 |
-|---|---|
-| 编译期关闭 | 不生成观测代码，普通 Cloud 无需 OpenTelemetry 依赖 |
-| 启动时关闭全部信号 | 不初始化 SDK，不装饰 Handler |
-| 启用 | 每个受支持路由注册时装饰一次 Handler，按路由生命周期采集数据 |
+不引入 Starter 时，普通 Cloud 无需 OpenTelemetry 依赖。
 
-装饰器复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。启用仍有采集和导出成本。
+装饰器在受支持路由注册时创建一次，复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。启用仍有采集和导出成本。
 
 ## 1. 接入
 
