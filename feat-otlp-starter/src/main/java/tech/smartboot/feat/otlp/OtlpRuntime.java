@@ -186,17 +186,29 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
+                // Proxy the route completion so recording precedes Core resetting the
+                // request in finishHttpHandle's completion callback.
+                CompletableFuture<Void> observed = new CompletableFuture<>();
                 try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
-                    handler.handle(context, completion);
+                    handler.handle(context, observed);
                 } catch (Throwable error) {
                     observation.finish(error);
                     throw error;
                 }
                 // Register only after the delegate returns normally. The default
-                // RouterHandler completes completion in finally even when handle
+                // RouterHandler completes its future in finally even when handle
                 // throws, so observing it earlier would record a failed route as OK.
-                // The framework's completion future is the request-end signal.
-                completion.whenComplete((unused, error) -> observation.finish(error));
+                observed.whenComplete((unused, error) -> {
+                    try {
+                        observation.finish(error);
+                    } finally {
+                        if (error == null) {
+                            completion.complete(null);
+                        } else {
+                            completion.completeExceptionally(error);
+                        }
+                    }
+                });
             }
 
             @Override
