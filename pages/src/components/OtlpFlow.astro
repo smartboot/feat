@@ -6,53 +6,49 @@ interface Props {
 const { lang = 'zh' } = Astro.props;
 const en = lang === 'en';
 const labels = en ? {
-  request: 'HTTP request',
-  handler: 'Business endpoint',
-  response: 'HTTP response',
-  collector: 'Receive & forward',
-  backend: 'Backend',
-  query: 'Query & visualize',
-  signals: 'Traces / metrics',
-  description: 'HTTP requests go through Feat Cloud to the response. The OpenTelemetry SDK exports traces and metrics separately over OTLP to a Collector, which forwards them to an observability backend.'
+  off: 'Observability off',
+  on: 'Observability on',
+  request: 'Request begins',
+  business: 'Business logic',
+  original: 'Same business logic',
+  completed: 'Request handled',
+  start: 'Record start',
+  result: 'Record status and duration',
+  description: 'With observability off, the request follows the original business logic. With observability on, Feat records its start, runs the same business logic, and records the result and duration when handling finishes.'
 } : {
-  request: 'HTTP 请求',
-  handler: '业务接口',
-  response: 'HTTP 响应',
-  collector: '接收与转发',
-  backend: '观测后端',
-  query: '查询与展示',
-  signals: '链路 / 指标',
-  description: 'HTTP 请求由 Feat Cloud 的业务接口处理并返回响应。OpenTelemetry SDK 通过 OTLP 单独导出链路和指标到 Collector，再转发至观测后端。'
+  off: '未启用观测',
+  on: '启用观测',
+  request: '请求开始',
+  business: '业务处理',
+  original: '原有业务处理',
+  completed: '处理完成',
+  start: '记录开始时间',
+  result: '记录状态与耗时',
+  description: '未启用观测时，请求按原有业务逻辑处理；启用后，Feat 记录开始时间，执行业务逻辑，在处理完成时记录结果与耗时。'
 };
 ---
 
 <figure class="otlp-flow not-content" role="img" aria-label={labels.description}>
-  <div class="flow-grid" aria-hidden="true">
-    <div class="node">{labels.request}</div>
-    <span class="arrow"></span>
-    <div class="node cloud">
-      <b>Feat Cloud</b>
-      <span class="sub">{labels.handler}</span>
+  <div aria-hidden="true">
+    <div class="state">
+      <div class="state-label">{labels.off}</div>
+      <div class="flow">
+        <div class="node">{labels.request}</div>
+        <span class="arrow"></span>
+        <div class="node business">{labels.business}</div>
+        <span class="arrow"></span>
+        <div class="node">{labels.completed}</div>
+      </div>
     </div>
-    <span class="arrow"></span>
-    <div class="node">{labels.response}</div>
-
-    <div class="export">
-      <span class="vertical"></span>
-      <span class="signal">{labels.signals}</span>
-      <b>OTel SDK</b>
-      <span class="protocol">OTLP</span>
-      <span class="vertical last"></span>
-    </div>
-
-    <div class="node collector">
-      <b>Collector</b>
-      <span class="sub">{labels.collector}</span>
-    </div>
-    <span class="arrow collector-arrow"></span>
-    <div class="node backend">
-      <b>{labels.backend}</b>
-      <span class="sub">{labels.query}</span>
+    <div class="state enabled">
+      <div class="state-label">{labels.on}</div>
+      <div class="flow">
+        <div class="node observation">{labels.start}</div>
+        <span class="arrow"></span>
+        <div class="node business">{labels.original}</div>
+        <span class="arrow"></span>
+        <div class="node observation">{labels.result}</div>
+      </div>
     </div>
   </div>
 </figure>
@@ -60,107 +56,75 @@ const labels = en ? {
 <style>
   .otlp-flow {
     margin: 1.25rem 0 1.5rem;
-    padding: clamp(.65rem, 2.8%, 1.2rem);
+    padding: clamp(.65rem, 3%, 1.1rem);
     border: 1px solid var(--reading-edge, var(--sl-color-hairline));
     border-radius: var(--reading-radius, .65rem);
     background: var(--reading-tint, var(--sl-color-bg-sidebar));
     container-type: inline-size;
     color: var(--sl-color-text);
-    font-size: .88rem;
-    line-height: 1.4;
+    line-height: 1.45;
   }
-  .flow-grid {
+  .state-label {
+    margin-bottom: .5rem;
+    color: var(--sl-color-gray-2);
+    font-size: .82rem;
+    font-weight: 600;
+  }
+  .enabled {
+    margin-top: .9rem;
+    padding-top: .9rem;
+    border-top: 1px solid var(--reading-edge, var(--sl-color-hairline));
+  }
+  .flow {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(.8rem, 1.7rem) minmax(0, 1.25fr) minmax(.8rem, 1.7rem) minmax(0, 1fr);
-    align-items: center;
-    justify-items: stretch;
-    gap: 0 .2rem;
+    grid-template-columns: minmax(0, 1fr) clamp(.6rem, 3%, 1.25rem) minmax(0, 1.15fr) clamp(.6rem, 3%, 1.25rem) minmax(0, 1fr);
+    gap: .22rem;
+    align-items: stretch;
   }
   .node {
     display: flex;
-    flex-direction: column;
     align-items: center;
     justify-content: center;
     min-width: 0;
-    min-height: 3.7rem;
-    height: 100%;
-    padding: .55rem .35rem;
+    min-height: 3.2rem;
+    padding: .5rem .3rem;
     border: 1px solid var(--reading-edge, var(--sl-color-hairline));
     border-radius: .45rem;
-    background: var(--sl-color-bg);
     text-align: center;
+    font-size: .85rem;
     overflow-wrap: anywhere;
-    font-weight: 600;
+    background: var(--sl-color-bg-sidebar);
   }
-  .node b { font-weight: 700; }
-  .sub {
-    display: block;
-    color: var(--sl-color-gray-2);
-    font-size: .76rem;
-    font-weight: 400;
-    margin-top: .15rem;
+  .business {
+    font-weight: 650;
+    background: var(--sl-color-bg);
   }
-  .cloud {
+  .observation {
     border-color: var(--sl-color-accent);
     background: var(--sl-color-accent-low);
     color: var(--sl-color-accent-high);
+    font-weight: 650;
   }
-  .cloud .sub { color: inherit; }
   .arrow {
     position: relative;
+    align-self: center;
     height: 1px;
     background: var(--sl-color-gray-3);
-    margin-inline-end: .2rem;
+    margin-inline-end: .12rem;
   }
-  .arrow::after, .vertical.last::after {
+  .arrow::after {
     content: '';
     position: absolute;
     right: 0;
     top: 50%;
-    width: .35rem;
-    height: .35rem;
-    border-top: 1px solid currentColor;
-    border-right: 1px solid currentColor;
+    width: .3rem;
+    height: .3rem;
+    border-top: 1px solid var(--sl-color-gray-3);
+    border-right: 1px solid var(--sl-color-gray-3);
     transform: translateY(-50%) rotate(45deg);
-    color: var(--sl-color-gray-3);
   }
-  .export {
-    grid-column: 3;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    font-size: .74rem;
-    gap: .12rem;
-    color: var(--sl-color-text-accent);
-    overflow-wrap: anywhere;
-  }
-  .export b { font-weight: 650; }
-  .signal { font-size: .73rem; color: var(--sl-color-gray-2); }
-  .protocol { font-size: .7rem; font-weight: 650; letter-spacing: .035em; }
-  .vertical {
-    display: block;
-    position: relative;
-    height: .7rem;
-    border-left: 1px dashed var(--sl-color-accent);
-  }
-  .vertical.last { margin-bottom: .2rem; }
-  .vertical.last::after {
-    right: -.2rem;
-    top: auto;
-    bottom: 0;
-    transform: rotate(135deg);
-    color: var(--sl-color-accent);
-  }
-  .collector { grid-column: 3; }
-  .collector-arrow { grid-column: 4; }
-  .backend { grid-column: 5; }
   @container (max-width: 360px) {
-    .flow-grid {
-      grid-template-columns: minmax(0, 1fr) .65rem minmax(0, 1.2fr) .65rem minmax(0, 1fr);
-      gap: 0 .1rem;
-    }
-    .node { font-size: .76rem; padding: .4rem .2rem; }
-    .sub, .export, .signal { font-size: .68rem; }
+    .flow { gap: .12rem; }
+    .node { font-size: .75rem; padding: .4rem .2rem; }
   }
 </style>

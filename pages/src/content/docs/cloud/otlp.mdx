@@ -7,15 +7,23 @@ sidebar:
 
 import OtlpFlow from '../../../components/OtlpFlow.astro';
 
-无需修改 Controller，即可追踪 HTTP 请求、统计错误和定位慢接口。Feat Cloud 通过可选 Starter 接入 OpenTelemetry，使用 OTLP 标准协议导出链路和指标。
+无需修改 Controller，即可查看服务端 HTTP 请求的处理耗时、返回状态和错误情况。Feat 通过可选 Starter 接入 OpenTelemetry，使用 OTLP（OpenTelemetry 的标准传输协议）将数据送到观测平台。
+
+## 为什么轻量？
+
+Feat 在[编译时](/feat/cloud/runtime/)就知道有哪些业务接口。开启观测后，自动加入记录请求开始时间和处理结果的逻辑，无需 Java Agent，也无需修改业务代码。
 
 <OtlpFlow />
 
-**版本说明：** 仅 [master](https://github.com/smartboot/feat/tree/master) 支持，尚未随 2.5.0 正式发布。提前体验请在 Feat 源码根目录执行 `mvn clean install -DskipTests`，业务项目统一使用这次构建的本地制品（当前版本 2.5.0），勿混用正式版制品。
+- 编译时关闭：不生成观测逻辑；不引入 Starter 时，也不需要 OpenTelemetry 依赖。
+- 启动时关闭链路和指标：不启动 OpenTelemetry 的采集与导出功能，也不增加请求观测逻辑。
+- 开启观测：沿用原有业务逻辑，但仍有记录和导出数据的开销。
+
+**版本说明：** 仅 [master](https://github.com/smartboot/feat/tree/master) 支持，尚未正式发布。提前体验请在 Feat 源码根目录执行 `mvn clean install -DskipTests`，业务项目的 Feat 依赖统一使用本次构建的本地制品（当前版本 2.5.0），不要混用正式版。
 
 ## 1. 添加依赖
 
-已有 [Cloud 应用](/feat/cloud/) 保留原有依赖，增加同版本 Starter（编译和运行时均需要）：
+已有 [Cloud 应用](/feat/cloud/) 保留原有依赖，新增同版本 Starter（编译和运行时均需要）：
 
 ```xml
 <dependency>
@@ -38,15 +46,17 @@ feat:
       metrics: true
 ```
 
-- `enabled` 默认 false，编译时决定是否生成观测代码。
-- 启用后 `traces` 默认 true，`metrics` 默认 false；至少一个信号不能是字面值 false。两者支持 `${probe.traces:false}` 这类[运行时占位符](/feat/cloud/options/)，可在启动时切换（系统属性 > 环境变量 > 默认值）。
-- `logs` 暂不支持。修改 YAML 后重新编译；按环境启用可使用 [Profile](/feat/cloud/options/)。
+- `enabled`：是否生成观测逻辑，默认关闭。
+- `traces`：记录单次请求的链路，启用观测时默认开启。
+- `metrics`：统计请求指标，默认关闭。
+
+修改 YAML 后重新编译。启用观测时，不能将 `traces` 和 `metrics` 都固定设为 false；若需要在启动时切换，可使用 [配置占位符](/feat/cloud/options/)（如 `${probe.traces:false}`），读取顺序为系统属性、环境变量、默认值。
 
 ## 3. 启动与验证
 
-已有 OTLP HTTP 接收端可直接使用，没有则先[启动本地 Collector](#本地-collector可选)。
+先准备能够接收 OTLP HTTP 数据的服务，例如负责接收、转发数据的 OpenTelemetry Collector。没有接收端时，[启动本地 Collector](#本地-collector可选) 即可验证。
 
-在应用根目录配置服务名与接收地址，再用原来的方式启动（下面是 Cloud 快速开始的 Maven 启动命令）。Feat 默认使用 HTTP/protobuf。
+在应用根目录设置服务名和接收地址，再按原来的方式启动（下面使用 Cloud 快速开始的 Maven 命令）。Feat 默认通过 HTTP/protobuf 发送数据。
 
 ```bash
 export OTEL_SERVICE_NAME=hello-cloud
@@ -54,41 +64,33 @@ export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
 mvn clean compile exec:exec
 ```
 
-另开终端访问业务接口，例如快速开始中的 `/hello`：
+访问业务接口，例如快速开始的 `/hello`：
 
 ```bash
 curl -fsS http://localhost:8080/hello
 ```
 
-返回 `hello Feat Cloud` 后，在 Collector 调试输出或观测平台中查找服务 `hello-cloud`（指标可能需等待约一分钟）。
+返回 `hello Feat Cloud` 后，在接收端输出或观测平台中查找服务 `hello-cloud`：
 
-- **Trace：** 服务端 Span `GET /hello`、HTTP 200、Trace Context。
-- **`http.server.request.duration`：** 请求量、错误与处理耗时（秒级直方图，按路由模板等聚合）。
-- **`http.server.active_requests`：** 按方法和 scheme 统计未完成路由处理数（非连接数，开发阶段约定）。
+- **单次请求（Trace）：** `GET /hello` 的服务端记录、HTTP 200、链路上下文（Trace Context）。
+- **处理耗时（`http.server.request.duration`）：** 以秒为单位统计处理耗时分布，可按接口、状态码等统计请求量与错误。
+- **正在处理的请求（`http.server.active_requests`）：** 尚未处理完成的请求数，按 HTTP 方法、http/https 区分，不是连接数（指标名为开发阶段约定）。
 
-若未看到 Span，可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 后重启应用。
+指标通常需要等待约一分钟。若本地验证没有看到链路记录，可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 后重启。
 
-## 为什么轻量？
+## 使用须知
 
-[AOT 编译](/feat/cloud/runtime/) 已知路由，无需 Java Agent、运行时注解扫描或字节码改写。
+- **支持范围：** 响应会结束的 HTTP/1.x Controller 接口（含异步）；暂不支持通过 RouterHandler 工厂创建的路由、MCP、HTTP Client、HTTP/2、SSE、WebSocket 及日志导出（`logs`）。
+- **耗时范围：** 包含异步结果转换为响应内容的时间，不含请求解析、进入业务接口前的拒绝处理及响应最后刷入网络的时间。
+- **异步：** 客户端断开连接或应用停止时，不会自动结束尚未完成的异步请求的观测记录。自行创建异步任务时，需要显式传递 OpenTelemetry 上下文；在其他线程转换响应内容时，也不会自动恢复该上下文。
+- **隐私：** 链路记录包含真实 URL 路径，不要在路径放密钥。指标不包含原始 URL 路径、查询字符串或用户 ID；默认不采集查询参数、请求头和正文。
+- **独立性：** 导出数据失败不影响 HTTP 响应，只采样部分链路也不影响指标统计。
 
-- **编译期关闭：** 不生成 OTLP 代码；不引入 Starter 时，普通 Cloud 无需 OpenTelemetry 依赖。
-- **启动时关闭全部信号：** 不初始化 SDK，不装饰业务处理器。
-- **启用观测：** 路由注册时装饰一次，复用已有 AsyncResponse，代理完成 Future，在上下文回收前结束观测。仍有采集与导出开销。
+## 自定义观测（可选）
 
-## 使用限制
+需要记录业务指标或自定义链路时，按名称注入 `otlpRuntime`（类型为 `tech.smartboot.feat.otlp.OtlpRuntime`），在 `@PostConstruct` 及之后使用 `getTracer("orders")`、`getMeter("orders")`。
 
-- **覆盖范围：** 支持有限响应的 HTTP/1.x 注解路由（含异步）；不支持 RouterHandler 工厂、MCP、HTTP Client、HTTP/2、SSE、WebSocket。
-- **耗时：** 含异步序列化，不含网络 flush、请求解析及路由前拒绝。
-- **异步：** 断连或关停不自动结束未完成的业务 Future；自行创建的异步任务需显式传播 OTel Context，跨线程序列化不会自动安装它。
-- **隐私：** Span 含实际 URL 路径；指标不含原始路径、查询字符串或用户 ID。默认不采集查询参数、请求头和正文，勿在路径放密钥。
-- **隔离性：** 导出失败不影响 HTTP 响应，链路采样不影响指标。
-
-## 手工埋点
-
-按名称注入 `otlpRuntime` Bean（`tech.smartboot.feat.otlp.OtlpRuntime`），从 `@PostConstruct` 起调用 `getTracer("orders")` 或 `getMeter("orders")`。
-
-关闭的信号返回空操作 API；SDK 由 Bean 生命周期管理，销毁回调后尽力刷新并关闭。编译期关闭的 Profile 不注册此 Bean，不应强制注入。
+如果某类观测数据在启动时被关闭，对应 API 不产生数据。编译时关闭观测的环境不提供此 Bean，不应强制注入。应用停止时，Feat 在业务清理逻辑执行结束后尽力发送剩余数据并释放资源。
 
 ## 本地 Collector（可选）
 
