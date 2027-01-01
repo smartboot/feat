@@ -39,6 +39,7 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.function.Consumer;
 
 /**
  * 抽象云服务类，提供云服务的基础实现和工具方法
@@ -52,6 +53,9 @@ import java.util.concurrent.CompletionException;
  */
 public abstract class AbstractCloudService implements CloudService {
     protected static final Charset UTF_8 = StandardCharsets.UTF_8;
+
+    /** Optional route observation, captured by the asynchronous response on the handler thread. */
+    public static final ThreadLocal<Consumer<Throwable>> beforeAsyncResponseComplete = new ThreadLocal<>();
     /**
      * JSON响应中表示success=false的字节序列
      */
@@ -238,24 +242,7 @@ public abstract class AbstractCloudService implements CloudService {
      * @param threshold         启用gzip压缩的阈值，当响应数据大小超过此值时启用压缩
      */
     protected void gzipResponse(AsyncResponse response, Context ctx, CompletableFuture<Void> completableFuture, int threshold) {
-        gzipResponse(response, ctx, threshold).whenComplete((unused, error) -> {
-            if (error == null) {
-                completableFuture.complete(null);
-            } else {
-                completableFuture.completeExceptionally(error);
-            }
-        });
-    }
-
-    protected CompletableFuture<Void> response(AsyncResponse response, Context ctx) {
-        return gzipResponse(response, ctx, Integer.MAX_VALUE);
-    }
-
-    /**
-     * 返回现有异步响应的序列化阶段，调用方决定何时完成请求。
-     */
-    protected CompletableFuture<Void> gzipResponse(AsyncResponse response, Context ctx, int threshold) {
-        return response.getFuture().thenAccept(result -> {
+        CompletableFuture<Void> serialized = response.getFuture().thenAccept(result -> {
             if (result == null) {
                 return;
             }
@@ -270,6 +257,23 @@ public abstract class AbstractCloudService implements CloudService {
                 ctx.Response.write(bytes);
             } catch (IOException e) {
                 throw new CompletionException(e);
+            }
+        });
+        Consumer<Throwable> beforeComplete = beforeAsyncResponseComplete.get();
+        if (beforeComplete != null) {
+            beforeAsyncResponseComplete.remove();
+        }
+        serialized.whenComplete((unused, error) -> {
+            try {
+                if (beforeComplete != null) {
+                    beforeComplete.accept(error);
+                }
+            } finally {
+                if (error == null) {
+                    completableFuture.complete(null);
+                } else {
+                    completableFuture.completeExceptionally(error);
+                }
             }
         });
     }

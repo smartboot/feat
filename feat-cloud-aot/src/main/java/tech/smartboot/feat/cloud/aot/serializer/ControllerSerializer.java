@@ -178,8 +178,7 @@ public final class ControllerSerializer extends AbstractSerializer {
                     continue;
                 }
                 boolean async = returnTypeInt == RETURN_TYPE_OBJECT && AsyncResponse.class.getName().equals(returnType.toString());
-                boolean observeAsync = otlp.enabled && async;
-                String wrapper = otlp.enabled && !async
+                String wrapper = otlp.enabled
                         ? "featOtlpRuntime.instrument(\"" + requestURL + "\", " : "";
                 if (async) {
                     printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new " + RouterHandler.class.getName() + "()  {");
@@ -190,12 +189,6 @@ public final class ControllerSerializer extends AbstractSerializer {
                     printWriter.println();
                     printWriter.println("\t\t\t@Override");
                     printWriter.println("\t\t\tpublic void handle(" + Context.class.getName() + " ctx, " + CompletableFuture.class.getName() + "<Void> completableFuture) throws Throwable {");
-                    if (observeAsync) {
-                        String route = requestURL.replaceAll("/:(\\w+)(?=/|$)", "/{$1}");
-                        printWriter.println("\t\t\t\t" + OtlpConfig.TYPE + ".Observation featOtlpObservation = featOtlpRuntime.begin(ctx.Request, \"" + route + "\");");
-                        printWriter.println("\t\t\t\t" + CompletableFuture.class.getName() + "<Void> responseCompletion;");
-                        printWriter.println("\t\t\t\ttry (io.opentelemetry.context.Scope ignored = featOtlpObservation == null ? null : featOtlpObservation.makeCurrent()) {");
-                    }
                 } else {
                     printWriter.println("\t\trouter.route(\"" + requestURL + "\"" + routeMethods + ", " + wrapper + "new RouterHandler() {");
                     printWriter.println("\t\t\t@Override");
@@ -324,10 +317,7 @@ public final class ControllerSerializer extends AbstractSerializer {
                         break;
                     case RETURN_TYPE_OBJECT:
                         if (async) {
-                            if (observeAsync) {
-                                String call = gzip ? "gzipResponse(rst, ctx, " + gzipThreshold + ")" : "response(rst, ctx)";
-                                printWriter.println("\t\t\t\tresponseCompletion = " + call + ";");
-                            } else if (gzip) {
+                            if (gzip) {
                                 printWriter.println("\t\t\t\tgzipResponse(rst, ctx, completableFuture, " + gzipThreshold + ");");
                             } else {
                                 printWriter.println("\t\t\t\tresponse(rst, ctx, completableFuture);");
@@ -375,13 +365,6 @@ public final class ControllerSerializer extends AbstractSerializer {
 //                            break;
                     default:
                         throw new RuntimeException("不支持的返回类型");
-                }
-                if (observeAsync) {
-                    printWriter.println("\t\t\t\t} catch (Throwable error) {");
-                    printWriter.println("\t\t\t\t\tif (featOtlpObservation != null) featOtlpObservation.finish(error);");
-                    printWriter.println("\t\t\t\t\tthrow error;");
-                    printWriter.println("\t\t\t\t}");
-                    printWriter.println("\t\t\t\tresponseCompletion.whenComplete(" + OtlpConfig.TYPE + ".completion(completableFuture, featOtlpObservation));");
                 }
                 printWriter.println("\t\t\t}");
 

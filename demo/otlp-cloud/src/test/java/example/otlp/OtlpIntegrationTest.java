@@ -610,14 +610,13 @@ public class OtlpIntegrationTest {
                 boolean compressed = name.contains("Gzip");
                 gzip |= compressed;
                 boolean observed = code.contains("tech.smartboot.feat.otlp.OtlpRuntime");
-                String call = observed
-                        ? (compressed ? "responseCompletion = gzipResponse(rst, ctx, 1);" : "responseCompletion = response(rst, ctx);")
-                        : (compressed ? "gzipResponse(rst, ctx, completableFuture, 1);" : "response(rst, ctx, completableFuture);");
+                String call = compressed ? "gzipResponse(rst, ctx, completableFuture, 1);" : "response(rst, ctx, completableFuture);";
                 assertEquals(name + " must reuse the existing response for all seven async methods", 7,
                         code.split(Pattern.quote(call), -1).length - 1);
-                if (observed) {
-                    assertEquals(name + " must complete the original Core future after observation", 7,
-                            code.split(Pattern.quote("OtlpRuntime.completion(completableFuture, featOtlpObservation));"), -1).length - 1);
+                assertEquals(name + " must proxy every finite route", observed ? 10 : 0,
+                        code.split(Pattern.quote("featOtlpRuntime.instrument("), -1).length - 1);
+                for (String observation : new String[]{"featOtlpObservation", "responseCompletion", "OtlpRuntime.completion", "io.opentelemetry.context.Scope"}) {
+                    assertFalse(name + " contains runtime logic " + observation, code.contains(observation));
                 }
                 assertFalse(code.contains("new tech.smartboot.feat.cloud.AsyncResponse"));
                 assertFalse(code.contains("new java.util.concurrent.CompletableFuture"));

@@ -15,6 +15,7 @@ import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.common.CompletableResultCode;
+import tech.smartboot.feat.cloud.AbstractCloudService;
 import tech.smartboot.feat.core.common.HttpMethod;
 import tech.smartboot.feat.core.common.HttpProtocol;
 import tech.smartboot.feat.core.common.exception.HttpException;
@@ -34,7 +35,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -175,7 +176,7 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     /**
-     * Wrap a generated synchronous route once at registration.
+     * Wrap a generated route once at registration.
      */
     public RouterHandler instrument(String pattern, RouterHandler handler) {
         checkStarted();
@@ -191,18 +192,31 @@ public final class OtlpRuntime implements AutoCloseable {
 
             @Override
             public void handle(Context context) throws Throwable {
+                handler.handle(context);
+            }
+
+            @Override
+            public void handle(Context context, CompletableFuture<Void> completion) throws Throwable {
                 Observation observation = begin(context.Request, route);
                 if (observation == null) {
-                    handler.handle(context);
+                    handler.handle(context, completion);
                     return;
                 }
+                AbstractCloudService.beforeAsyncResponseComplete.set(observation);
+                Throwable failure = null;
                 try (Scope ignored = observation.makeCurrent()) {
-                    handler.handle(context);
+                    handler.handle(context, completion);
                 } catch (Throwable error) {
-                    observation.finish(error);
+                    failure = error;
                     throw error;
+                } finally {
+                    // Async serialization takes ownership of the callback before returning.
+                    boolean synchronous = AbstractCloudService.beforeAsyncResponseComplete.get() == observation;
+                    AbstractCloudService.beforeAsyncResponseComplete.remove();
+                    if (synchronous) {
+                        observation.accept(failure);
+                    }
                 }
-                observation.finish(null);
             }
 
             @Override
@@ -215,7 +229,7 @@ public final class OtlpRuntime implements AutoCloseable {
     /**
      * Start observation for a generated route. The route label is normalized at registration or compilation.
      */
-    public Observation begin(HttpRequest request, String route) {
+    private Observation begin(HttpRequest request, String route) {
         if (closed || (tracer == null && duration == null) || request.getProtocol() == HttpProtocol.HTTP_2) {
             return null;
         }
@@ -260,26 +274,7 @@ public final class OtlpRuntime implements AutoCloseable {
         }
     }
 
-    /**
-     * Complete the original Core future only after response serialization and observation.
-     */
-    public static BiConsumer<Void, Throwable> completion(CompletableFuture<Void> completion, Observation observation) {
-        return (unused, error) -> {
-            try {
-                if (observation != null) {
-                    observation.finish(error);
-                }
-            } finally {
-                if (error == null) {
-                    completion.complete(null);
-                } else {
-                    completion.completeExceptionally(error);
-                }
-            }
-        };
-    }
-
-    public final class Observation {
+    private final class Observation implements Consumer<Throwable> {
         private final HttpRequest request;
         private final String route;
         private final String protocol;
@@ -300,11 +295,12 @@ public final class OtlpRuntime implements AutoCloseable {
             this.start = start;
         }
 
-        public Scope makeCurrent() {
+        private Scope makeCurrent() {
             return span == null ? null : context.makeCurrent();
         }
 
-        public void finish(Throwable error) {
+        @Override
+        public void accept(Throwable error) {
             try {
                 record(error);
             } catch (RuntimeException failure) {
