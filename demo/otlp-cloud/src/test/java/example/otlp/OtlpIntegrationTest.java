@@ -108,16 +108,18 @@ public class OtlpIntegrationTest {
                     assertEquals(TRACE_ID_2 + ":keep2", keepAlive(connection, in, "/orders/keep2",
                             "00-" + TRACE_ID_2 + "-" + PARENT_ID + "-01"));
                     assertTrue(keepAlive(connection, in, "/orders/async/keepasync", TRACEPARENT).contains("keepasync"));
+                    assertTrue(keepAlive(connection, in, "/orders/async/created", TRACEPARENT, 201).contains("created"));
+                    assertTrue(keepAlive(connection, in, "/orders/async/missing-status", TRACEPARENT, 404).contains("missing-status"));
                     assertEquals("00000000000000000000000000000000",
                             keepAlive(connection, in, "/orders/untraced", TRACEPARENT));
                 }
             } finally {
                 server.shutdown();
             }
-            await(() -> spans().size() >= 10 && !metrics.isEmpty());
+            await(() -> spans().size() >= 12 && !metrics.isEmpty());
             List<Span> spans = spans();
-            assertEquals("one span per reached route", 10, spans.size());
-            assertEquals(10, spans.stream().map(Span::getSpanId).distinct().count());
+            assertEquals("one span per reached route", 12, spans.size());
+            assertEquals(12, spans.stream().map(Span::getSpanId).distinct().count());
             List<Span> orders = spans.stream().filter(s -> s.getName().equals("GET /orders/{id}")).collect(Collectors.toList());
             assertEquals(5, orders.size());
             List<Span> children = orders.stream().filter(s -> TRACE_ID.equals(hex(s.getTraceId()))).collect(Collectors.toList());
@@ -150,6 +152,14 @@ public class OtlpIntegrationTest {
             assertEquals(1L, histogramCount("/orders/error", "500"));
             assertEquals(1L, histogramCount("/orders/async-error", "500"));
             assertEquals(2L, histogramCount("/orders/async/{id}", "200"));
+            for (String[] expected : new String[][]{{"created", "201"}, {"missing-status", "404"}}) {
+                Span statusSpan = spans.stream()
+                        .filter(s -> ("/orders/async/" + expected[0]).equals(attribute(s, "url.path")))
+                        .findFirst().orElseThrow(() -> new AssertionError("missing asynchronous status span " + expected[0]));
+                assertEquals(expected[1], attribute(statusSpan, "http.response.status_code"));
+                assertEquals(Status.StatusCode.STATUS_CODE_UNSET, statusSpan.getStatus().getCode());
+                assertEquals(1L, histogramCount("/orders/async/{id}", expected[1]));
+            }
             assertEquals(1L, histogramCount("/orders/missing", "404"));
             assertEquals(0L, latestActiveRequests());
             assertTrue("service name exported", traces.stream().flatMap(t -> t.getResourceSpansList().stream())
@@ -623,11 +633,15 @@ public class OtlpIntegrationTest {
     }
 
     private static String keepAlive(Socket socket, InputStream in, String path, String traceparent) throws IOException {
+        return keepAlive(socket, in, path, traceparent, 200);
+    }
+
+    private static String keepAlive(Socket socket, InputStream in, String path, String traceparent, int expected) throws IOException {
         socket.getOutputStream().write(("GET " + path + " HTTP/1.1\r\nHost: localhost\r\nConnection: keep-alive\r\n"
                 + "traceparent: " + traceparent + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
         socket.getOutputStream().flush();
         String line = line(in);
-        assertTrue(line, line.startsWith("HTTP/1.1 200"));
+        assertTrue(line, line.startsWith("HTTP/1.1 " + expected + " "));
         int length = -1;
         while (!(line = line(in)).isEmpty()) {
             if (line.toLowerCase(java.util.Locale.ROOT).startsWith("content-length:")) {
