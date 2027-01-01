@@ -43,7 +43,7 @@ public class OtlpRuntimeLifecycleTest {
             span.end();
             runtime.getMeter("test").counterBuilder("noop").build().add(1);
             RouterHandler delegate = context -> {};
-            assertSame(delegate, runtime.instrument("/test", false, delegate));
+            assertSame(delegate, runtime.instrument("/test", delegate));
         }
     }
 }

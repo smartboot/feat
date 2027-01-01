@@ -175,9 +175,9 @@ public final class OtlpRuntime implements AutoCloseable {
 
     /**
      * Wrap generated finite request/response handlers, once per registered route.
-     * Asynchronous routes finish observation before notifying Core, which can reset the request.
+     * Finish observation before notifying Core, which can reset the request.
      */
-    public RouterHandler instrument(String pattern, boolean asynchronous, RouterHandler handler) {
+    public RouterHandler instrument(String pattern, RouterHandler handler) {
         checkStarted();
         if (tracer == null && duration == null) {
             return handler;
@@ -202,16 +202,12 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
-                CompletableFuture<Void> routeCompletion = asynchronous ? new CompletableFuture<>() : completion;
+                CompletableFuture<Void> routeCompletion = new CompletableFuture<>();
                 try (Scope ignored = tracer == null ? null : observation.context.makeCurrent()) {
                     handler.handle(context, routeCompletion);
                 } catch (Throwable error) {
                     observation.finish(error);
                     throw error;
-                }
-                if (!asynchronous) {
-                    observation.finish(null);
-                    return;
                 }
                 // Core can reset the response on completion. Observe the result
                 // first, then complete Core's original future.
