@@ -5,32 +5,50 @@ sidebar:
   order: 10
 ---
 
-Feat Cloud 通过可选 Starter 接入 OpenTelemetry，无需 Java Agent 或修改 Controller。
-
-**版本要求：** 目前仅 master 支持，2.5.0 正式版尚未包含。在框架源码根目录执行 `mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests`，使用同一份本地制品，不混用 Maven Central 同版本制品。
-
-## 为什么轻量？
-
-[AOT 编译](/feat/cloud/runtime/) 已知路由与 Handler，无需运行时扫描或字节码改写。
+无需修改 Controller，即可看到 HTTP 请求的链路（Trace）、状态码、请求量和处理耗时（Metrics）。Feat Cloud 通过可选 Starter 使用 OpenTelemetry，经 OTLP（标准遥测传输协议）发送数据。
 
 ```mermaid
 flowchart TD
-    A["AOT 生成路由"] -->|编译期关闭| B["原 Handler：无 OTLP 代码"]
-    A -->|编译期启用| C{"启动时有信号开启？"}
-    C -->|否| D["原 Handler：无 SDK"]
-    C -->|是| E["OTLP 装饰器"]
-    E --> F["原有 Handler"]
-    E -. 路由开始与完成 .-> G["OpenTelemetry SDK"]
-    G --> H["Collector · OTLP"]
+    A["HTTP 请求"] --> B["Feat Cloud · 业务接口"]
+    B --> C["HTTP 响应"]
+    B -. 链路 / 指标 .-> D["OpenTelemetry SDK"]
+    D -->|OTLP| E["Collector · 接收与转发"]
+    E --> F["观测后端 · 查询与图表"]
 ```
 
-不引入 Starter 时，普通 Cloud 无需 OpenTelemetry 依赖。
+## 为什么轻量？
 
-装饰器在受支持路由注册时创建一次，复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。启用仍有采集和导出成本。
+[AOT 编译](/feat/cloud/runtime/) 已知路由，无需 Java Agent、运行时注解扫描或字节码改写来接入观测。
 
-## 1. 接入
+```mermaid
+flowchart TD
+    A["AOT 生成路由"] -->|编译期关闭| B["原业务处理器 · 不生成 OTLP 代码"]
+    A -->|编译期启用| C{"启动时启用信号？"}
+    C -->|否| D["原业务处理器 · 不初始化 SDK"]
+    C -->|是| E["OTLP 装饰器"]
+    E --> F["原业务处理器"]
+```
 
-在 [Cloud 应用](/feat/cloud/) 中保留原有依赖，新增同版本 Starter（不要设为 provided）：
+不引入 Starter 时，普通 Cloud 无需 OpenTelemetry 依赖；启用时仍有数据采集与导出开销。
+
+## 1. 添加依赖
+
+**版本要求：** 目前仅 [master 分支](https://github.com/smartboot/feat/tree/master) 支持，2.5.0 正式版尚未包含。
+
+<details>
+<summary>安装 master 本地制品（首次接入必做）</summary>
+
+从 Feat 框架源码根目录执行：
+
+```bash
+mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
+```
+
+应用使用源码 POM 中一致的版本（当前为 2.5.0），不混用 Maven Central 同版本制品。
+
+</details>
+
+在自己的 [Cloud 应用](/feat/cloud/) 中保留原有依赖，新增同版本 Starter（不要设为 provided）：
 
 ```xml
 <dependency>
@@ -39,6 +57,10 @@ flowchart TD
     <version>${feat.version}</version>
 </dependency>
 ```
+
+## 2. 启用观测
+
+在应用的 `src/main/resources/` 中创建或合并配置：
 
 ```yaml title="feat-prod.yml"
 feat:
@@ -49,11 +71,47 @@ feat:
       metrics: true
 ```
 
-配置放在 `src/main/resources/`，修改后需重新编译（`mvn clean compile`）。
+修改后需重新编译（`mvn clean compile`）。
 
-## 2. 启动与验证
+## 3. 启动与验证
 
-Collector 已监听本机 OTLP HTTP 端口 4318 时，在应用根目录配置并启动（以下使用 Cloud 快速开始的 Maven 启动方式）：
+先准备一个接收 OTLP HTTP 的 Collector（以下假设端口为 4318）。
+
+<details>
+<summary>没有 Collector？用 Docker 本地验证</summary>
+
+保存以下文件为 `otel-collector.yaml`，在所在目录启动 Collector（仅用于本地调试，直接将观测数据输出到终端，不需要额外的观测平台）。
+
+```yaml title="otel-collector.yaml"
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  debug:
+    verbosity: detailed
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      exporters: [debug]
+```
+
+```bash
+docker run --rm -p 127.0.0.1:4318:4318 \
+  -v "$PWD/otel-collector.yaml:/etc/otelcol/config.yaml:ro" \
+  otel/opentelemetry-collector:0.167.0
+```
+
+参考 [OpenTelemetry 官方 Docker 指南](https://opentelemetry.io/docs/collector/install/docker/)。
+
+</details>
+
+在应用根目录配置并启动（使用 Cloud 快速开始的 Maven 启动方式）：
 
 ```bash
 export OTEL_SERVICE_NAME=hello-cloud
@@ -62,23 +120,31 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 FEAT_PROFILES_ACTIVE=prod mvn clean compile exec:exec
 ```
 
-已有应用也可按原方式启动，选择 prod（JVM 参数 `-Dfeat.profiles.active=prod`）。另开终端访问已有接口（以快速开始的 `/hello` 为例）：
+已有应用也可按原方式启动，选择 prod（JVM 参数 `-Dfeat.profiles.active=prod`）。另开终端请求业务接口（以快速开始的 `/hello` 为例）：
 
 ```bash
 curl -fsS http://localhost:8080/hello
 ```
 
-在观测后端按服务名 `hello-cloud` 查看对应数据（指标需等待周期导出）：
+预期返回 `hello Feat Cloud`。随后在 Collector 调试输出或观测后端按服务名 `hello-cloud` 查找：
+
+- **Trace：** 服务端 Span `GET /hello`，HTTP 状态 200。
+- **Metrics：** `http.server.request.duration`（请求耗时）和 `http.server.active_requests`（正在处理的请求数）。指标可能需等待约一分钟导出。
+
+本地没有 Span 时，可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 并重启。
+
+## 进阶与使用边界
+
+当前支持有限响应的 HTTP/1.x 注解路由（含异步响应），不支持日志导出。
+
+<details>
+<summary>配置、指标含义与实现细节</summary>
 
 | 信号 | 内容 |
 |---|---|
 | Traces | 服务端 Span、路由、HTTP 状态、Trace Context |
 | `http.server.request.duration` | 秒级直方图：请求量、错误与延迟，按路由模板等聚合 |
 | `http.server.active_requests` | 按方法和 scheme 统计未完成路由处理数（开发阶段约定），非连接数 |
-
-本地无 Span 时，可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 并重启。
-
-## 3. 配置与边界
 
 配置前缀：`feat.observability.otlp`。
 
@@ -95,6 +161,10 @@ curl -fsS http://localhost:8080/hello
 - 未完成的业务 Future 不因断连或关停自动结束；自行创建的异步任务需显式传播 OTel Context，跨线程序列化不会自动安装它。
 - Span 含实际 URL 路径，指标不含原始路径、查询字符串或用户 ID；默认不采集查询参数、请求头或正文。勿在路径放密钥。导出失败不改变 HTTP 响应，链路采样不影响指标。
 
-### 手工埋点（可选）
+**手工埋点（可选）**
 
 开启的 Profile 注册 `otlpRuntime` Bean（`tech.smartboot.feat.otlp.OtlpRuntime`），可注入并从 `@PostConstruct` 起调用 `getTracer("orders")`、`getMeter("orders")`。关闭的信号返回空操作 API；销毁回调结束后尽力刷新并关闭 SDK。编译期关闭的 Profile 无此 Bean，不应强制注入。
+
+装饰器在受支持路由注册时创建一次，复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。
+
+</details>

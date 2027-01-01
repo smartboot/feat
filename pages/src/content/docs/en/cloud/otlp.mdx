@@ -5,13 +5,20 @@ sidebar:
   order: 10
 ---
 
-Feat Cloud integrates OpenTelemetry through an optional Starter, without a Java agent or Controller changes.
+Observe HTTP request traces, status codes, request counts and processing time (metrics) without changing your Controllers. Feat Cloud uses OpenTelemetry through an optional Starter and sends telemetry via OTLP (the standard OpenTelemetry transport protocol).
 
-**Version requirement:** Master only; not included in the 2.5.0 release. Run `mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests` from the framework checkout root. Use matching local artifacts, not same-version Maven Central artifacts.
+```mermaid
+flowchart TD
+    A["HTTP request"] --> B["Feat Cloud · business endpoint"]
+    B --> C["HTTP response"]
+    B -. Traces / metrics .-> D["OpenTelemetry SDK"]
+    D -->|OTLP| E["Collector · receive and forward"]
+    E --> F["Observability backend · query and visualize"]
+```
 
 ## Why lightweight?
 
-[AOT compilation](/feat/en/cloud/runtime/) already knows the routes and handlers, so no runtime scanning or bytecode rewriting is needed.
+[AOT compilation](/feat/en/cloud/runtime/) already knows the routes. Instrumentation needs no Java agent, runtime annotation scanning or bytecode rewriting.
 
 ```mermaid
 flowchart TD
@@ -19,16 +26,27 @@ flowchart TD
     A -->|Compile-time on| C{"Any signal enabled at startup?"}
     C -->|No| D["Original handler · no SDK"]
     C -->|Yes| E["OTLP decorator"]
-    E --> F["Existing handler"]
-    E -. Route start and completion .-> G["OpenTelemetry SDK"]
-    G --> H["Collector · OTLP"]
+    E --> F["Original handler"]
 ```
 
-Regular Cloud needs no OpenTelemetry dependency without the Starter.
+Regular Cloud needs no OpenTelemetry dependency without the Starter. Recording and exporting still have a cost when enabled.
 
-The decorator is created once per supported route. It reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK. Recording and exporting still have a cost when enabled.
+## 1. Add the dependency
 
-## 1. Enable
+**Version requirement:** Available on [master](https://github.com/smartboot/feat/tree/master) only; not included in the 2.5.0 release.
+
+<details>
+<summary>Install local master artifacts (required for first-time setup)</summary>
+
+Run from the Feat framework checkout root:
+
+```bash
+mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
+```
+
+Use the version in the framework POM (currently 2.5.0) consistently in the application. Do not mix in same-version Maven Central artifacts.
+
+</details>
 
 Keep the existing dependencies of your [Cloud application](/feat/en/cloud/) and add the matching Starter (not provided):
 
@@ -40,6 +58,10 @@ Keep the existing dependencies of your [Cloud application](/feat/en/cloud/) and 
 </dependency>
 ```
 
+## 2. Enable observability
+
+Create or merge the configuration in your application's `src/main/resources/`:
+
 ```yaml title="feat-prod.yml"
 feat:
   observability:
@@ -49,11 +71,47 @@ feat:
       metrics: true
 ```
 
-Place the configuration in `src/main/resources/` and rebuild after changes (`mvn clean compile`).
+Rebuild after changes (`mvn clean compile`).
 
-## 2. Run and verify
+## 3. Run and verify
 
-With a local Collector listening on OTLP HTTP port 4318, configure and launch from your application root (using the Cloud quick-start Maven launch command):
+Start a Collector that accepts OTLP HTTP (port 4318 below).
+
+<details>
+<summary>No Collector? Verify locally with Docker</summary>
+
+Save this as `otel-collector.yaml` and start the Collector from the same directory. This local-only debug setup prints telemetry to the terminal; no additional observability backend is needed.
+
+```yaml title="otel-collector.yaml"
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:4318
+exporters:
+  debug:
+    verbosity: detailed
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [debug]
+    metrics:
+      receivers: [otlp]
+      exporters: [debug]
+```
+
+```bash
+docker run --rm -p 127.0.0.1:4318:4318 \
+  -v "$PWD/otel-collector.yaml:/etc/otelcol/config.yaml:ro" \
+  otel/opentelemetry-collector:0.167.0
+```
+
+See the [official OpenTelemetry Docker guide](https://opentelemetry.io/docs/collector/install/docker/).
+
+</details>
+
+Configure and launch from your application root (using the Cloud quick-start Maven launch command):
 
 ```bash
 export OTEL_SERVICE_NAME=hello-cloud
@@ -62,23 +120,31 @@ export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
 FEAT_PROFILES_ACTIVE=prod mvn clean compile exec:exec
 ```
 
-Alternatively, use your existing launch method and select prod (JVM option `-Dfeat.profiles.active=prod`). Request an existing endpoint in another terminal (using the quick-start `/hello` here):
+Alternatively, use your existing launch method and select prod (JVM option `-Dfeat.profiles.active=prod`). Request a business endpoint in another terminal (using the quick-start `/hello` here):
 
 ```bash
 curl -fsS http://localhost:8080/hello
 ```
 
-Find the following data in your observability backend by service name `hello-cloud` (allow time for periodic metric export):
+Expect `hello Feat Cloud`. Then look in the Collector debug output or observability backend for service `hello-cloud`:
+
+- **Trace:** Server span `GET /hello` with HTTP status 200.
+- **Metrics:** `http.server.request.duration` (request duration) and `http.server.active_requests` (requests being handled). Allow about a minute for metric export.
+
+If spans are missing during local verification, temporarily set `OTEL_TRACES_SAMPLER=parentbased_always_on` and restart.
+
+## Advanced usage and boundaries
+
+Currently covers finite HTTP/1.x annotation routes, including async responses. Log export is not supported.
+
+<details>
+<summary>Configuration, metric semantics and implementation details</summary>
 
 | Signal | Data |
 |---|---|
 | Traces | Server spans, route, HTTP status, Trace Context |
 | `http.server.request.duration` | Histogram in seconds: request counts, errors and latency, grouped by route template and other attributes |
 | `http.server.active_requests` | Unfinished route handlers by method and scheme (development-stage convention), not connections |
-
-If spans are missing in local verification, temporarily set `OTEL_TRACES_SAMPLER=parentbased_always_on` and restart.
-
-## 3. Configuration and boundaries
 
 Configuration prefix: `feat.observability.otlp`.
 
@@ -95,6 +161,10 @@ Signals can use [placeholders](/feat/en/cloud/options/) such as `${probe.traces:
 - Disconnect or shutdown does not finalize an unfinished business Future. Explicitly propagate OTel Context for user-owned asynchronous tasks; cross-thread serialization does not install it automatically.
 - Spans include actual URL paths; metrics never include raw paths, query strings or user IDs. Query parameters, headers and bodies are not collected by default. Keep secrets out of URL paths. Export failure does not change HTTP responses; trace sampling does not affect metrics.
 
-### Manual instrumentation (optional)
+**Manual instrumentation (optional)**
 
 Enabled profiles register the `otlpRuntime` bean (`tech.smartboot.feat.otlp.OtlpRuntime`). Inject it and call `getTracer("orders")` or `getMeter("orders")` from `@PostConstruct` onward. Disabled signals return no-op APIs; the SDK attempts a final flush and closes after destruction callbacks. Compile-time disabled profiles have no such bean; do not require it.
+
+The decorator is created once per supported route. It reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK.
+
+</details>
