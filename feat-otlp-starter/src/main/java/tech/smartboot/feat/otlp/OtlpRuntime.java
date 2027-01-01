@@ -181,11 +181,7 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
-                Observation observation = tryBegin(context.Request, route);
-                if (observation == null) {
-                    handler.handle(context, completion);
-                    return;
-                }
+                Observation observation = begin(context.Request, route);
                 // Proxy the route completion so recording precedes Core resetting the
                 // request in finishHttpHandle's completion callback.
                 CompletableFuture<Void> observed = new CompletableFuture<>();
@@ -218,15 +214,6 @@ public final class OtlpRuntime implements AutoCloseable {
         };
     }
 
-    private Observation tryBegin(HttpRequest request, String route) {
-        try {
-            return begin(request, route);
-        } catch (RuntimeException error) {
-            warn(error);
-            return null;
-        }
-    }
-
     private Observation begin(HttpRequest request, String route) {
         long start = duration == null ? 0 : System.nanoTime();
         String protocol = request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0";
@@ -245,23 +232,13 @@ public final class OtlpRuntime implements AutoCloseable {
                 .setAttribute("url.path", request.getRequestURI())
                 .setAttribute("network.protocol.version", protocol)
                 .startSpan();
-        Observation observation = null;
-        try {
-            if (span != null && "_OTHER".equals(method) && original != null) {
-                span.setAttribute("http.request.method_original", original);
-            }
-            observation = new Observation(request, route, method,  protocol, span,
-                    span == null ? parent : parent.with(span), start);
-            observation.incrementActive();
-            return observation;
-        } catch (RuntimeException failure) {
-            if (observation != null) {
-                observation.finish(failure);
-            } else if (span != null) {
-                span.end();
-            }
-            throw failure;
+        if (span != null && "_OTHER".equals(method) && original != null) {
+            span.setAttribute("http.request.method_original", original);
         }
+        Observation observation = new Observation(request, route, method, protocol, span,
+                span == null ? parent : parent.with(span), start);
+        observation.incrementActive();
+        return observation;
     }
 
     private final class Observation {
