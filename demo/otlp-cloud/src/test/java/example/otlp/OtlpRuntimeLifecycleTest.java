@@ -35,8 +35,8 @@ public class OtlpRuntimeLifecycleTest {
     public void bothSignalsOffDoNotCreateSdkOrWrapRoutes() {
         try (OtlpRuntime runtime = new OtlpRuntime()) {
             assertThrows(IllegalStateException.class, () -> runtime.getTracer("test"));
-            assertSame(runtime, runtime.start(false, false));
-            assertSame(runtime, runtime.start(false, false));
+            runtime.start(false, false);
+            runtime.start(false, false);
             Span span = runtime.getTracer("test").spanBuilder("noop").startSpan();
             assertFalse(span.isRecording());
             span.end();

@@ -74,18 +74,18 @@ public final class OtlpRuntime implements AutoCloseable {
      * Called by generated Cloud code before business postConstruct callbacks.
      * Idempotent while open.
      */
-    public synchronized OtlpRuntime start(boolean traces, boolean metrics) {
+    public synchronized void start(boolean traces, boolean metrics) {
         if (closed.get()) {
             throw new IllegalStateException("OtlpRuntime has already been closed");
         }
         if (started) {
-            return this;
+            return;
         }
         if (!traces && !metrics) {
             // An enabled build can disable both signals through runtime placeholders.
             // Do not initialize the SDK or allocate a per-route wrapper in that case.
             started = true;
-            return this;
+            return;
         }
         OpenTelemetrySdk sdk = AutoConfiguredOpenTelemetrySdk.builder()
                 .disableShutdownHook()
@@ -134,7 +134,6 @@ public final class OtlpRuntime implements AutoCloseable {
             }
             throw error;
         }
-        return this;
     }
 
     private void checkStarted() {
