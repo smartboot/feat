@@ -70,14 +70,11 @@ public final class OtlpRuntime implements AutoCloseable {
     private final AtomicBoolean closed = new AtomicBoolean();
     private final AtomicLong lastWarnMillis = new AtomicLong();
 
-    private boolean traces = true;
-    private boolean metrics;
-
     /**
      * Called by generated Cloud code before business postConstruct callbacks.
-     * Idempotent while open; configuration is frozen once started.
+     * Idempotent while open.
      */
-    public synchronized OtlpRuntime start() {
+    public synchronized OtlpRuntime start(boolean traces, boolean metrics) {
         if (closed.get()) {
             throw new IllegalStateException("OtlpRuntime has already been closed");
         }
@@ -140,49 +137,10 @@ public final class OtlpRuntime implements AutoCloseable {
         return this;
     }
 
-    /** Configure the signal before starting. */
-    public OtlpRuntime traces(boolean traces) {
-        setTraces(traces);
-        return this;
-    }
-
-    /** @see #traces(boolean) */
-    public OtlpRuntime metrics(boolean metrics) {
-        setMetrics(metrics);
-        return this;
-    }
-
-    public synchronized void setTraces(boolean traces) {
-        checkConfigurable();
-        this.traces = traces;
-    }
-
-    public synchronized void setMetrics(boolean metrics) {
-        checkConfigurable();
-        this.metrics = metrics;
-    }
-
-    private void checkConfigurable() {
-        if (started || closed.get()) {
-            throw new IllegalStateException("OtlpRuntime configuration is frozen after start or close");
-        }
-    }
-
     private void checkStarted() {
         if (!started || closed.get()) {
             throw new IllegalStateException("OtlpRuntime is not running");
         }
-    }
-
-    /** Whether the running Bean has tracing enabled. */
-    public boolean isTracingEnabled() {
-        checkStarted();
-        return tracer != null;
-    }
-
-    /** Application tracer with the default instrumentation scope. */
-    public Tracer getTracer() {
-        return getTracer(SCOPE);
     }
 
     /** Application tracer; disabled tracing returns the official API no-op. */

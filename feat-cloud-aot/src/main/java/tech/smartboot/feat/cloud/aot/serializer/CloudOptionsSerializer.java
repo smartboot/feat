@@ -272,8 +272,6 @@ public final class CloudOptionsSerializer implements Serializer {
         if (otlp.enabled) {
             // Register the optional infrastructure bean before business beans are wired.
             printWriter.println("\t\tfeatOtlpRuntime = new " + OtlpConfig.TYPE + "();");
-            printWriter.println("\t\tfeatOtlpRuntime.setTraces(" + otlp.tracesExpression() + ");");
-            printWriter.println("\t\tfeatOtlpRuntime.setMetrics(" + otlp.metricsExpression() + ");");
             printWriter.println("\t\tapplicationContext.addBean(\"" + OtlpConfig.BEAN + "\", featOtlpRuntime);");
         }
         for (Field field : ServerOptions.class.getDeclaredFields()) {
@@ -370,7 +368,8 @@ public final class CloudOptionsSerializer implements Serializer {
     public void serializePostConstruct() {
         if (otlp.enabled) {
             // Initialize infrastructure before the application's callbacks can use it.
-            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.start();");
+            printWriter.println("\t\tif (featOtlpRuntime != null) featOtlpRuntime.start("
+                    + otlp.tracesExpression() + ", " + otlp.metricsExpression() + ");");
         }
         printWriter.println("\t\tfor (CloudService service : services) {");
         printWriter.println("\t\t\tservice.postConstruct(applicationContext);");

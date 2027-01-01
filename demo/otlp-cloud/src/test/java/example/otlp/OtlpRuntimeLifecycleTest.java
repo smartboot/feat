@@ -13,15 +13,15 @@ public class OtlpRuntimeLifecycleTest {
         OtlpRuntime runtime = new OtlpRuntime();
         runtime.close();
         runtime.close();
-        assertThrows(IllegalStateException.class, runtime::start);
-        assertThrows(IllegalStateException.class, runtime::getTracer);
+        assertThrows(IllegalStateException.class, () -> runtime.start(true, false));
+        assertThrows(IllegalStateException.class, () -> runtime.getTracer("test"));
 
         String key = "otel.traces.exporter";
         String before = System.getProperty(key);
         OtlpRuntime failed = new OtlpRuntime();
         try {
             System.setProperty(key, "invalid-for-test");
-            assertThrows(RuntimeException.class, failed::start);
+            assertThrows(RuntimeException.class, () -> failed.start(true, false));
             failed.close();
             failed.close();
         } finally {
@@ -33,18 +33,16 @@ public class OtlpRuntimeLifecycleTest {
 
     @Test
     public void bothSignalsOffDoNotCreateSdkOrWrapRoutes() {
-        try (OtlpRuntime runtime = new OtlpRuntime().traces(false).metrics(false)) {
-            assertThrows(IllegalStateException.class, runtime::getTracer);
-            assertSame(runtime, runtime.start());
-            assertSame(runtime, runtime.start());
-            assertFalse(runtime.isTracingEnabled());
+        try (OtlpRuntime runtime = new OtlpRuntime()) {
+            assertThrows(IllegalStateException.class, () -> runtime.getTracer("test"));
+            assertSame(runtime, runtime.start(false, false));
+            assertSame(runtime, runtime.start(false, false));
             Span span = runtime.getTracer("test").spanBuilder("noop").startSpan();
             assertFalse(span.isRecording());
             span.end();
             runtime.getMeter("test").counterBuilder("noop").build().add(1);
             RouterHandler delegate = context -> {};
             assertSame(delegate, runtime.instrument("/test", delegate));
-            assertThrows(IllegalStateException.class, () -> runtime.setTraces(true));
         }
     }
 }
