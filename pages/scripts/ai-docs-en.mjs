@@ -6,7 +6,7 @@ const labels = [
   ['cloud-quick-start', 'Feat Cloud quick start', 'Start annotation-driven application development'],
   ['ai-assisted-development', 'Develop with AI', 'Generate, compile and verify Cloud applications'],
   ['business-applications', 'Business applications', 'From the first endpoint to complete business examples'],
-  ['cloud', 'Feat Cloud', 'Controller, beans, configuration, database and runtime'],
+  ['cloud', 'Feat Cloud', 'Controller, beans, configuration, database, OTLP and runtime'],
   ['production', 'Production practices', 'Migration, security, deployment, performance and testing'],
   ['ai', 'Feat AI', 'Models, embeddings, agents and tools'],
   ['core', 'Feat Core', 'HTTP server, client and network capabilities'],
@@ -36,7 +36,7 @@ export function englishExportsFor(entries, name) {
     const limits = get('reference/api-limits').body.match(/^\| Scenario \| Constraint and correct usage \|\n(?:\|.*\n)+/m)?.[0]
     const cloud = get('building/ai-coding-guide').body.match(/^\| Requirement \| Feat Cloud \| Do not assume \|\n(?:\|.*\n)+/m)?.[0]
     if (!limits || !cloud) throw Error('Missing English constraints table')
-    return ['# Feat coding quick reference (English)', license, links, 'Check your POM before using master-only APIs.', '## API constraints', markdown(limits, en), '## Cloud annotations', markdown(cloud, en), ...['cloud', 'server', 'ai'].map(id => page(get(id)))].join('\n\n') + '\n'
+    return ['# Feat coding quick reference (English)', license, links, 'Check your POM before using master-only APIs.', '## API constraints', markdown(limits, en), '## Cloud annotations', markdown(cloud, en), '[Native observability (OTLP, master only)](' + en + 'cloud/otlp/)', ...['cloud', 'server', 'ai'].map(id => page(get(id)))].join('\n\n') + '\n'
   }
   const topic = englishTopics.find(t => name === '_llms-txt/' + t.slug + '.txt')
   if (!topic && name !== 'llms-full.txt') throw Error('Unknown English AI export: ' + name)

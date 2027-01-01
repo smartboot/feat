@@ -40,6 +40,7 @@ export const sidebar = [
         page('cloud/nacos', 'Nacos'),
         page('cloud/xxljob', 'XXL-Job'),
         page('cloud/mcp', 'MCP 服务'),
+        page('cloud/otlp', '原生可观测性（OTLP）'),
       ] },
     ],
   },

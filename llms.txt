@@ -31,6 +31,7 @@
 - 依赖注入与生命周期：https://smartboot.tech/feat/cloud/bean/
 - 数据库与事务：https://smartboot.tech/feat/cloud/mybatis/
 - 配置与环境：https://smartboot.tech/feat/cloud/options/
+- 原生可观测性（OTLP，仅 master）：https://smartboot.tech/feat/cloud/otlp/
 - 部署与交付：https://smartboot.tech/feat/cloud/deployment/
 - 从 Spring Boot 迁移：https://smartboot.tech/feat/practices/from-spring/
 - 报错排查：https://smartboot.tech/feat/practices/faq/
