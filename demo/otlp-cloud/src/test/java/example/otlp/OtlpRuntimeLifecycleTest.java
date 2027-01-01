@@ -10,7 +10,7 @@ import static org.junit.Assert.*;
 public class OtlpRuntimeLifecycleTest {
     @Test
     public void closeBeforeStartAndAfterFailedStart() {
-        OtlpRuntime runtime = new OtlpRuntime();
+        OtlpRuntime runtime = new OtlpRuntime(true, false);
         runtime.close();
         runtime.close();
         assertThrows(IllegalStateException.class, runtime::start);
@@ -18,7 +18,7 @@ public class OtlpRuntimeLifecycleTest {
 
         String key = "otel.traces.exporter";
         String before = System.getProperty(key);
-        OtlpRuntime failed = new OtlpRuntime();
+        OtlpRuntime failed = new OtlpRuntime(true, false);
         try {
             System.setProperty(key, "invalid-for-test");
             assertThrows(RuntimeException.class, failed::start);
@@ -33,7 +33,7 @@ public class OtlpRuntimeLifecycleTest {
 
     @Test
     public void bothSignalsOffDoNotCreateSdkOrWrapRoutes() {
-        try (OtlpRuntime runtime = new OtlpRuntime().traces(false).metrics(false)) {
+        try (OtlpRuntime runtime = new OtlpRuntime(false, false)) {
             assertThrows(IllegalStateException.class, runtime::getTracer);
             assertSame(runtime, runtime.start());
             assertSame(runtime, runtime.start());
@@ -43,8 +43,7 @@ public class OtlpRuntimeLifecycleTest {
             span.end();
             runtime.getMeter("test").counterBuilder("noop").build().add(1);
             RouterHandler delegate = context -> {};
-            assertSame(delegate, runtime.instrument("/test", delegate));
-            assertThrows(IllegalStateException.class, () -> runtime.setTraces(true));
+            assertSame(delegate, runtime.instrument("/test", false, delegate));
         }
     }
 }
