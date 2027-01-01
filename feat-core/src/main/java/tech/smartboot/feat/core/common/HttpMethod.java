@@ -23,5 +23,5 @@ public final class HttpMethod {
     public static final String DELETE = "DELETE";
     public static final String TRACE = "TRACE";
     public static final String CONNECT = "CONNECT";
-
+    public static final String PATCH = "PATCH";
 }

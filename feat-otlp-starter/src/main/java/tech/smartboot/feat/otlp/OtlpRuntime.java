@@ -15,6 +15,7 @@ import io.opentelemetry.context.propagation.TextMapGetter;
 import io.opentelemetry.sdk.OpenTelemetrySdk;
 import io.opentelemetry.sdk.autoconfigure.AutoConfiguredOpenTelemetrySdk;
 import io.opentelemetry.sdk.common.CompletableResultCode;
+import tech.smartboot.feat.core.common.HttpMethod;
 import tech.smartboot.feat.core.common.HttpProtocol;
 import tech.smartboot.feat.core.common.exception.HttpException;
 import tech.smartboot.feat.core.server.HttpRequest;
@@ -33,6 +34,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -45,7 +47,8 @@ public final class OtlpRuntime implements AutoCloseable {
     private static final Logger LOGGER = Logger.getLogger(OtlpRuntime.class.getName());
     private static final String SCOPE = "tech.smartboot.feat.cloud";
     private static final Set<String> METHODS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
-            "GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS", "TRACE", "CONNECT")));
+          HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.DELETE,
+        HttpMethod.PATCH, HttpMethod.HEAD, HttpMethod.OPTIONS, HttpMethod.TRACE, HttpMethod.CONNECT)));
     private static final TextMapGetter<HttpRequest> HEADERS = new TextMapGetter<HttpRequest>() {
         @Override
         public Iterable<String> keys(HttpRequest carrier) {
@@ -65,7 +68,7 @@ public final class OtlpRuntime implements AutoCloseable {
     // Publish fully initialized instrumentation to request and business threads.
     private volatile boolean started;
     private final AtomicBoolean closed = new AtomicBoolean();
-    private final AtomicBoolean warned = new AtomicBoolean();
+    private final AtomicLong lastWarnMillis = new AtomicLong();
 
     private boolean traces = true;
     private boolean metrics;
@@ -319,12 +322,8 @@ public final class OtlpRuntime implements AutoCloseable {
 
         private void incrementActive() {
             if (activeAttributes != null) {
-                try {
-                    activeRequests.add(1, activeAttributes, context);
-                    countedActive = true;
-                } catch (RuntimeException failure) {
-                    warn(failure);
-                }
+                activeRequests.add(1, activeAttributes, context);
+                countedActive = true;
             }
         }
 
@@ -335,70 +334,68 @@ public final class OtlpRuntime implements AutoCloseable {
                     return;
                 }
                 ended = true;
+            }
+            try {
                 record(error);
+            } catch (RuntimeException failure) {
+                warn(failure);
+            } finally {
+                try {
+                    if (countedActive) {
+                        activeRequests.add(-1, activeAttributes, context);
+                    }
+                    if (span != null) {
+                        span.end();
+                    }
+                } catch (RuntimeException failure) {
+                    warn(failure);
+                }
             }
         }
 
         private void record(Throwable error) {
-            try {
-                HttpResponse response = request.Response;
-                boolean committed = response.getOutputStream().isCommitted();
-                // Match Core's responseError mapping before it writes the response.
-                Throwable cause = error;
-                while (cause != null && !(cause instanceof HttpException)
-                        && cause.getCause() != null && cause.getCause() != cause) {
-                    cause = cause.getCause();
+            HttpResponse response = request.Response;
+            boolean committed = response.getOutputStream().isCommitted();
+            // Match Core's responseError mapping before it writes the response.
+            Throwable cause = error;
+            while (cause != null && !(cause instanceof HttpException)
+                    && cause.getCause() != null && cause.getCause() != cause) {
+                cause = cause.getCause();
+            }
+            Integer status = !committed && cause != null
+                    ? (cause instanceof HttpException ? ((HttpException) cause).getHttpStatus().value() : 500)
+                    : response.getHttpStatus().value();
+            String errorType = cause != null && !(cause instanceof HttpException) ? cause.getClass().getName()
+                    : status != null && status >= 500 ? status.toString() : null;
+            if (span != null) {
+                if (status != null) {
+                    span.setAttribute("http.response.status_code", status.longValue());
                 }
-                Integer status = !committed && cause != null
-                        ? (cause instanceof HttpException ? ((HttpException) cause).getHttpStatus().value() : 500)
-                        : response.getHttpStatus().value();
-                String errorType = cause != null && !(cause instanceof HttpException) ? cause.getClass().getName()
-                        : status != null && status >= 500 ? status.toString() : null;
-                if (span != null) {
-                    if (status != null) {
-                        span.setAttribute("http.response.status_code", status.longValue());
-                    }
-                    if (errorType != null) {
-                        span.setAttribute("error.type", errorType);
-                        span.setStatus(StatusCode.ERROR);
-                    }
+                if (errorType != null) {
+                    span.setAttribute("error.type", errorType);
+                    span.setStatus(StatusCode.ERROR);
                 }
-                if (duration != null) {
-                    AttributesBuilder attributes = Attributes.builder().putAll(activeAttributes)
-                            .put("http.route", route)
-                            .put("network.protocol.version", protocol);
-                    if (status != null) {
-                        attributes.put("http.response.status_code", status.longValue());
-                    }
-                    if (errorType != null) {
-                        attributes.put("error.type", errorType);
-                    }
-                    duration.record((System.nanoTime() - start) / 1_000_000_000.0, attributes.build(), context);
+            }
+            if (duration != null) {
+                AttributesBuilder attributes = Attributes.builder().putAll(activeAttributes)
+                        .put("http.route", route)
+                        .put("network.protocol.version", protocol);
+                if (status != null) {
+                    attributes.put("http.response.status_code", status.longValue());
                 }
-            } catch (RuntimeException failure) {
-                warn(failure);
-            } finally {
-                if (countedActive) {
-                    try {
-                        activeRequests.add(-1, activeAttributes, context);
-                    } catch (RuntimeException failure) {
-                        warn(failure);
-                    }
+                if (errorType != null) {
+                    attributes.put("error.type", errorType);
                 }
-                if (span != null) {
-                    try {
-                        span.end();
-                    } catch (RuntimeException failure) {
-                        warn(failure);
-                    }
-                }
+                duration.record((System.nanoTime() - start) / 1_000_000_000.0, attributes.build(), context);
             }
         }
     }
 
     private void warn(RuntimeException failure) {
-        if (warned.compareAndSet(false, true)) {
-            LOGGER.log(Level.WARNING, "Unable to record Feat Cloud HTTP observation (further failures suppressed)", failure);
+        long now = System.currentTimeMillis();
+        long last = lastWarnMillis.get();
+        if (now - last >= TimeUnit.MINUTES.toMillis(1) && lastWarnMillis.compareAndSet(last, now)) {
+            LOGGER.log(Level.WARNING, "Unable to record Feat Cloud HTTP observation (repeated failures within a minute are suppressed)", failure);
         }
     }
 
