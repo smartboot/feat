@@ -224,7 +224,7 @@ public final class OtlpRuntime implements AutoCloseable {
                     handler.handle(context, completion);
                     return;
                 }
-                Observation observation = tryBegin(context, route);
+                Observation observation = tryBegin(context.Request, route);
                 if (observation == null) {
                     handler.handle(context, completion);
                     return;
@@ -249,7 +249,7 @@ public final class OtlpRuntime implements AutoCloseable {
         };
     }
 
-    private Observation tryBegin(Context request, String route) {
+    private Observation tryBegin(HttpRequest request, String route) {
         try {
             return begin(request, route);
         } catch (RuntimeException error) {
@@ -258,23 +258,22 @@ public final class OtlpRuntime implements AutoCloseable {
         }
     }
 
-    private Observation begin(Context request, String route) {
+    private Observation begin(HttpRequest request, String route) {
         long start = duration == null ? 0 : System.nanoTime();
-        String scheme = request.Request.getScheme();
-        String protocol = request.Request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0";
-        String original = request.Request.getMethod();
+        String protocol = request.getProtocol() == HttpProtocol.HTTP_11 ? "1.1" : "1.0";
+        String original = request.getMethod();
         String method = METHODS.contains(original) ? original : "_OTHER";
         io.opentelemetry.context.Context parent = io.opentelemetry.context.Context.root();
         if (tracer != null) {
-            parent = sdk.getPropagators().getTextMapPropagator().extract(parent, request.Request, HEADERS);
+            parent = sdk.getPropagators().getTextMapPropagator().extract(parent, request, HEADERS);
         }
         Span span = tracer == null ? null : tracer.spanBuilder(("_OTHER".equals(method) ? "HTTP" : method) + " " + route)
                 .setSpanKind(SpanKind.SERVER)
                 .setParent(parent)
                 .setAttribute("http.request.method", method)
                 .setAttribute("http.route", route)
-                .setAttribute("url.scheme", scheme)
-                .setAttribute("url.path", request.Request.getRequestURI())
+                .setAttribute("url.scheme", request.getScheme())
+                .setAttribute("url.path", request.getRequestURI())
                 .setAttribute("network.protocol.version", protocol)
                 .startSpan();
         Observation observation = null;
@@ -282,7 +281,7 @@ public final class OtlpRuntime implements AutoCloseable {
             if (span != null && "_OTHER".equals(method) && original != null) {
                 span.setAttribute("http.request.method_original", original);
             }
-            observation = new Observation(request, route, method, scheme, protocol, span,
+            observation = new Observation(request, route, method,  protocol, span,
                     span == null ? parent : parent.with(span), start);
             observation.incrementActive();
             return observation;
@@ -297,7 +296,7 @@ public final class OtlpRuntime implements AutoCloseable {
     }
 
     private final class Observation {
-        private final Context request;
+        private final HttpRequest request;
         private final String route;
         private final String protocol;
         private final Attributes activeAttributes;
@@ -308,13 +307,13 @@ public final class OtlpRuntime implements AutoCloseable {
         // Accessed under this observation's monitor.
         private boolean ended;
 
-        private Observation(Context request, String route, String method, String scheme, String protocol, Span span,
+        private Observation(HttpRequest request, String route, String method, String protocol, Span span,
                             io.opentelemetry.context.Context context, long start) {
             this.request = request;
             this.route = route;
             this.protocol = protocol;
             this.activeAttributes = activeRequests == null ? null : Attributes.builder()
-                    .put("http.request.method", method).put("url.scheme", scheme).build();
+                    .put("http.request.method", method).put("url.scheme", request.getScheme()).build();
             this.span = span;
             this.context = context;
             this.start = start;
@@ -354,7 +353,7 @@ public final class OtlpRuntime implements AutoCloseable {
         }
 
         private void record(Throwable error) {
-            HttpResponse response = request.Response;
+            HttpResponse response = request.getResponse();
             boolean committed = response.getOutputStream().isCommitted();
             // Match Core's responseError mapping before it writes the response.
             Throwable cause = error;
