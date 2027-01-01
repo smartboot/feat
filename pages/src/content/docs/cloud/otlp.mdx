@@ -5,33 +5,23 @@ sidebar:
   order: 10
 ---
 
-无需修改 Controller，即可看到 HTTP 请求的链路（Trace）、状态码、请求量和处理耗时（Metrics）。Feat Cloud 通过可选 Starter 使用 OpenTelemetry，经 OTLP（标准遥测传输协议）发送数据。
+import OtlpFlow from '../../../components/OtlpFlow.astro';
 
-```mermaid
-flowchart TD
-    A["HTTP 请求"] --> B["Feat Cloud · 业务接口"]
-    B --> C["HTTP 响应"]
-    B -. 链路 / 指标 .-> D["OpenTelemetry SDK"]
-    D -->|OTLP| E["Collector · 接收与转发"]
-    E --> F["观测后端 · 查询与图表"]
-```
+无需修改 Controller，即可追踪单次 HTTP 请求、定位慢接口和统计错误。Feat Cloud 通过可选 Starter 接入 OpenTelemetry。
+
+<OtlpFlow />
+
+OpenTelemetry SDK 通过 OTLP（标准遥测传输协议）将链路和指标发送至 Collector，再转发到观测后端。
 
 ## 为什么轻量？
 
-[AOT 编译](/feat/cloud/runtime/) 已知路由，无需 Java Agent、运行时注解扫描或字节码改写来接入观测。
+[AOT 编译](/feat/cloud/runtime/) 在启动前就已知道路由，接入观测无需 Java Agent、运行时注解扫描或字节码改写。
 
-```mermaid
-flowchart TD
-    A["AOT 生成路由"] -->|编译期关闭| B["原业务处理器 · 不生成 OTLP 代码"]
-    A -->|编译期启用| C{"启动时启用信号？"}
-    C -->|否| D["原业务处理器 · 不初始化 SDK"]
-    C -->|是| E["OTLP 装饰器"]
-    E --> F["原业务处理器"]
-```
+- **编译期关闭：** 不生成 OTLP 代码；不引入 OTLP Starter 时，无需 OpenTelemetry 依赖。
+- **启动时关闭全部信号：** 不初始化 SDK，不装饰业务处理器。
+- **启用观测：** 每个受支持路由注册时装饰一次，采集和导出仍有开销。
 
-不引入 Starter 时，普通 Cloud 无需 OpenTelemetry 依赖；启用时仍有数据采集与导出开销。
-
-## 1. 添加依赖
+## 接入 OTLP
 
 **版本要求：** 目前仅 [master 分支](https://github.com/smartboot/feat/tree/master) 支持，2.5.0 正式版尚未包含。
 
@@ -48,6 +38,8 @@ mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
 
 </details>
 
+### 1. 添加依赖
+
 在自己的 [Cloud 应用](/feat/cloud/) 中保留原有依赖，新增同版本 Starter（不要设为 provided）：
 
 ```xml
@@ -58,7 +50,7 @@ mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
 </dependency>
 ```
 
-## 2. 启用观测
+### 2. 启用观测
 
 在应用的 `src/main/resources/` 中创建或合并配置：
 
@@ -73,7 +65,7 @@ feat:
 
 修改后需重新编译（`mvn clean compile`）。
 
-## 3. 启动与验证
+### 3. 启动与验证
 
 先准备一个接收 OTLP HTTP 的 Collector（以下假设端口为 4318）。
 
@@ -165,6 +157,6 @@ curl -fsS http://localhost:8080/hello
 
 开启的 Profile 注册 `otlpRuntime` Bean（`tech.smartboot.feat.otlp.OtlpRuntime`），可注入并从 `@PostConstruct` 起调用 `getTracer("orders")`、`getMeter("orders")`。关闭的信号返回空操作 API；销毁回调结束后尽力刷新并关闭 SDK。编译期关闭的 Profile 无此 Bean，不应强制注入。
 
-装饰器在受支持路由注册时创建一次，复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。
+装饰器复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。
 
 </details>

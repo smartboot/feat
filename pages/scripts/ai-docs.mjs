@@ -51,7 +51,7 @@ export function markdown(body, url) {
       output.push(line)
       continue
     }
-    if (/^\s*(?:import .* from |\{\/\*|<\/?(?:Steps|details|SponsorAside|SponsorsList|WechatArticleGallery|img)\b|<\/Aside>)/.test(line)) continue
+    if (/^\s*(?:import .* from |\{\/\*|<\/?(?:Steps|details|SponsorAside|SponsorsList|WechatArticleGallery|OtlpFlow|img)\b|<\/Aside>)/.test(line)) continue
     const text = line
       .replace(/<summary>(.*?)<\/summary>/g, '**$1**')
       .replace(/<Aside type="(\w+)"(?: title="([^"]+)")?>/, (_, type, title) =>

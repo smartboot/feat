@@ -5,33 +5,23 @@ sidebar:
   order: 10
 ---
 
-Observe HTTP request traces, status codes, request counts and processing time (metrics) without changing your Controllers. Feat Cloud uses OpenTelemetry through an optional Starter and sends telemetry via OTLP (the standard OpenTelemetry transport protocol).
+import OtlpFlow from '../../../../components/OtlpFlow.astro';
 
-```mermaid
-flowchart TD
-    A["HTTP request"] --> B["Feat Cloud · business endpoint"]
-    B --> C["HTTP response"]
-    B -. Traces / metrics .-> D["OpenTelemetry SDK"]
-    D -->|OTLP| E["Collector · receive and forward"]
-    E --> F["Observability backend · query and visualize"]
-```
+Trace individual HTTP requests, identify slow endpoints and count errors without changing Controllers. Feat Cloud integrates OpenTelemetry through an optional Starter.
+
+<OtlpFlow lang="en" />
+
+The OpenTelemetry SDK exports traces and metrics via OTLP (the standard OpenTelemetry transport protocol) to a Collector, which forwards them to your observability backend.
 
 ## Why lightweight?
 
-[AOT compilation](/feat/en/cloud/runtime/) already knows the routes. Instrumentation needs no Java agent, runtime annotation scanning or bytecode rewriting.
+[AOT compilation](/feat/en/cloud/runtime/) knows the routes before startup. No Java agent, runtime annotation scanning or bytecode rewriting is needed for instrumentation.
 
-```mermaid
-flowchart TD
-    A["AOT route generation"] -->|Compile-time off| B["Original handler · no OTLP code"]
-    A -->|Compile-time on| C{"Any signal enabled at startup?"}
-    C -->|No| D["Original handler · no SDK"]
-    C -->|Yes| E["OTLP decorator"]
-    E --> F["Original handler"]
-```
+- **Compile-time off:** no OTLP code is generated. Without the OTLP Starter, regular Cloud needs no OpenTelemetry dependency.
+- **All signals off at startup:** no SDK is initialized and no handler is decorated.
+- **Enabled:** each supported route is decorated once at registration. Data collection and export have a cost.
 
-Regular Cloud needs no OpenTelemetry dependency without the Starter. Recording and exporting still have a cost when enabled.
-
-## 1. Add the dependency
+## Enable OTLP
 
 **Version requirement:** Available on [master](https://github.com/smartboot/feat/tree/master) only; not included in the 2.5.0 release.
 
@@ -48,6 +38,8 @@ Use the version in the framework POM (currently 2.5.0) consistently in the appli
 
 </details>
 
+### 1. Add the dependency
+
 Keep the existing dependencies of your [Cloud application](/feat/en/cloud/) and add the matching Starter (not provided):
 
 ```xml
@@ -58,7 +50,7 @@ Keep the existing dependencies of your [Cloud application](/feat/en/cloud/) and 
 </dependency>
 ```
 
-## 2. Enable observability
+### 2. Enable observability
 
 Create or merge the configuration in your application's `src/main/resources/`:
 
@@ -73,7 +65,7 @@ feat:
 
 Rebuild after changes (`mvn clean compile`).
 
-## 3. Run and verify
+### 3. Run and verify
 
 Start a Collector that accepts OTLP HTTP (port 4318 below).
 
@@ -165,6 +157,6 @@ Signals can use [placeholders](/feat/en/cloud/options/) such as `${probe.traces:
 
 Enabled profiles register the `otlpRuntime` bean (`tech.smartboot.feat.otlp.OtlpRuntime`). Inject it and call `getTracer("orders")` or `getMeter("orders")` from `@PostConstruct` onward. Disabled signals return no-op APIs; the SDK attempts a final flush and closes after destruction callbacks. Compile-time disabled profiles have no such bean; do not require it.
 
-The decorator is created once per supported route. It reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK.
+The decorator reuses the application's AsyncResponse and only proxies the route completion Future, finishing observation before request context recycling. Cloud's existing bean lifecycle manages the SDK.
 
 </details>
