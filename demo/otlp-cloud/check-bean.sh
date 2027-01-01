@@ -67,12 +67,12 @@ public class BeanTest {
         HttpServer server = FeatCloud.cloudServer(opts -> opts.threadNum(2)).listen(port);
         try {
             assertNotNull(LifecycleBean.initialized);
-            assertTrue(LifecycleBean.initialized.isTracingEnabled());
+            assertNotNull(LifecycleBean.initialized.getTracer("probe"));
         } finally {
             server.shutdown();
         }
         assertTrue("SDK must be usable during business destroy", LifecycleBean.destroyed);
-        assertThrows(IllegalStateException.class, LifecycleBean.initialized::getTracer);
+        assertThrows(IllegalStateException.class, () -> LifecycleBean.initialized.getTracer("probe"));
 
         LifecycleBean.initialized = null;
         LifecycleBean.destroyed = false;
@@ -82,7 +82,7 @@ public class BeanTest {
             assertEquals("probe startup fail", failure.getCause().getMessage());
             assertNotNull(LifecycleBean.initialized);
             assertTrue(LifecycleBean.destroyed);
-            assertThrows(IllegalStateException.class, LifecycleBean.initialized::getTracer);
+            assertThrows(IllegalStateException.class, () -> LifecycleBean.initialized.getTracer("probe"));
         } finally {
             System.clearProperty("probe.fail");
         }

@@ -181,10 +181,18 @@ public class OrdersController {
     }
 
     @RequestMapping(value = "/async/{id}", method = RequestMethod.GET)
-    public AsyncResponse async(@PathParam("id") String id) {
+    public AsyncResponse async(@PathParam("id") String id, tech.smartboot.feat.router.Context ctx) {
+        if ("throw-early".equals(id)) {
+            throw new IllegalStateException("async controller failed before returning a response");
+        }
         AsyncResponse response = new AsyncResponse();
         CompletableFuture.runAsync(() -> {
             delay();
+            if ("created".equals(id)) {
+                ctx.Response.setHttpStatus(HttpStatus.CREATED);
+            } else if ("missing-status".equals(id)) {
+                ctx.Response.setHttpStatus(HttpStatus.NOT_FOUND);
+            }
             response.complete(RestResult.ok(id));
         });
         return response;

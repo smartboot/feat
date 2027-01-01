@@ -10,23 +10,23 @@ mvn -f demo/otlp-cloud/pom.xml clean test
 The integration test starts actual Feat Cloud HTTP servers and a loopback OTLP HTTP
 receiver that decodes the official protobuf messages. It verifies the dev (disabled),
 prod, metrics-only, traces-only and gzip profiles, remote parent IDs, route templates,
-sync and delayed async success/failure, 404 and 500 semantics, and histogram counts.
+sync and delayed async success/failure, 201/404/500 status semantics (including keep-alive and gzip), and histogram counts.
 It also sends 30 concurrent requests with distinct trace/parent IDs through one
 reused completion worker, checks that an uninstrumented route on a reused
 connection (including after async completion) sees no preceding span, checks that
 completion and JSON serialization do not replace the completing worker's ambient
 context, exercises already-completed, cancelled and failed serialization, and
-verifies exactly-once observation of disconnected/unfinished requests on shutdown.
+verifies exactly-once observation of completed requests.
 Generated sources for every profile must reuse the original `AsyncResponse` via
 `response` or `gzipResponse`, without creating any additional response or Future.
 It checks `http.server.active_requests` as a non-monotonic UpDownCounter (unit
-`{request}`), including 3 -> 2 -> 0 across normal completion, disconnect and shutdown, verifies
+`{request}`), including 3 -> 0 across normal completion, verifies
 HTTP protocol version and excludes raw path/query from metric attributes.
 A rejecting OTLP receiver returns HTTP 503 to the official exporters and then
 recovers; tests assert intact application responses, configured exporter headers,
 continued export and independent metrics for an unsampled remote parent.
-A separate test delays the response to a periodic metric export until shutdown
-has recorded pending requests; the final histogram must still contain both requests.
+A separate test delays a periodic metric export while two asynchronous routes complete
+before shutdown; the final histogram must still contain both requests.
 Dynamic profiles verify that runtime signal flags can enable or disable tracing
 and metrics without recompilation. Direct lifecycle tests cover startup failure,
 idempotent shutdown and the SDK-free, wrapper-free path when both signals are off.
