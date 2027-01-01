@@ -9,6 +9,20 @@ Feat Cloud generates observability wiring at compile time through an optional St
 
 **Version requirement:** This capability is currently master-only, not part of the published 2.5.0 release. First build the framework from the same master checkout using the first Maven command in section 2; do not mix it with artifacts of the same version from Maven Central.
 
+## Why is native observability lightweight?
+
+Feat's [AOT compilation](/feat/en/cloud/runtime/) already knows the routes and handlers for each Controller. Observability therefore needs no Java agent, runtime annotation scanning or bytecode rewriting; generated route registration code only needs to decide whether to decorate the handler.
+
+| Scenario | Actual execution path |
+|---|---|
+| Disabled at compile time | Register the original handler directly, with no generated OTLP bean or instrumentation code; regular Cloud applications need no OpenTelemetry dependency |
+| Enabled at compile time, both signals disabled at startup | Keep the optional Starter and bean, but initialize no SDK and decorate no routes |
+| At least one signal enabled | Decorate each supported handler once at route registration and record the selected signals at route start and completion |
+
+When enabled, the observation point is **HTTP route → OTLP decorator → existing handler (Controller)**. Using the known route template and framework completion signal, the decorator handles synchronous and asynchronous responses uniformly. It reuses the application's AsyncResponse and only proxies the framework's route completion Future to finish observation before the request context is recycled. The SDK is managed through Cloud's existing bean lifecycle.
+
+Lightweight does not mean free when enabled. Signal recording, completion callbacks and SDK export consume resources; when disabled, no OTLP observation logic runs on the request path. Use the [reproducible performance comparison](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud#reproducible-performance-comparison) to compare overhead across enablement states and sampling rates.
+
 ## 1. Enable an existing application
 
 Keep both Cloud dependencies from the [Cloud quick start](/feat/en/cloud/) POM and add the matching Starter (required on both compile and runtime classpaths, not provided):

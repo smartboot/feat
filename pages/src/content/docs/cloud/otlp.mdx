@@ -9,6 +9,20 @@ Feat Cloud 通过可选 Starter 在编译期生成观测装配，无需 Java Age
 
 **版本要求：** 当前能力仅在 master 开发分支提供，已发布的 2.5.0 不包含它。按第 2 节的第一条 Maven 命令先从同一份 master 源码构建框架，不要混用 Maven Central 中的同版本制品。
 
+## 为什么它是轻量的原生观测？
+
+Feat 的 [AOT 编译](/feat/cloud/runtime/) 已经知道 Controller 对应的路由及处理器，因此接入观测不需要 Java Agent、运行时注解扫描或字节码改写，只需要在生成的路由注册代码中选择是否装饰处理器。
+
+| 场景 | 实际运行路径 |
+|---|---|
+| 编译期关闭 | 直接注册原始 Handler，不生成 OTLP Bean 或观测代码；普通 Cloud 应用也无需引入 OpenTelemetry 依赖 |
+| 编译期启用，两种信号均在启动时关闭 | 保留可选 Starter 和 Bean，但不初始化 SDK，不装饰路由 |
+| 至少启用一种信号 | 每条受支持路由注册时装饰一次 Handler，在路由开始与完成时记录所选信号 |
+
+启用时，观测的位置是 **HTTP 路由 → OTLP 装饰器 → 原有 Handler（Controller）**。装饰器利用已知的路由模板及框架完成信号统一处理同步、异步响应；复用业务返回的 AsyncResponse，仅代理框架的路由完成 Future，在请求上下文回收前结束观测。SDK 则由 Cloud 原有的 Bean 生命周期管理。
+
+轻量不等于启用后没有成本。信号记录、完成回调与 SDK 导出仍会消耗资源；未启用时则不在请求路径中执行 OTLP 观测逻辑。可通过[可复现性能对照](https://github.com/smartboot/feat/tree/master/demo/otlp-cloud#reproducible-performance-comparison)比较不同启用状态及采样率下的开销。
+
 ## 1. 接入现有应用
 
 在 [Cloud 快速开始](/feat/cloud/) 的 POM 中保留原有两个 Cloud 依赖，再添加同版本 Starter（编译及运行时均需可用，不设为 provided）：
