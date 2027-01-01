@@ -1,4 +1,4 @@
-name: OTLP production validation (temporary)
+name: OTLP queue capacity validation (temporary)
 on:
   push:
     branches:
@@ -12,19 +12,15 @@ permissions:
 jobs:
   validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: load-sync
-            args: --suite load
-          - name: load-async
-            args: --suite load --async
-          - name: soak-async
-            args: --suite soak --async --soak-seconds 1800
-          - name: collector-fault-async
-            args: --suite fault --async --fault-seconds 120
+          - name: queue-short-sync
+            args: --suite load --seconds 5
+          - name: queue-sustained-sync
+            args: --suite load --seconds 60
     steps:
       - uses: actions/checkout@v6
         with:
@@ -55,6 +51,26 @@ jobs:
         env:
           TESTED_COMMIT: 8bfda0c2589e9ddb5f67e763535baa720f36278f
         run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("demo/otlp-cloud/benchmark/production.py")
+          s = p.read_text()
+          def change(old, new):
+              global s
+              assert s.count(old) == 1, old
+              s = s.replace(old, new)
+          change('CASES = ("no-starter", "disabled", "enabled-export", "enabled-export-10pct")',
+                 'CASES = ("enabled-export-16384", "enabled-export-65536", "enabled-export-131072")')
+          change('"-Dotel.bsp.max.queue.size=65536",', 'f"-Dotel.bsp.max.queue.size={case.rsplit(chr(45), 1)[-1]}",')
+          change('for n in (64, 256):', 'for n in (256,):')
+          change('trace_queue=65536,', 'trace_queue="16384/65536/131072 (case suffix)",')
+          change('    if collector.proc:\n        time.sleep(2)\n    metric_after = collector.snapshot()',
+                 '    if collector.proc:\n        time.sleep(2)\n    metric_2s = collector.snapshot()\n    if collector.proc:\n        time.sleep(8)\n    metric_after = collector.snapshot()')
+          change('telemetry=telemetry)', 'telemetry=telemetry, telemetry_at_2s=delta(metric_before, metric_2s) if metric_before is not None else None, queue_capacity=int(case.rsplit(chr(45), 1)[-1]))')
+          change('        raise RuntimeError("application exited during warmup")\n    time.sleep(2)', '        raise RuntimeError("application exited during warmup")\n    time.sleep(10)')
+          p.write_text(s)
+          compile(s, str(p), "exec")
+          PY
           python3 -u demo/otlp-cloud/benchmark/production.py \
             --out "$RUNNER_TEMP/otlp-result" --collector "$RUNNER_TEMP/otelcol" \
             ${{ matrix.args }}
