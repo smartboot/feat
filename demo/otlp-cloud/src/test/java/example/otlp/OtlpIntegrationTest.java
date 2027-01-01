@@ -151,7 +151,6 @@ public class OtlpIntegrationTest {
             assertEquals(5L, histogramCount("/orders/{id}", "200"));
             assertEquals(1L, histogramCount("/orders/error", "500"));
             assertEquals(1L, histogramCount("/orders/async-error", "500"));
-            assertEquals(2L, histogramCount("/orders/async/{id}", "200"));
             for (String[] expected : new String[][]{{"created", "201"}, {"missing-status", "404"}}) {
                 Span statusSpan = spans.stream()
                         .filter(s -> ("/orders/async/" + expected[0]).equals(attribute(s, "url.path")))
@@ -160,6 +159,7 @@ public class OtlpIntegrationTest {
                 assertEquals(Status.StatusCode.STATUS_CODE_UNSET, statusSpan.getStatus().getCode());
                 assertEquals(1L, histogramCount("/orders/async/{id}", expected[1]));
             }
+            assertEquals(2L, histogramCount("/orders/async/{id}", "200"));
             assertEquals(1L, histogramCount("/orders/missing", "404"));
             assertEquals(0L, latestActiveRequests());
             assertTrue("service name exported", traces.stream().flatMap(t -> t.getResourceSpansList().stream())
@@ -613,7 +613,7 @@ public class OtlpIntegrationTest {
                 assertFalse(code.contains("tech.smartboot.feat.otlp.OtlpRuntime"));
             }
             if (name.equals("FeatApplication.java") || name.equals("OrdersControllerCloudService.java")) {
-                assertFalse(code.contains("tech.smartboot.feat.otlp.OtlpRuntime"));
+                assertTrue("default profile now enables OTLP: " + name, code.contains("tech.smartboot.feat.otlp.OtlpRuntime"));
             }
         }
         assertTrue("enabled profile did not generate OTLP wiring", prod);
