@@ -7,40 +7,15 @@ sidebar:
 
 import OtlpFlow from '../../../components/OtlpFlow.astro';
 
-无需修改 Controller，即可追踪单次 HTTP 请求、定位慢接口和统计错误。Feat Cloud 通过可选 Starter 接入 OpenTelemetry。
+无需修改 Controller，即可追踪 HTTP 请求、统计错误和定位慢接口。Feat Cloud 通过可选 Starter 接入 OpenTelemetry，使用 OTLP 标准协议导出链路和指标。
 
 <OtlpFlow />
 
-OpenTelemetry SDK 通过 OTLP（标准遥测传输协议）将链路和指标发送至 Collector，再转发到观测后端。
+**版本说明：** 仅 [master](https://github.com/smartboot/feat/tree/master) 支持，尚未随 2.5.0 正式发布。提前体验请在 Feat 源码根目录执行 `mvn clean install -DskipTests`，业务项目统一使用这次构建的本地制品（当前版本 2.5.0），勿混用正式版制品。
 
-## 为什么轻量？
+## 1. 添加依赖
 
-[AOT 编译](/feat/cloud/runtime/) 在启动前就已知道路由，接入观测无需 Java Agent、运行时注解扫描或字节码改写。
-
-- **编译期关闭：** 不生成 OTLP 代码；不引入 OTLP Starter 时，无需 OpenTelemetry 依赖。
-- **启动时关闭全部信号：** 不初始化 SDK，不装饰业务处理器。
-- **启用观测：** 每个受支持路由注册时装饰一次，采集和导出仍有开销。
-
-## 接入 OTLP
-
-**版本要求：** 目前仅 [master 分支](https://github.com/smartboot/feat/tree/master) 支持，2.5.0 正式版尚未包含。
-
-<details>
-<summary>安装 master 本地制品（首次接入必做）</summary>
-
-从 Feat 框架源码根目录执行：
-
-```bash
-mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
-```
-
-应用使用源码 POM 中一致的版本（当前为 2.5.0），不混用 Maven Central 同版本制品。
-
-</details>
-
-### 1. 添加依赖
-
-在自己的 [Cloud 应用](/feat/cloud/) 中保留原有依赖，新增同版本 Starter（不要设为 provided）：
+已有 [Cloud 应用](/feat/cloud/) 保留原有依赖，增加同版本 Starter（编译和运行时均需要）：
 
 ```xml
 <dependency>
@@ -50,11 +25,11 @@ mvn -pl feat-cloud-starter,feat-otlp-starter -am install -DskipTests
 </dependency>
 ```
 
-### 2. 启用观测
+## 2. 启用观测
 
-在应用的 `src/main/resources/` 中创建或合并配置：
+在 `src/main/resources/feat.yml` 中增加：
 
-```yaml title="feat-prod.yml"
+```yaml title="feat.yml"
 feat:
   observability:
     otlp:
@@ -63,16 +38,63 @@ feat:
       metrics: true
 ```
 
-修改后需重新编译（`mvn clean compile`）。
+- `enabled` 默认 false，编译时决定是否生成观测代码。
+- 启用后 `traces` 默认 true，`metrics` 默认 false；至少一个信号不能是字面值 false。两者支持 `${probe.traces:false}` 这类[运行时占位符](/feat/cloud/options/)，可在启动时切换（系统属性 > 环境变量 > 默认值）。
+- `logs` 暂不支持。修改 YAML 后重新编译；按环境启用可使用 [Profile](/feat/cloud/options/)。
 
-### 3. 启动与验证
+## 3. 启动与验证
 
-先准备一个接收 OTLP HTTP 的 Collector（以下假设端口为 4318）。
+已有 OTLP HTTP 接收端可直接使用，没有则先[启动本地 Collector](#本地-collector可选)。
 
-<details>
-<summary>没有 Collector？用 Docker 本地验证</summary>
+在应用根目录配置服务名与接收地址，再用原来的方式启动（下面是 Cloud 快速开始的 Maven 启动命令）。Feat 默认使用 HTTP/protobuf。
 
-保存以下文件为 `otel-collector.yaml`，在所在目录启动 Collector（仅用于本地调试，直接将观测数据输出到终端，不需要额外的观测平台）。
+```bash
+export OTEL_SERVICE_NAME=hello-cloud
+export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
+mvn clean compile exec:exec
+```
+
+另开终端访问业务接口，例如快速开始中的 `/hello`：
+
+```bash
+curl -fsS http://localhost:8080/hello
+```
+
+返回 `hello Feat Cloud` 后，在 Collector 调试输出或观测平台中查找服务 `hello-cloud`（指标可能需等待约一分钟）。
+
+- **Trace：** 服务端 Span `GET /hello`、HTTP 200、Trace Context。
+- **`http.server.request.duration`：** 请求量、错误与处理耗时（秒级直方图，按路由模板等聚合）。
+- **`http.server.active_requests`：** 按方法和 scheme 统计未完成路由处理数（非连接数，开发阶段约定）。
+
+若未看到 Span，可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 后重启应用。
+
+## 为什么轻量？
+
+[AOT 编译](/feat/cloud/runtime/) 已知路由，无需 Java Agent、运行时注解扫描或字节码改写。
+
+- **编译期关闭：** 不生成 OTLP 代码；不引入 Starter 时，普通 Cloud 无需 OpenTelemetry 依赖。
+- **启动时关闭全部信号：** 不初始化 SDK，不装饰业务处理器。
+- **启用观测：** 路由注册时装饰一次，复用已有 AsyncResponse，代理完成 Future，在上下文回收前结束观测。仍有采集与导出开销。
+
+## 使用限制
+
+- **覆盖范围：** 支持有限响应的 HTTP/1.x 注解路由（含异步）；不支持 RouterHandler 工厂、MCP、HTTP Client、HTTP/2、SSE、WebSocket。
+- **耗时：** 含异步序列化，不含网络 flush、请求解析及路由前拒绝。
+- **异步：** 断连或关停不自动结束未完成的业务 Future；自行创建的异步任务需显式传播 OTel Context，跨线程序列化不会自动安装它。
+- **隐私：** Span 含实际 URL 路径；指标不含原始路径、查询字符串或用户 ID。默认不采集查询参数、请求头和正文，勿在路径放密钥。
+- **隔离性：** 导出失败不影响 HTTP 响应，链路采样不影响指标。
+
+## 手工埋点
+
+按名称注入 `otlpRuntime` Bean（`tech.smartboot.feat.otlp.OtlpRuntime`），从 `@PostConstruct` 起调用 `getTracer("orders")` 或 `getMeter("orders")`。
+
+关闭的信号返回空操作 API；SDK 由 Bean 生命周期管理，销毁回调后尽力刷新并关闭。编译期关闭的 Profile 不注册此 Bean，不应强制注入。
+
+## 本地 Collector（可选）
+
+没有接收端时，可使用 Docker 启动 Collector，直接在终端查看观测数据。
+
+保存为 `otel-collector.yaml`，在所在目录执行以下 Docker 命令：
 
 ```yaml title="otel-collector.yaml"
 receivers:
@@ -99,64 +121,4 @@ docker run --rm -p 127.0.0.1:4318:4318 \
   otel/opentelemetry-collector:0.167.0
 ```
 
-参考 [OpenTelemetry 官方 Docker 指南](https://opentelemetry.io/docs/collector/install/docker/)。
-
-</details>
-
-在应用根目录配置并启动（使用 Cloud 快速开始的 Maven 启动方式）：
-
-```bash
-export OTEL_SERVICE_NAME=hello-cloud
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-export OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf
-FEAT_PROFILES_ACTIVE=prod mvn clean compile exec:exec
-```
-
-已有应用也可按原方式启动，选择 prod（JVM 参数 `-Dfeat.profiles.active=prod`）。另开终端请求业务接口（以快速开始的 `/hello` 为例）：
-
-```bash
-curl -fsS http://localhost:8080/hello
-```
-
-预期返回 `hello Feat Cloud`。随后在 Collector 调试输出或观测后端按服务名 `hello-cloud` 查找：
-
-- **Trace：** 服务端 Span `GET /hello`，HTTP 状态 200。
-- **Metrics：** `http.server.request.duration`（请求耗时）和 `http.server.active_requests`（正在处理的请求数）。指标可能需等待约一分钟导出。
-
-本地没有 Span 时，可临时设置 `OTEL_TRACES_SAMPLER=parentbased_always_on` 并重启。
-
-## 进阶与使用边界
-
-当前支持有限响应的 HTTP/1.x 注解路由（含异步响应），不支持日志导出。
-
-<details>
-<summary>配置、指标含义与实现细节</summary>
-
-| 信号 | 内容 |
-|---|---|
-| Traces | 服务端 Span、路由、HTTP 状态、Trace Context |
-| `http.server.request.duration` | 秒级直方图：请求量、错误与延迟，按路由模板等聚合 |
-| `http.server.active_requests` | 按方法和 scheme 统计未完成路由处理数（开发阶段约定），非连接数 |
-
-配置前缀：`feat.observability.otlp`。
-
-| 键 | 默认值 | 说明 |
-|---|---|---|
-| enabled | false | 编译期布尔值 |
-| traces | true（启用后） | 布尔值或启动时占位符 |
-| metrics | false | 布尔值或启动时占位符 |
-| logs | false | 暂不支持 |
-
-信号可用 `${probe.traces:false}`、`${probe.metrics:true}` 等[占位符](/feat/cloud/options/)在启动时解析（系统属性 > 环境变量 > 默认值）。编译期启用时，至少一个信号不能是字面值 false。
-
-- 覆盖有限响应的 HTTP/1.x 注解路由（含 AsyncResponse）；耗时含异步序列化，不含网络 flush、请求解析及路由前拒绝。不覆盖 RouterHandler 工厂、MCP、HTTP Client、HTTP/2、SSE、WebSocket。
-- 未完成的业务 Future 不因断连或关停自动结束；自行创建的异步任务需显式传播 OTel Context，跨线程序列化不会自动安装它。
-- Span 含实际 URL 路径，指标不含原始路径、查询字符串或用户 ID；默认不采集查询参数、请求头或正文。勿在路径放密钥。导出失败不改变 HTTP 响应，链路采样不影响指标。
-
-**手工埋点（可选）**
-
-开启的 Profile 注册 `otlpRuntime` Bean（`tech.smartboot.feat.otlp.OtlpRuntime`），可注入并从 `@PostConstruct` 起调用 `getTracer("orders")`、`getMeter("orders")`。关闭的信号返回空操作 API；销毁回调结束后尽力刷新并关闭 SDK。编译期关闭的 Profile 无此 Bean，不应强制注入。
-
-装饰器复用业务 AsyncResponse，只代理路由完成 Future，在请求上下文回收前结束观测；SDK 由原有 Bean 生命周期管理。
-
-</details>
+该配置仅用于本地调试，参考 [OpenTelemetry Collector 文档](https://opentelemetry.io/docs/collector/install/docker/)。
