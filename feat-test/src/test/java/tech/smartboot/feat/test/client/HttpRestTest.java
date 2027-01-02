@@ -16,7 +16,8 @@ import org.junit.Assert;
 import org.junit.Before;
 import org.junit.Test;
 import io.github.smartboot.socket.extension.plugins.SslPlugin;
-import io.github.smartboot.socket.extension.ssl.factory.AutoServerSSLContextFactory;
+import io.github.smartboot.socket.extension.ssl.factory.ServerSSLContextFactory;
+import io.github.smartboot.socket.extension.ssl.ClientAuth;
 import tech.smartboot.feat.core.client.HttpClient;
 import tech.smartboot.feat.core.client.HttpResponse;
 import tech.smartboot.feat.core.common.HeaderName;
@@ -57,7 +58,8 @@ public class HttpRestTest {
         httpServer.httpHandler(routeHandler).listen(8080);
 
         httpsServer = new HttpServer().httpHandler(routeHandler);
-        httpsServer.options().addPlugin(new SslPlugin<>(new AutoServerSSLContextFactory())).debug(true);
+        httpsServer.options().addPlugin(new SslPlugin<>(new ServerSSLContextFactory(HttpRestTest.class.getClassLoader().getResourceAsStream(
+                "server.keystore"), "123456", "123456"), ClientAuth.NONE)).debug(true);
         httpsServer.listen(8081);
     }
 
