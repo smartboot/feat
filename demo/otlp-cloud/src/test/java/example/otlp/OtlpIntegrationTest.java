@@ -2,6 +2,11 @@ package example.otlp;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.google.protobuf.ByteString;
+import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
+import io.opentelemetry.sdk.common.CompletableResultCode;
+import io.opentelemetry.sdk.trace.ReadableSpan;
+import io.opentelemetry.sdk.trace.SdkTracerProvider;
+import io.opentelemetry.sdk.trace.data.SpanData;
 import io.opentelemetry.proto.collector.metrics.v1.ExportMetricsServiceRequest;
 import io.opentelemetry.proto.collector.trace.v1.ExportTraceServiceRequest;
 import io.opentelemetry.proto.common.v1.KeyValue;
@@ -52,6 +57,62 @@ public class OtlpIntegrationTest {
     private final ConcurrentLinkedQueue<ExportTraceServiceRequest> traces = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<ExportMetricsServiceRequest> metrics = new ConcurrentLinkedQueue<>();
     private final ConcurrentLinkedQueue<Throwable> errors = new ConcurrentLinkedQueue<>();
+
+    @Test
+    public void senderCompressionTimeoutAndRecovery() throws Exception {
+        CountDownLatch delayed = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
+        java.util.concurrent.atomic.AtomicInteger attempts = new java.util.concurrent.atomic.AtomicInteger();
+        ExecutorService receiver = Executors.newCachedThreadPool();
+        com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
+        collector.setExecutor(receiver);
+        collector.createContext("/v1/traces", exchange -> {
+            int attempt = attempts.incrementAndGet();
+            try {
+                assertEquals("gzip", exchange.getRequestHeaders().getFirst("Content-Encoding"));
+                assertEquals("test", exchange.getRequestHeaders().getFirst("X-Feat-Test"));
+                try (GZIPInputStream gzip = new GZIPInputStream(exchange.getRequestBody())) {
+                    traces.add(ExportTraceServiceRequest.parseFrom(read(gzip)));
+                }
+                if (attempt == 2) {
+                    delayed.countDown();
+                    release.await(10, TimeUnit.SECONDS);
+                    return;
+                }
+                exchange.sendResponseHeaders(200, -1);
+            } catch (Throwable error) {
+                errors.add(error);
+            } finally {
+                exchange.close();
+            }
+        });
+        collector.start();
+        try (SdkTracerProvider provider = SdkTracerProvider.builder().build();
+             OtlpHttpSpanExporter exporter = OtlpHttpSpanExporter.builder()
+                     .setEndpoint("http://127.0.0.1:" + collector.getAddress().getPort() + "/v1/traces")
+                     .setCompression("gzip").setRetryPolicy(null)
+                     .setTimeout(1, TimeUnit.SECONDS).addHeader("X-Feat-Test", "test").build()) {
+            io.opentelemetry.api.trace.Span span = provider.get("sender-test").spanBuilder("sender-test").startSpan();
+            span.end();
+            List<SpanData> batch = java.util.Collections.singletonList(((ReadableSpan) span).toSpanData());
+            assertTrue(exporter.export(batch).join(5, TimeUnit.SECONDS).isSuccess());
+            CompletableResultCode result = exporter.export(batch);
+            assertTrue("receiver never received delayed request", delayed.await(5, TimeUnit.SECONDS));
+            result.join(5, TimeUnit.SECONDS);
+            assertTrue("timed out export did not complete", result.isDone());
+            assertFalse("timed out export succeeded", result.isSuccess());
+            release.countDown();
+            assertTrue("export did not recover", exporter.export(batch).join(5, TimeUnit.SECONDS).isSuccess());
+            assertEquals(3, attempts.get());
+            assertEquals(3, spans().size());
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            release.countDown();
+            collector.stop(0);
+            receiver.shutdownNow();
+        }
+    }
 
     @Test
     public void compiledProfilesAndOtlpWireProtocol() throws Exception {

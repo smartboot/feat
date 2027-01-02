@@ -62,4 +62,16 @@
             </plugin>
         </plugins>
     </build>
+    <profiles>
+        <profile>
+            <id>feat-sender</id>
+            <build>
+                <testResources>
+                    <testResource>
+                        <directory>src/test/feat-sender</directory>
+                    </testResource>
+                </testResources>
+            </build>
+        </profile>
+    </profiles>
 </project>

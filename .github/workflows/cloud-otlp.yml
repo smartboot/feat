@@ -57,6 +57,11 @@ jobs:
           ! grep -q 'io.opentelemetry:' feat-cloud-starter/target/otel-deps.txt
       - name: Test generated profiles and OTLP protobuf
         run: mvn -B -f demo/otlp-cloud/pom.xml clean test
+      - name: Test Feat Sender with official SDK and exporter
+        run: |
+          mvn -B -f demo/otlp-cloud/pom.xml clean test -Pfeat-sender \
+            -Dio.opentelemetry.exporter.internal.http.HttpSenderProvider=tech.smartboot.feat.otlp.FeatHttpSenderProvider \
+            -Dotel.java.exporter.otlp.retry.disabled=true
       - name: Verify optional Starter compile contract
         run: bash demo/otlp-cloud/check-optional.sh
       - name: Verify generated OTLP Bean lifecycle

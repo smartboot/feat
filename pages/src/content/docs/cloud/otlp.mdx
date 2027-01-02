@@ -86,6 +86,23 @@ curl -fsS http://localhost:8080/hello
 - **隐私：** 链路记录包含真实 URL 路径，不要在路径放密钥。指标不包含原始 URL 路径、查询字符串或用户 ID；默认不采集查询参数、请求头和正文。
 - **独立性：** 导出数据失败不影响 HTTP 响应，只采样部分链路也不影响指标统计。
 
+## Feat Sender（实验性，可选）
+
+默认仍使用官方 Sender。若要验证 Starter 内的 Feat HTTP Sender，在应用的 `src/main/resources/META-INF/services/io.opentelemetry.exporter.internal.http.HttpSenderProvider` 文件中添加一行：
+
+```text
+tech.smartboot.feat.otlp.FeatHttpSenderProvider
+```
+
+在应用 JVM 启动参数中指定：
+
+```text
+-Dio.opentelemetry.exporter.internal.http.HttpSenderProvider=tech.smartboot.feat.otlp.FeatHttpSenderProvider
+-Dotel.java.exporter.otlp.retry.disabled=true
+```
+
+仅支持明文 HTTP/protobuf（含 SDK gzip 压缩），暂不支持 TLS、代理、重试和自定义执行器；仍使用官方 SDK 和 Exporter。连接获取和请求体写入可能阻塞，响应处理为异步。暂不建议生产使用。
+
 ## 自定义观测（可选）
 
 需要记录业务指标或自定义链路时，按名称注入 `otlpRuntime`（类型为 `tech.smartboot.feat.otlp.OtlpRuntime`），在 `@PostConstruct` 及之后使用 `getTracer("orders")`、`getMeter("orders")`。

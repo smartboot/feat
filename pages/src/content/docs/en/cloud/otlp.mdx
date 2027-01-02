@@ -86,6 +86,23 @@ Allow about a minute for metrics to appear. If no traces appear during local ver
 - **Privacy:** Traces include actual URL paths; keep secrets out of paths. Metrics omit raw paths, query strings and user IDs. Query parameters, headers and bodies are not collected by default.
 - **Independence:** Export failure does not affect HTTP responses, and sampling only some traces does not affect metric collection.
 
+## Feat Sender (experimental, optional)
+
+The official sender remains the default. To evaluate the Feat HTTP Sender in the Starter, add the following line to your application's `src/main/resources/META-INF/services/io.opentelemetry.exporter.internal.http.HttpSenderProvider` file:
+
+```text
+tech.smartboot.feat.otlp.FeatHttpSenderProvider
+```
+
+Pass these options to your application JVM:
+
+```text
+-Dio.opentelemetry.exporter.internal.http.HttpSenderProvider=tech.smartboot.feat.otlp.FeatHttpSenderProvider
+-Dotel.java.exporter.otlp.retry.disabled=true
+```
+
+Only cleartext HTTP/protobuf (including SDK gzip compression) is supported. TLS, proxying, retries and custom executors are not supported yet. The official SDK and exporter remain in use. Connection acquisition and request body writes may block; response processing is asynchronous. Not recommended for production yet.
+
 ## Custom instrumentation (optional)
 
 To record business metrics or custom traces, inject `otlpRuntime` by name (type `tech.smartboot.feat.otlp.OtlpRuntime`) and use `getTracer("orders")` and `getMeter("orders")` from `@PostConstruct` onward.
