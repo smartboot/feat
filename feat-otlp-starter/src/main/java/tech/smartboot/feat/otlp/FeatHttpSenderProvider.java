@@ -1,5 +1,6 @@
 package tech.smartboot.feat.otlp;
 
+import io.opentelemetry.exporter.internal.compression.Compressor;
 import io.opentelemetry.exporter.internal.http.HttpSender;
 import io.opentelemetry.exporter.internal.http.HttpSenderConfig;
 import io.opentelemetry.exporter.internal.http.HttpSenderProvider;
@@ -43,6 +44,7 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                 .requestTimeout(config.getTimeoutNanos() == Long.MAX_VALUE ? 0 :
                         (int) Math.min(Integer.MAX_VALUE, Math.max(1, TimeUnit.NANOSECONDS.toMillis(config.getTimeoutNanos()))))
                 .idleTimeout(30000).maxConnections(2));
+        Compressor compressor = config.getCompressor();
         return new HttpSender() {
             @Override
             public void send(Marshaler marshaler, int contentLength, Consumer<Response> onResponse,
@@ -50,12 +52,8 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                 HttpPost post = null;
                 try {
                     ByteArrayOutputStream payload = new ByteArrayOutputStream(Math.max(32, contentLength));
-                    if (config.getCompressor() == null) {
-                        marshaler.writeBinaryTo(payload);
-                    } else {
-                        try (OutputStream compressed = config.getCompressor().compress(payload)) {
-                            marshaler.writeBinaryTo(compressed);
-                        }
+                    try (OutputStream out = compressor == null ? payload : compressor.compress(payload)) {
+                        marshaler.writeBinaryTo(out);
                     }
                     Map<String, List<String>> headers = config.getHeadersSupplier().get();
                     post = client.post();
@@ -63,24 +61,25 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         if (headers != null) {
                             headers.forEach((name, values) -> values.forEach(value -> h.add(name, value)));
                         }
-                        if (config.getCompressor() != null) {
-                            h.set("Content-Encoding", config.getCompressor().getEncoding());
+                        if (compressor != null) {
+                            h.set("Content-Encoding", compressor.getEncoding());
                         }
                         h.setContentType(config.getContentType()).setContentLength(payload.size()).keepalive(true);
                     });
                     BytesStream body = new BytesStream(1024 * 1024);
-                    post.onResponseBody(body);
-                    post.body().write(payload.toByteArray());
-                    post.onFailure(onError).onSuccess(response -> {
-                        final int status = response.statusCode();
-                        final String message = response.getReasonPhrase();
-                        final byte[] responseBytes = body.body();
-                        onResponse.accept(new Response() {
-                            public int statusCode() { return status; }
-                            public String statusMessage() { return message; }
-                            public byte[] responseBody() { return responseBytes; }
-                        });
-                    }).submit();
+                    post.onResponseBody(body)
+                            .body(b -> b.write(payload.toByteArray()))
+                            .onFailure(onError)
+                            .onSuccess(response -> {
+                                final int status = response.statusCode();
+                                final String message = response.getReasonPhrase();
+                                final byte[] responseBytes = body.body();
+                                onResponse.accept(new Response() {
+                                    public int statusCode() { return status; }
+                                    public String statusMessage() { return message; }
+                                    public byte[] responseBody() { return responseBytes; }
+                                });
+                            }).submit();
                 } catch (Exception error) {
                     if (post != null) {
                         try {
@@ -88,9 +87,6 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         } catch (RuntimeException closeError) {
                             error.addSuppressed(closeError);
                         }
-                    }
-                    if (error instanceof InterruptedException) {
-                        Thread.currentThread().interrupt();
                     }
                     onError.accept(error);
                 }
