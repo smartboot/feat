@@ -42,6 +42,29 @@ jobs:
           /usr/bin/python3 -u verify.py --classpath "target/classes:$(cat target/cp.txt)" --out "$RUNNER_TEMP/h2c-result"
       - name: Existing HTTP/1.1 regression tests
         run: mvn -B -pl feat-test -am test -Dtest=HttpRestTest,HttpPostTest,HttpGzipTest,HttpReconnectTest,HttpClientMidCloseTest,HttpClientUrlTest -Dsurefire.failIfNoSpecifiedTests=false
+      - name: Checkout unchanged baseline for close-race comparison
+        if: always()
+        uses: actions/checkout@v6
+        with:
+          ref: 7be563b7c6d3b656bef00c227460420620f2f92b
+          path: baseline
+          persist-credentials: false
+      - name: Compare existing mid-close test repeatedly (baseline and experimental)
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/h2c-result"
+          for target in baseline .; do
+            for round in 1 2 3 4 5; do
+              label=experimental
+              if [ "$target" = baseline ]; then label=baseline; fi
+              log="$RUNNER_TEMP/h2c-result/close-${label}-${round}.log"
+              rc=0
+              (cd "$target" && mvn -B -pl feat-test -am test -Dtest=HttpClientMidCloseTest -Dsurefire.failIfNoSpecifiedTests=false) > "$log" 2>&1 || rc=$?
+              echo "CLOSE_COMPARE side=$label round=$round exit=$rc"
+              grep -E 'Tests run:|HttpClientMidCloseTest.tearDown|BUILD (SUCCESS|FAILURE)' "$log" | tail -8 || true
+            done
+          done
       - name: Preserve validation results
         if: always()
         uses: actions/upload-artifact@v4
