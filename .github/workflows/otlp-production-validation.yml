@@ -1,0 +1,77 @@
+name: OTLP HTTP 4096 production retest (temporary)
+on:
+  push:
+    branches:
+      - test/otlp-production-validation
+    paths:
+      - '.github/workflows/otlp-production-validation.yml'
+      - 'demo/otlp-cloud/benchmark/production_4096.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: load-sync
+            args: --suite load
+          - name: load-async
+            args: --suite load --async
+          - name: soak-sync
+            args: --suite soak --soak-seconds 1800
+          - name: soak-async
+            args: --suite soak --async --soak-seconds 1800
+          - name: collector-fault-sync
+            args: --suite fault --fault-seconds 120
+          - name: collector-fault-async
+            args: --suite fault --async --fault-seconds 120
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install wrk and extract real Collector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wrk
+          docker pull otel/opentelemetry-collector:0.123.0
+          image=otel/opentelemetry-collector:0.123.0
+          binary=$(docker image inspect --format '{{index .Config.Entrypoint 0}}' "$image")
+          cid=$(docker create "$image")
+          docker cp "$cid:$binary" "$RUNNER_TEMP/otelcol"
+          docker rm "$cid"
+          chmod +x "$RUNNER_TEMP/otelcol"
+          "$RUNNER_TEMP/otelcol" --version
+          uname -a
+          lscpu
+          free -m
+      - name: Build unchanged framework from pinned master
+        run: mvn -B -pl feat-cloud-starter,feat-otlp-starter -am clean install -DskipTests
+      - name: Execute production-like validation
+        env:
+          TESTED_COMMIT: 8bfda0c2589e9ddb5f67e763535baa720f36278f
+        run: |
+          python3 -u demo/otlp-cloud/benchmark/production_4096.py \
+            --out "$RUNNER_TEMP/otlp-result" --collector "$RUNNER_TEMP/otelcol" \
+            ${{ matrix.args }}
+      - name: Preserve measurements and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: otlp-${{ matrix.name }}
+          path: |
+            ${{ runner.temp }}/otlp-result/results.jsonl
+            ${{ runner.temp }}/otlp-result/*.csv
+            ${{ runner.temp }}/otlp-result/*.log
+            ${{ runner.temp }}/otlp-result/collector.yml
+            ${{ runner.temp }}/otlp-result/*/build.log
+          if-no-files-found: warn
+          retention-days: 14

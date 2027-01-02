@@ -1,0 +1,65 @@
+name: OTLP HTTP Sender comparison (temporary)
+on:
+  push:
+    branches:
+      - test/otlp-production-validation
+    paths:
+      - '.github/workflows/otlp-sender-comparison.yml'
+      - 'demo/otlp-cloud/benchmark/sender_benchmark.py'
+      - 'demo/otlp-cloud/benchmark/FeatHttpSenderProvider.java'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comparison:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [load, fault]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install wrk and real Collector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wrk
+          image=otel/opentelemetry-collector:0.123.0
+          docker pull "$image"
+          binary=$(docker image inspect --format '{{index .Config.Entrypoint 0}}' "$image")
+          cid=$(docker create "$image")
+          docker cp "$cid:$binary" "$RUNNER_TEMP/otelcol"
+          docker rm "$cid"
+          chmod +x "$RUNNER_TEMP/otelcol"
+          "$RUNNER_TEMP/otelcol" --version
+          lscpu
+          free -m
+      - name: Build unchanged framework
+        run: mvn -B -pl feat-cloud-starter,feat-otlp-starter -am clean install -DskipTests
+      - name: Compare three sender implementations on same runner
+        run: |
+          python3 -u demo/otlp-cloud/benchmark/sender_benchmark.py \
+            --out "$RUNNER_TEMP/sender-result" --collector "$RUNNER_TEMP/otelcol" \
+            --suite ${{ matrix.suite }}
+      - name: Preserve dependency inventory, measurements and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: otlp-sender-${{ matrix.suite }}
+          path: |
+            ${{ runner.temp }}/sender-result/results.jsonl
+            ${{ runner.temp }}/sender-result/*.csv
+            ${{ runner.temp }}/sender-result/*.log
+            ${{ runner.temp }}/sender-result/collector.yml
+            ${{ runner.temp }}/sender-result/*/build.log
+            ${{ runner.temp }}/sender-result/*/pom.xml
+            ${{ runner.temp }}/sender-result/*/target/tree.txt
+          if-no-files-found: warn
+          retention-days: 14
