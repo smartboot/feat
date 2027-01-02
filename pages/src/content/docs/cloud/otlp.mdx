@@ -101,7 +101,7 @@ tech.smartboot.feat.otlp.FeatHttpSenderProvider
 -Dotel.java.exporter.otlp.retry.disabled=true
 ```
 
-仅支持明文 HTTP/protobuf（含 SDK gzip 压缩），暂不支持 TLS、代理、重试和自定义执行器；仍使用官方 SDK 和 Exporter。连接获取和请求体写入可能阻塞，响应处理为异步。暂不建议生产使用。
+仅支持明文 HTTP/protobuf（含 SDK gzip 压缩），暂不支持 TLS、代理、重试和自定义执行器；仍使用官方 SDK 和 Exporter。连接获取和请求体写入可能阻塞，响应处理为异步。同一类加载器内的 Sender 共用一个 I/O 线程组，最后一个 Sender 关闭时释放。暂不建议生产使用。
 
 ## 自定义观测（可选）
 

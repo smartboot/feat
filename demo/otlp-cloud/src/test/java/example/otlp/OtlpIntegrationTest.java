@@ -3,6 +3,7 @@ package example.otlp;
 import com.sun.net.httpserver.HttpExchange;
 import com.google.protobuf.ByteString;
 import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporter;
+import io.opentelemetry.exporter.otlp.http.trace.OtlpHttpSpanExporterBuilder;
 import io.opentelemetry.sdk.common.CompletableResultCode;
 import io.opentelemetry.sdk.trace.ReadableSpan;
 import io.opentelemetry.sdk.trace.SdkTracerProvider;
@@ -112,6 +113,50 @@ public class OtlpIntegrationTest {
             collector.stop(0);
             receiver.shutdownNow();
         }
+    }
+
+    @Test
+    public void featSendersShareIoGroupUntilLastShutdown() throws Exception {
+        org.junit.Assume.assumeTrue("tech.smartboot.feat.otlp.FeatHttpSenderProvider".equals(
+                System.getProperty("io.opentelemetry.exporter.internal.http.HttpSenderProvider")));
+        await(() -> senderIoThreads() == 0);
+        com.sun.net.httpserver.HttpServer collector = com.sun.net.httpserver.HttpServer.create(
+                new InetSocketAddress("127.0.0.1", 0), 0);
+        collector.createContext("/v1/traces", exchange -> receive(exchange, true));
+        collector.start();
+        try (SdkTracerProvider provider = SdkTracerProvider.builder().build()) {
+            io.opentelemetry.api.trace.Span span = provider.get("sender-test").spanBuilder("shared-group").startSpan();
+            span.end();
+            List<SpanData> batch = java.util.Collections.singletonList(((ReadableSpan) span).toSpanData());
+            OtlpHttpSpanExporterBuilder builder = OtlpHttpSpanExporter.builder()
+                    .setEndpoint("http://127.0.0.1:" + collector.getAddress().getPort() + "/v1/traces")
+                    .setRetryPolicy(null);
+            try (OtlpHttpSpanExporter first = builder.build();
+                 OtlpHttpSpanExporter second = builder.build()) {
+                assertTrue(first.export(batch).join(5, TimeUnit.SECONDS).isSuccess());
+                assertTrue(second.export(batch).join(5, TimeUnit.SECONDS).isSuccess());
+                assertEquals("two senders must share the same two read workers", 2L, senderIoThreads());
+                assertTrue(first.shutdown().join(5, TimeUnit.SECONDS).isSuccess());
+                assertTrue("second sender must remain usable", second.export(batch).join(5, TimeUnit.SECONDS).isSuccess());
+                assertEquals(2L, senderIoThreads());
+            }
+            await(() -> senderIoThreads() == 0);
+
+            try (OtlpHttpSpanExporter restarted = builder.build()) {
+                assertTrue("a new sender must recreate the group", restarted.export(batch).join(5, TimeUnit.SECONDS).isSuccess());
+                assertEquals(2L, senderIoThreads());
+            }
+            await(() -> senderIoThreads() == 0);
+            assertEquals(4, spans().size());
+            assertTrue(errors.toString(), errors.isEmpty());
+        } finally {
+            collector.stop(0);
+        }
+    }
+
+    private static long senderIoThreads() {
+        return Thread.getAllStackTraces().keySet().stream()
+                .filter(thread -> "feat-otlp-io".equals(thread.getName())).count();
     }
 
     @Test

@@ -101,7 +101,7 @@ Pass these options to your application JVM:
 -Dotel.java.exporter.otlp.retry.disabled=true
 ```
 
-Only cleartext HTTP/protobuf (including SDK gzip compression) is supported. TLS, proxying, retries and custom executors are not supported yet. The official SDK and exporter remain in use. Connection acquisition and request body writes may block; response processing is asynchronous. Not recommended for production yet.
+Only cleartext HTTP/protobuf (including SDK gzip compression) is supported. TLS, proxying, retries and custom executors are not supported yet. The official SDK and exporter remain in use. Connection acquisition and request body writes may block; response processing is asynchronous. Sender instances in the same classloader share one I/O channel group, released when the last sender shuts down. Not recommended for production yet.
 
 ## Custom instrumentation (optional)
 

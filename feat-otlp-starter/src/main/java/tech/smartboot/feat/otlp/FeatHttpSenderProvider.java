@@ -1,5 +1,6 @@
 package tech.smartboot.feat.otlp;
 
+import io.github.smartboot.socket.enhance.EnhanceAsynchronousChannelProvider;
 import io.opentelemetry.exporter.internal.compression.Compressor;
 import io.opentelemetry.exporter.internal.http.HttpSender;
 import io.opentelemetry.exporter.internal.http.HttpSenderConfig;
@@ -12,10 +13,13 @@ import tech.smartboot.feat.core.client.HttpPost;
 import tech.smartboot.feat.core.client.stream.BytesStream;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.channels.AsynchronousChannelGroup;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /**
@@ -28,9 +32,13 @@ import java.util.function.Consumer;
  * This supports plain HTTP/Protobuf and SDK compression, without retry or proxy;
  * it does not provide gRPC or TLS. The internal SPI may change across SDK versions.
  * Response completion is asynchronous and uses Feat HttpClient's request timeout.
+ * Senders share one I/O group, released when the last sender shuts down.
  * Connection acquisition and body writes may still block.
  */
 public final class FeatHttpSenderProvider implements HttpSenderProvider {
+    private static AsynchronousChannelGroup group;
+    private static int senderCount;
+
     @Override
     public HttpSender createSender(HttpSenderConfig config) {
         if (!config.getEndpoint().startsWith("http://") || config.getExportAsJson()
@@ -45,7 +53,10 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         (int) Math.min(Integer.MAX_VALUE, Math.max(1, TimeUnit.NANOSECONDS.toMillis(config.getTimeoutNanos()))))
                 .idleTimeout(30000).maxConnections(2));
         Compressor compressor = config.getCompressor();
+        client.options().group(acquireGroup());
         return new HttpSender() {
+            private final AtomicBoolean closed = new AtomicBoolean();
+
             @Override
             public void send(Marshaler marshaler, int contentLength, Consumer<Response> onResponse,
                              Consumer<Throwable> onError) {
@@ -94,9 +105,35 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
 
             @Override
             public CompletableResultCode shutdown() {
-                client.close();
+                if (closed.compareAndSet(false, true)) {
+                    try {
+                        client.close();
+                    } finally {
+                        releaseGroup();
+                    }
+                }
                 return CompletableResultCode.ofSuccess();
             }
         };
+    }
+
+    private static synchronized AsynchronousChannelGroup acquireGroup() {
+        if (group == null) {
+            try {
+                group = new EnhanceAsynchronousChannelProvider()
+                        .openAsynchronousChannelGroup(2, r -> new Thread(r, "feat-otlp-io"));
+            } catch (IOException e) {
+                throw new IllegalStateException("Failed to create OTLP sender I/O group", e);
+            }
+        }
+        senderCount++;
+        return group;
+    }
+
+    private static synchronized void releaseGroup() {
+        if (--senderCount == 0) {
+            group.shutdown();
+            group = null;
+        }
     }
 }
