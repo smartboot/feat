@@ -21,8 +21,24 @@ import java.io.IOException;
 public class BytesStream implements Stream {
     private final ByteArrayOutputStream buffer = new ByteArrayOutputStream();
 
+    private final int maxLength;
+
+    public BytesStream() {
+        this(Integer.MAX_VALUE);
+    }
+
+    public BytesStream(int maxLength) {
+        if (maxLength < 0) {
+            throw new IllegalArgumentException("negative response limit");
+        }
+        this.maxLength = maxLength;
+    }
+
     @Override
     public void stream(HttpResponse response, byte[] bytes, boolean end) throws IOException {
+        if (bytes.length > maxLength - buffer.size()) {
+            throw new IOException("response body exceeds " + maxLength + " bytes");
+        }
         buffer.write(bytes);
     }
 

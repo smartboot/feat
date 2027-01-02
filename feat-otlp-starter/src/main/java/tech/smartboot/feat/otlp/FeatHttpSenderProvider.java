@@ -11,9 +11,9 @@ import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.client.HttpClient;
 import tech.smartboot.feat.core.client.HttpPost;
 import tech.smartboot.feat.core.client.HttpResponse;
+import tech.smartboot.feat.core.client.stream.BytesStream;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
@@ -73,13 +73,8 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         }
                         h.setContentType(config.getContentType()).setContentLength(payload.size()).keepalive(true);
                     });
-                    ByteArrayOutputStream body = new ByteArrayOutputStream();
-                    post.onResponseBody((response, bytes, end) -> {
-                        if (bytes.length > 1024 * 1024 - body.size()) {
-                            throw new IOException("OTLP response exceeds 1 MiB");
-                        }
-                        body.write(bytes);
-                    });
+                    BytesStream body = new BytesStream(1024 * 1024);
+                    post.onResponseBody(body);
                     post.body().write(payload.toByteArray());
                     CompletableFuture<HttpResponse> future = post.submit();
                     long remaining = config.getTimeoutNanos() - (System.nanoTime() - start);
@@ -98,7 +93,7 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         }
                         final int status = response.statusCode();
                         final String message = response.getReasonPhrase();
-                        final byte[] responseBytes = body.toByteArray();
+                        final byte[] responseBytes = body.body();
                         onResponse.accept(new Response() {
                             public int statusCode() { return status; }
                             public String statusMessage() { return message; }
