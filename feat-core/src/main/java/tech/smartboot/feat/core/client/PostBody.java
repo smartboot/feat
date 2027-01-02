@@ -53,8 +53,7 @@ public final class PostBody extends CommonBody {
             request.setContentLength(bytes.length);
             request.addHeader(HeaderName.CONTENT_TYPE, HeaderValue.ContentType.X_WWW_FORM_URLENCODED);
             //输出数据
-            request.write(bytes);
-            request.getOutputStream().flush();
+            httpPost.rest.writeFormBody(bytes);
         } catch (Throwable e) {
             e.printStackTrace();
             httpPost.rest.getCompletableFuture().completeExceptionally(e);
