@@ -1,0 +1,50 @@
+name: h2c Client prototype (temporary)
+on:
+  push:
+    branches: [test/h2c-client-prototype]
+    paths:
+      - 'demo/h2c-client-prototype/**'
+      - '.github/workflows/h2c-client-prototype.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  interoperability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8', '21']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Install independent HTTP/2 peer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-h2
+          /usr/bin/python3 -c 'import h2; print(h2.__version__)'
+      - name: Build unchanged Feat Core
+        run: mvn -B -pl feat-core -am clean install -DskipTests
+      - name: Compile standalone prototype
+        run: |
+          cd demo/h2c-client-prototype
+          mvn -B clean compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=runtime
+      - name: Validate HTTP/2 interoperability, multiplexing and flow control
+        run: |
+          cd demo/h2c-client-prototype
+          /usr/bin/python3 -u verify.py --classpath "target/classes:$(cat target/cp.txt)" --out "$RUNNER_TEMP/h2c-result"
+      - name: Preserve validation results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2c-java${{ matrix.java }}
+          path: ${{ runner.temp }}/h2c-result/
+          if-no-files-found: warn
+          retention-days: 14
