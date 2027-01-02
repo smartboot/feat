@@ -1,0 +1,67 @@
+name: OTLP root cause diagnostics (temporary)
+on:
+  push:
+    branches:
+      - test/otlp-root-cause
+    paths:
+      - '.github/workflows/otlp-root-cause.yml'
+      - 'demo/otlp-cloud/benchmark/diagnose.py'
+      - 'demo/otlp-cloud/benchmark/SpanProbe.java'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [async, span]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Install tools and extract real Collector
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y wrk tcpdump
+          image=otel/opentelemetry-collector:0.123.0
+          docker pull "$image"
+          binary=$(docker image inspect --format '{{index .Config.Entrypoint 0}}' "$image")
+          cid=$(docker create "$image")
+          docker cp "$cid:$binary" "$RUNNER_TEMP/otelcol"
+          docker rm "$cid"
+          chmod +x "$RUNNER_TEMP/otelcol"
+          "$RUNNER_TEMP/otelcol" --version
+          uname -a
+          lscpu
+          free -m
+      - name: Build unchanged framework from pinned master
+        run: mvn -B -pl feat-cloud-starter,feat-otlp-starter -am clean install -DskipTests
+      - name: Execute root cause diagnostics
+        run: |
+          python3 -u demo/otlp-cloud/benchmark/diagnose.py \
+            --out "$RUNNER_TEMP/otlp-diagnosis" --collector "$RUNNER_TEMP/otelcol" \
+            --suite ${{ matrix.suite }}
+      - name: Preserve measurements and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: otlp-diagnosis-${{ matrix.suite }}
+          path: |
+            ${{ runner.temp }}/otlp-diagnosis/diagnosis.jsonl
+            ${{ runner.temp }}/otlp-diagnosis/collector.yml
+            ${{ runner.temp }}/otlp-diagnosis/*.log
+            ${{ runner.temp }}/otlp-diagnosis/*/results.jsonl
+            ${{ runner.temp }}/otlp-diagnosis/*/*.csv
+            ${{ runner.temp }}/otlp-diagnosis/*/*.log
+            ${{ runner.temp }}/otlp-diagnosis/*/*.txt
+            ${{ runner.temp }}/otlp-diagnosis/*/*.hprof.gz
+          if-no-files-found: warn
+          retention-days: 14
