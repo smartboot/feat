@@ -60,9 +60,9 @@ jobs:
               if [ "$target" = baseline ]; then label=baseline; fi
               log="$RUNNER_TEMP/h2c-result/close-${label}-${round}.log"
               rc=0
-              (cd "$target" && mvn -B -pl feat-test -am test -Dtest=HttpClientMidCloseTest -Dsurefire.failIfNoSpecifiedTests=false) > "$log" 2>&1 || rc=$?
+              (cd "$target" && mvn -B -pl feat-test -am clean test -Dtest=HttpClientMidCloseTest -Dsurefire.failIfNoSpecifiedTests=false) > "$log" 2>&1 || rc=$?
               echo "CLOSE_COMPARE side=$label round=$round exit=$rc"
-              grep -E 'Tests run:|HttpClientMidCloseTest.tearDown|BUILD (SUCCESS|FAILURE)' "$log" | tail -8 || true
+              grep -E 'Tests run:|HttpClientMidCloseTest.tearDown|BUILD (SUCCESS|FAILURE)|Failed to execute goal' "$log" | tail -8 || true
             done
           done
       - name: Preserve validation results
