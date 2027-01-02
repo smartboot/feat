@@ -299,6 +299,15 @@ class HttpRestImpl implements HttpRest {
 //        this.responseHandler = Objects.requireNonNull(responseHandler);
 //        return this;
 //    }
+    HttpResponseImpl getResponse() {
+        return response;
+    }
+
+    void writeFormBody(byte[] bytes) throws java.io.IOException {
+        request.write(bytes);
+        request.getOutputStream().flush();
+    }
+
     public HttpRequestImpl getRequest() {
         return request;
     }
