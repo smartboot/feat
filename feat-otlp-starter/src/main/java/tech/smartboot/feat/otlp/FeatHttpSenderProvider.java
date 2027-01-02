@@ -52,7 +52,6 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
             public void send(Marshaler marshaler, int contentLength, Consumer<Response> onResponse,
                              Consumer<Throwable> onError) {
                 HttpPost post = null;
-                CompletableFuture<HttpResponse> submitted = null;
                 try {
                     long start = System.nanoTime();
                     ByteArrayOutputStream payload = new ByteArrayOutputStream(Math.max(32, contentLength));
@@ -83,19 +82,19 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                     });
                     post.body().write(payload.toByteArray());
                     CompletableFuture<HttpResponse> future = post.submit();
-                    submitted = future;
                     long remaining = config.getTimeoutNanos() - (System.nanoTime() - start);
                     TimerTask timeout = config.getTimeoutNanos() == Long.MAX_VALUE || future.isDone() ? null
                             : HashedWheelTimer.DEFAULT_TIMER.schedule(
                             () -> future.completeExceptionally(new TimeoutException("OTLP export timed out")),
                             Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining)), TimeUnit.MILLISECONDS);
-                    future.whenComplete((response, error) -> {
+                    post.onFailure(error -> {
                         if (timeout != null) {
                             timeout.cancel();
                         }
-                        if (error != null) {
-                            onError.accept(error);
-                            return;
+                        onError.accept(error);
+                    }).onSuccess(response -> {
+                        if (timeout != null) {
+                            timeout.cancel();
                         }
                         final int status = response.statusCode();
                         final String message = response.getReasonPhrase();
@@ -107,9 +106,7 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         });
                     });
                 } catch (Exception error) {
-                    if (submitted != null) {
-                        submitted.completeExceptionally(error);
-                    } else if (post != null) {
+                    if (post != null) {
                         try {
                             post.close();
                         } catch (RuntimeException closeError) {
