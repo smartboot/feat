@@ -14,6 +14,8 @@ import io.github.smartboot.socket.Plugin;
 import io.github.smartboot.socket.extension.multiplex.MultiplexOptions;
 import io.github.smartboot.socket.extension.plugins.StreamMonitorPlugin;
 
+import tech.smartboot.feat.core.common.HttpProtocol;
+
 import java.nio.channels.AsynchronousChannelGroup;
 import java.util.Map;
 
@@ -24,6 +26,27 @@ import java.util.Map;
 public final class HttpOptions extends Options<HttpResponse> {
 
     private final MultiplexOptions multiplexOptions;
+    private HttpProtocol protocol = HttpProtocol.HTTP_11;
+    private boolean https, h2Unsupported;
+    private int connectTimeout = 3000, readBufferSize = 4096;
+    private AsynchronousChannelGroup group;
+
+    /** Explicitly select HTTP/1.1 (default) or experimental cleartext HTTP/2 prior knowledge. */
+    public HttpOptions protocol(HttpProtocol protocol) {
+        if (protocol != HttpProtocol.HTTP_11 && protocol != HttpProtocol.HTTP_2)
+            throw new IllegalArgumentException("unsupported client protocol");
+        this.protocol = protocol;
+        return this;
+    }
+
+    boolean isHttp2() { return protocol == HttpProtocol.HTTP_2; }
+    int h2ConnectTimeout() { return connectTimeout > 0 ? connectTimeout : 3000; }
+    int h2ReadBufferSize() { return readBufferSize; }
+    AsynchronousChannelGroup h2Group() { return group; }
+    void checkHttp2() {
+        if (https || getProxy() != null || h2Unsupported)
+            throw new UnsupportedOperationException("experimental h2c does not support TLS, proxy, plugins or custom write/idle settings");
+    }
 
     HttpOptions(MultiplexOptions multiplexOptions, String host, int port) {
         super(host, port);
@@ -37,6 +60,7 @@ public final class HttpOptions extends Options<HttpResponse> {
      * 设置建立连接的超时时间
      */
     public HttpOptions connectTimeout(int connectTimeout) {
+        this.connectTimeout = connectTimeout;
         multiplexOptions.connectTimeout(connectTimeout);
         return this;
     }
@@ -68,11 +92,13 @@ public final class HttpOptions extends Options<HttpResponse> {
 
 
     public HttpOptions readBufferSize(int readBufferSize) {
+        this.readBufferSize = readBufferSize;
         multiplexOptions.setReadBuffer(readBufferSize);
         return this;
     }
 
     public HttpOptions setWriteBufferSize(int writeBufferSize) {
+        h2Unsupported = true;
         multiplexOptions.setWriteBuffer(writeBufferSize, 2);
         return this;
     }
@@ -88,6 +114,7 @@ public final class HttpOptions extends Options<HttpResponse> {
     }
 
     public HttpOptions addPlugin(Plugin<HttpResponse> plugin) {
+        h2Unsupported = true;
         Plugin p = plugin;
         multiplexOptions.addPlugin(p);
         return this;
@@ -95,16 +122,19 @@ public final class HttpOptions extends Options<HttpResponse> {
 
 
     HttpOptions setHttps(boolean https) {
+        this.https = https;
         multiplexOptions.setSsl(https);
         return this;
     }
 
     public HttpOptions group(AsynchronousChannelGroup group) {
+        this.group = group;
         multiplexOptions.group(group);
         return this;
     }
 
     public HttpOptions idleTimeout(int idleTimeout) {
+        h2Unsupported = true;
         multiplexOptions.idleTimeout(idleTimeout);
         return this;
     }
