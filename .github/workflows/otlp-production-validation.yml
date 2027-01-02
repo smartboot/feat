@@ -1,26 +1,34 @@
-name: OTLP exporter capacity validation (temporary)
+name: OTLP HTTP 4096 production retest (temporary)
 on:
   push:
     branches:
       - test/otlp-production-validation
     paths:
       - '.github/workflows/otlp-production-validation.yml'
-      - 'demo/otlp-cloud/benchmark/production.py'
+      - 'demo/otlp-cloud/benchmark/production_4096.py'
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
   validation:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 110
     strategy:
       fail-fast: false
       matrix:
         include:
-          - name: feat-protocol-batch
-            args: --suite feat --rounds 3 --seconds 20
-          - name: sdk-isolated
-            args: --suite sdk --rounds 2 --seconds 20
+          - name: load-sync
+            args: --suite load
+          - name: load-async
+            args: --suite load --async
+          - name: soak-sync
+            args: --suite soak --soak-seconds 1800
+          - name: soak-async
+            args: --suite soak --async --soak-seconds 1800
+          - name: collector-fault-sync
+            args: --suite fault --fault-seconds 120
+          - name: collector-fault-async
+            args: --suite fault --async --fault-seconds 120
     steps:
       - uses: actions/checkout@v6
         with:
@@ -46,13 +54,12 @@ jobs:
           lscpu
           free -m
       - name: Build unchanged framework from pinned master
-        if: matrix.name == 'feat-protocol-batch'
         run: mvn -B -pl feat-cloud-starter,feat-otlp-starter -am clean install -DskipTests
       - name: Execute production-like validation
         env:
           TESTED_COMMIT: 8bfda0c2589e9ddb5f67e763535baa720f36278f
         run: |
-          python3 -u demo/otlp-cloud/benchmark/export_capacity.py \
+          python3 -u demo/otlp-cloud/benchmark/production_4096.py \
             --out "$RUNNER_TEMP/otlp-result" --collector "$RUNNER_TEMP/otelcol" \
             ${{ matrix.args }}
       - name: Preserve measurements and logs
