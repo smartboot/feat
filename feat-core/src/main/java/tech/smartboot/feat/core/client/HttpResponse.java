@@ -23,4 +23,9 @@ public interface HttpResponse extends Response {
     String getCharacterEncoding();
 
     String body();
+
+    /** A trailing response field, available after the response completes. */
+    default String getTrailer(String name) {
+        return null;
+    }
 }
