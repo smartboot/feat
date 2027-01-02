@@ -31,6 +31,7 @@ import java.util.concurrent.CompletableFuture;
 public final class HttpClient {
 
     private final HttpOptions options;
+    private Http2Connection http2;
     //消息处理器
     private final HttpMessageProcessor processor = new HttpMessageProcessor();
     private final MultiplexClient<AbstractResponse> multiplexClient = new MultiplexClient(processor, processor) {
@@ -98,7 +99,21 @@ public final class HttpClient {
         return rest0(uri).setMethod(method);
     }
 
+    private synchronized Http2Connection http2Connection() throws Exception {
+        options.checkHttp2();
+        if (http2 == null) http2 = new Http2Connection(options, hostHeader);
+        return http2;
+    }
+
     private HttpRestImpl rest0(String uri) {
+        if (options.isHttp2()) {
+            options.checkHttp2();
+            Http2RestImpl rest = new Http2RestImpl(this);
+            rest.getRequest().setUri(uri);
+            rest.getRequest().setProtocol(HttpProtocol.HTTP_2.getProtocol());
+            options.getHeaders().forEach(rest.getRequest()::addHeader);
+            return rest;
+        }
         HttpRestImpl httpRestImpl;
         try {
             AioQuickClient client = multiplexClient.acquire();
@@ -183,7 +198,14 @@ public final class HttpClient {
         return options;
     }
 
+    void submitHttp2(Http2RestImpl rest, byte[] bytes) throws Exception {
+        http2Connection().submit(rest, bytes);
+    }
+
     public void close() {
         multiplexClient.close();
+        Http2Connection connection;
+        synchronized (this) { connection = http2; }
+        if (connection != null) connection.close();
     }
 }
