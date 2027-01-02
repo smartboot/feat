@@ -30,9 +30,9 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y python3-h2
           /usr/bin/python3 -c 'import h2; print(h2.__version__)'
-      - name: Build unchanged Feat Core
+      - name: Build experimental Feat Core
         run: mvn -B -pl feat-core -am clean install -DskipTests
-      - name: Compile standalone prototype
+      - name: Compile public HttpClient API probe
         run: |
           cd demo/h2c-client-prototype
           mvn -B clean compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt -Dmdep.includeScope=runtime
@@ -40,6 +40,8 @@ jobs:
         run: |
           cd demo/h2c-client-prototype
           /usr/bin/python3 -u verify.py --classpath "target/classes:$(cat target/cp.txt)" --out "$RUNNER_TEMP/h2c-result"
+      - name: Existing HTTP/1.1 regression tests
+        run: mvn -B -pl feat-test -am test -Dtest=HttpRestTest,HttpPostTest,HttpGzipTest,HttpReconnectTest,HttpClientMidCloseTest,HttpClientUrlTest -Dsurefire.failIfNoSpecifiedTests=false
       - name: Preserve validation results
         if: always()
         uses: actions/upload-artifact@v4
