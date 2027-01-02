@@ -1,5 +1,7 @@
 package tech.smartboot.feat.otlp;
 
+import io.github.smartboot.socket.timer.HashedWheelTimer;
+import io.github.smartboot.socket.timer.TimerTask;
 import io.opentelemetry.exporter.internal.http.HttpSender;
 import io.opentelemetry.exporter.internal.http.HttpSenderConfig;
 import io.opentelemetry.exporter.internal.http.HttpSenderProvider;
@@ -26,8 +28,9 @@ import java.util.function.Consumer;
  * {@code META-INF/services/io.opentelemetry.exporter.internal.http.HttpSenderProvider}.
  * This is only for plain HTTP/Protobuf without compression, retry or proxy;
  * it does not provide gRPC or TLS. The internal SPI may change across SDK versions.
- * The SDK batch/metric worker waits for the response; the configured timeout
- * bounds that wait but not necessarily connection acquisition or body writes.
+ * Response completion is asynchronous and uses the existing smart-socket timer
+ * for the deadline, without an additional executor. Connection acquisition and
+ * body writes themselves may still block.
  */
 public final class FeatHttpSenderProvider implements HttpSenderProvider {
     @Override
@@ -45,8 +48,6 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
             @Override
             public void send(Marshaler marshaler, int contentLength, Consumer<Response> onResponse,
                              Consumer<Throwable> onError) {
-                CompletableFuture<HttpResponse> future = null;
-                Response result;
                 try {
                     long start = System.nanoTime();
                     ByteArrayOutputStream payload = new ByteArrayOutputStream(Math.max(32, contentLength));
@@ -65,31 +66,32 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                         body.write(bytes);
                     });
                     post.body().write(payload.toByteArray());
-                    future = post.submit();
-                    // Called by the SDK batch/metric worker in this fixture. No extra executor.
-                    HttpResponse response = future.get(Math.max(1, config.getTimeoutNanos()
-                            - (System.nanoTime() - start)), TimeUnit.NANOSECONDS);
-                    final int status = response.statusCode();
-                    final String message = response.getReasonPhrase();
-                    final byte[] responseBytes = body.toByteArray();
-                    result = new Response() {
-                        public int statusCode() { return status; }
-                        public String statusMessage() { return message; }
-                        public byte[] responseBody() { return responseBytes; }
-                    };
+                    CompletableFuture<HttpResponse> future = post.submit();
+                    long remaining = config.getTimeoutNanos() - (System.nanoTime() - start);
+                    TimerTask timeout = HashedWheelTimer.DEFAULT_TIMER.schedule(
+                            () -> future.completeExceptionally(new TimeoutException("OTLP export timed out")),
+                            Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining)), TimeUnit.MILLISECONDS);
+                    future.whenComplete((response, error) -> {
+                        timeout.cancel();
+                        if (error != null) {
+                            onError.accept(error);
+                            return;
+                        }
+                        final int status = response.statusCode();
+                        final String message = response.getReasonPhrase();
+                        final byte[] responseBytes = body.toByteArray();
+                        onResponse.accept(new Response() {
+                            public int statusCode() { return status; }
+                            public String statusMessage() { return message; }
+                            public byte[] responseBody() { return responseBytes; }
+                        });
+                    });
                 } catch (Exception error) {
-                    // Completing exceptionally invokes Feat's existing connection release callback.
-                    // It cannot close a connection that already completed successfully and was reused.
-                    if (future != null && (error instanceof TimeoutException || error instanceof InterruptedException)) {
-                        future.completeExceptionally(error);
-                    }
                     if (error instanceof InterruptedException) {
                         Thread.currentThread().interrupt();
                     }
                     onError.accept(error);
-                    return;
                 }
-                onResponse.accept(result);
             }
 
             @Override
