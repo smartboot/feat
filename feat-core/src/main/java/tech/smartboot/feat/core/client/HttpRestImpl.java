@@ -103,9 +103,6 @@ class HttpRestImpl implements HttpRest {
 
                 @Override
                 public RequestBody write(byte[] bytes, int offset, int len) {
-                    if (completableFuture.isDone()) {
-                        return this;
-                    }
                     try {
                         willSendRequest();
                         request.getOutputStream().write(bytes, offset, len);
@@ -118,9 +115,6 @@ class HttpRestImpl implements HttpRest {
 
                 @Override
                 public void write(ByteBuffer buffer, Runnable callback) {
-                    if (completableFuture.isDone()) {
-                        return;
-                    }
                     try {
                         willSendRequest();
                         request.getOutputStream().write(buffer, callback);
@@ -132,9 +126,6 @@ class HttpRestImpl implements HttpRest {
 
                 @Override
                 public RequestBody flush() {
-                    if (completableFuture.isDone()) {
-                        return this;
-                    }
                     try {
                         willSendRequest();
                         request.getOutputStream().flush();
@@ -152,14 +143,12 @@ class HttpRestImpl implements HttpRest {
     }
 
     public CompletableFuture<HttpResponse> submit() {
-        if (!completableFuture.isDone()) {
-            try {
-                willSendRequest();
-                request.getOutputStream().close();
-                request.getOutputStream().flush();
-            } catch (Throwable e) {
-                completableFuture.completeExceptionally(e);
-            }
+        try {
+            willSendRequest();
+            request.getOutputStream().close();
+            request.getOutputStream().flush();
+        } catch (Throwable e) {
+            completableFuture.completeExceptionally(e);
         }
         CompletableFuture future = completableFuture;
         return future;
