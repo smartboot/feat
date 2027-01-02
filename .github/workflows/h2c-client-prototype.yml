@@ -41,7 +41,12 @@ jobs:
           cd demo/h2c-client-prototype
           /usr/bin/python3 -u verify.py --classpath "target/classes:$(cat target/cp.txt)" --out "$RUNNER_TEMP/h2c-result"
       - name: Existing HTTP/1.1 regression tests
-        run: mvn -B -pl feat-test -am test -Dtest=HttpRestTest,HttpPostTest,HttpGzipTest,HttpReconnectTest,HttpClientMidCloseTest,HttpClientUrlTest -Dsurefire.failIfNoSpecifiedTests=false
+        run: |
+          args=()
+          if [ "${{ matrix.java }}" = "21" ]; then
+            args+=("-DargLine=--add-exports=java.base/sun.security.x509=ALL-UNNAMED")
+          fi
+          mvn -B -pl feat-test -am test -Dtest=HttpRestTest,HttpPostTest,HttpGzipTest,HttpReconnectTest,HttpClientMidCloseTest,HttpClientUrlTest -Dsurefire.failIfNoSpecifiedTests=false "${args[@]}"
       - name: Preserve validation results
         if: always()
         uses: actions/upload-artifact@v4
