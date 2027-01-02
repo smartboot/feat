@@ -36,6 +36,6 @@ jobs:
       - name: Set up Maven 3.9
         uses: stCarolas/setup-maven@v5
       - name: Build Feat and test static resource handler and HTTP client
-        run: mvn -B -pl feat-test -am clean install -Dtest=HttpStaticResourceHandlerTest,HttpClientUrlTest -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.compiler.source=8 -Dmaven.compiler.target=8
+        run: mvn -B -pl feat-test -am clean install -Dtest=HttpStaticResourceHandlerTest,HttpClientTimeoutTest -Dsurefire.failIfNoSpecifiedTests=false -Dmaven.compiler.source=8 -Dmaven.compiler.target=8
       - name: Build Redis Session Demo
         run: mvn -B install --file demo/redis_session/pom.xml -DskipTests -Dmaven.compiler.source=8 -Dmaven.compiler.target=8
