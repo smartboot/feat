@@ -108,6 +108,8 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                 if (closed.compareAndSet(false, true)) {
                     try {
                         client.close();
+                    } catch (RuntimeException e) {
+                        return CompletableResultCode.ofExceptionalFailure(e);
                     } finally {
                         releaseGroup();
                     }
