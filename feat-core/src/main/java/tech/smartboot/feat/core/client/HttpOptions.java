@@ -24,6 +24,7 @@ import java.util.Map;
 public final class HttpOptions extends Options<HttpResponse> {
 
     private final MultiplexOptions multiplexOptions;
+    private int requestTimeout;
 
     HttpOptions(MultiplexOptions multiplexOptions, String host, int port) {
         super(host, port);
@@ -39,6 +40,21 @@ public final class HttpOptions extends Options<HttpResponse> {
     public HttpOptions connectTimeout(int connectTimeout) {
         multiplexOptions.connectTimeout(connectTimeout);
         return this;
+    }
+
+    /**
+     * 请求总超时（毫秒），0 表示不限制。连接获取仍受 connectTimeout 控制。
+     */
+    public HttpOptions requestTimeout(int requestTimeout) {
+        if (requestTimeout < 0) {
+            throw new IllegalArgumentException("requestTimeout must be non-negative");
+        }
+        this.requestTimeout = requestTimeout;
+        return this;
+    }
+
+    int getRequestTimeout() {
+        return requestTimeout;
     }
 
     /**

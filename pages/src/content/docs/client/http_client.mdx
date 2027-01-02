@@ -35,13 +35,14 @@ HttpClient client = Feat.httpClient("https://api.example.com", options -> {
 | 目标 | 创建客户端时设置 |
 | --- | --- |
 | 限制建立连接的时间 | `options.connectTimeout(5000)` |
+| 限制请求总耗时 | `options.requestTimeout(5000)` |
 | 回收空闲连接 | `options.idleTimeout(30000)` |
 | 限制连接池大小 | `options.maxConnections(64)` |
 | 调整读写缓冲区 | `options.readBufferSize(8192).setWriteBufferSize(8192)` |
 | 开启调试日志 | `options.debug(true)` |
 | 使用 HTTP 代理 | `options.proxy("proxy.example.com", 8080)`，认证时追加用户名和密码 |
 
-连接超时和空闲超时以毫秒计。要限制调用线程等待响应的时间，见[同步等待](#同步等待)。
+超时单位均为毫秒。`requestTimeout` 默认为 0（不限制），从调用 `get`、`post` 或 `rest` 开始计算，覆盖到响应体接收完毕。连接获取耗时会扣除，但同步获取连接及建立连接仍由 `connectTimeout` 控制，建议同时设置两者。持续收到数据不会重置请求超时；超时时 Future 以 `TimeoutException` 异常完成并释放连接。无限期 SSE 流应保持 `requestTimeout(0)`。要仅限制调用线程等待时间，见[同步等待](#同步等待)。
 
 ## 发送请求
 

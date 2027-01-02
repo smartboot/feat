@@ -1,7 +1,5 @@
 package tech.smartboot.feat.otlp;
 
-import io.github.smartboot.socket.timer.HashedWheelTimer;
-import io.github.smartboot.socket.timer.TimerTask;
 import io.opentelemetry.exporter.internal.http.HttpSender;
 import io.opentelemetry.exporter.internal.http.HttpSenderConfig;
 import io.opentelemetry.exporter.internal.http.HttpSenderProvider;
@@ -10,16 +8,13 @@ import io.opentelemetry.sdk.common.CompletableResultCode;
 import tech.smartboot.feat.Feat;
 import tech.smartboot.feat.core.client.HttpClient;
 import tech.smartboot.feat.core.client.HttpPost;
-import tech.smartboot.feat.core.client.HttpResponse;
 import tech.smartboot.feat.core.client.stream.BytesStream;
 
 import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import java.util.function.Consumer;
 
 /**
@@ -31,9 +26,8 @@ import java.util.function.Consumer;
  * {@code META-INF/services/io.opentelemetry.exporter.internal.http.HttpSenderProvider}.
  * This supports plain HTTP/Protobuf and SDK compression, without retry or proxy;
  * it does not provide gRPC or TLS. The internal SPI may change across SDK versions.
- * Response completion is asynchronous and uses the existing smart-socket timer
- * for the deadline, without an additional executor. Connection acquisition and
- * body writes themselves may still block.
+ * Response completion is asynchronous and uses Feat HttpClient's request timeout.
+ * Connection acquisition and body writes may still block.
  */
 public final class FeatHttpSenderProvider implements HttpSenderProvider {
     @Override
@@ -46,6 +40,8 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
         HttpClient client = Feat.httpClient(config.getEndpoint(), options -> options
                 .connectTimeout((int) Math.min(Integer.MAX_VALUE, Math.max(1, TimeUnit.NANOSECONDS.toMillis(
                         Math.min(config.getConnectTimeoutNanos(), config.getTimeoutNanos())))))
+                .requestTimeout(config.getTimeoutNanos() == Long.MAX_VALUE ? 0 :
+                        (int) Math.min(Integer.MAX_VALUE, Math.max(1, TimeUnit.NANOSECONDS.toMillis(config.getTimeoutNanos()))))
                 .idleTimeout(30000).maxConnections(2));
         return new HttpSender() {
             @Override
@@ -53,7 +49,6 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                              Consumer<Throwable> onError) {
                 HttpPost post = null;
                 try {
-                    long start = System.nanoTime();
                     ByteArrayOutputStream payload = new ByteArrayOutputStream(Math.max(32, contentLength));
                     if (config.getCompressor() == null) {
                         marshaler.writeBinaryTo(payload);
@@ -76,21 +71,7 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                     BytesStream body = new BytesStream(1024 * 1024);
                     post.onResponseBody(body);
                     post.body().write(payload.toByteArray());
-                    CompletableFuture<HttpResponse> future = post.submit();
-                    long remaining = config.getTimeoutNanos() - (System.nanoTime() - start);
-                    TimerTask timeout = config.getTimeoutNanos() == Long.MAX_VALUE || future.isDone() ? null
-                            : HashedWheelTimer.DEFAULT_TIMER.schedule(
-                            () -> future.completeExceptionally(new TimeoutException("OTLP export timed out")),
-                            Math.max(1, TimeUnit.NANOSECONDS.toMillis(remaining)), TimeUnit.MILLISECONDS);
-                    post.onFailure(error -> {
-                        if (timeout != null) {
-                            timeout.cancel();
-                        }
-                        onError.accept(error);
-                    }).onSuccess(response -> {
-                        if (timeout != null) {
-                            timeout.cancel();
-                        }
+                    post.onFailure(onError).onSuccess(response -> {
                         final int status = response.statusCode();
                         final String message = response.getReasonPhrase();
                         final byte[] responseBytes = body.body();
@@ -99,7 +80,7 @@ public final class FeatHttpSenderProvider implements HttpSenderProvider {
                             public String statusMessage() { return message; }
                             public byte[] responseBody() { return responseBytes; }
                         });
-                    });
+                    }).submit();
                 } catch (Exception error) {
                     if (post != null) {
                         try {

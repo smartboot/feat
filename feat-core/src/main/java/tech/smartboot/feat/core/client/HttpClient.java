@@ -11,6 +11,8 @@
 package tech.smartboot.feat.core.client;
 
 import io.github.smartboot.socket.extension.multiplex.MultiplexClient;
+import io.github.smartboot.socket.timer.HashedWheelTimer;
+import io.github.smartboot.socket.timer.TimerTask;
 import io.github.smartboot.socket.transport.AioQuickClient;
 import io.github.smartboot.socket.transport.AioSession;
 import tech.smartboot.feat.core.client.impl.HttpRequestImpl;
@@ -23,6 +25,8 @@ import tech.smartboot.feat.core.common.HttpUrl;
 
 import java.util.Base64;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * @author 三刀 zhengjunweimail@163.com
@@ -100,10 +104,28 @@ public final class HttpClient {
 
     private HttpRestImpl rest0(String uri) {
         HttpRestImpl httpRestImpl;
+        int requestTimeout = options.getRequestTimeout();
+        long start = requestTimeout > 0 ? System.nanoTime() : 0;
         try {
             AioQuickClient client = multiplexClient.acquire();
             httpRestImpl = new HttpRestImpl(client.getSession());
             initRest(httpRestImpl, uri, client);
+            if (requestTimeout > 0) {
+                CompletableFuture<?> future = httpRestImpl.getCompletableFuture();
+                long remaining = requestTimeout - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+                if (remaining <= 0) {
+                    future.completeExceptionally(new TimeoutException("HTTP request timed out"));
+                } else {
+                    TimerTask timeout = HashedWheelTimer.DEFAULT_TIMER.schedule(
+                            () -> future.completeExceptionally(new TimeoutException("HTTP request timed out")),
+                            remaining, TimeUnit.MILLISECONDS);
+                    future.whenComplete((response, error) -> {
+                        if (!timeout.isDone()) {
+                            timeout.cancel();
+                        }
+                    });
+                }
+            }
         } catch (Throwable e) {
             httpRestImpl = new HttpRestImpl(null) {
                 @Override

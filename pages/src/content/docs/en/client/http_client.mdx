@@ -19,7 +19,7 @@ HttpClient client = Feat.httpClient("https://api.example.com", options -> {
            .maxConnections(64);
 });
 ```
-Include the scheme. Reuse a client for a service and close it after all requests. Connection and idle timeout settings use milliseconds; they are not a business request deadline.
+Include the scheme. Reuse a client for a service and close it after all requests. Timeouts are in milliseconds. Use `options.requestTimeout(5000)` to limit the entire request through the end of the response body (0 disables it, the default). The budget starts when `get`, `post` or `rest` is called; connection acquisition time is deducted, but synchronous pool acquisition and connection establishment are still bounded separately by `connectTimeout`. Configure both. Incoming data does not extend the deadline. Expiration fails the request with `TimeoutException` and releases its connection; leave the option disabled for indefinite SSE streams.
 ## Requests
 GET with query parameters:
 ```java
