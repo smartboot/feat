@@ -25,7 +25,6 @@ import tech.smartboot.feat.core.common.exception.FeatException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ByteBuffer;
-import java.nio.charset.Charset;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 
@@ -49,8 +48,7 @@ public class HttpResponseImpl extends AbstractResponse implements HttpResponse {
     /**
      * body内容
      */
-    private byte[] body;
-    private String textBody;
+    private String body;
     private Consumer<HttpResponse> headerConsumer;
 
     public HttpResponseImpl(AioSession session, CompletableFuture future) {
@@ -58,14 +56,6 @@ public class HttpResponseImpl extends AbstractResponse implements HttpResponse {
     }
 
     public String body() {
-        if (textBody == null && body != null) {
-            textBody = new String(body, Charset.forName(getCharacterEncoding()));
-        }
-        return textBody;
-    }
-
-    @Override
-    public byte[] bodyBytes() {
         return body;
     }
 
@@ -74,13 +64,7 @@ public class HttpResponseImpl extends AbstractResponse implements HttpResponse {
     }
 
     public void setBody(String body) {
-        this.textBody = body;
-        this.body = body == null ? null : body.getBytes(Charset.forName(getCharacterEncoding()));
-    }
-
-    public void setBodyBytes(byte[] body) {
         this.body = body;
-        this.textBody = null;
     }
 
     @Override

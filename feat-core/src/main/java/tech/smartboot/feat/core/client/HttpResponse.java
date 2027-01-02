@@ -23,9 +23,4 @@ public interface HttpResponse extends Response {
     String getCharacterEncoding();
 
     String body();
-
-    /** Returns the buffered, decoded response bytes, or null for a custom stream. */
-    default byte[] bodyBytes() {
-        throw new UnsupportedOperationException();
-    }
 }

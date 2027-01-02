@@ -29,7 +29,7 @@ public class StringStream implements Stream {
         try {
             bodyStream.write(bytes);
             if (end) {
-                ((HttpResponseImpl) response).setBodyBytes(bodyStream.toByteArray());
+                ((HttpResponseImpl) response).setBody(bodyStream.toString());
             }
         } catch (IOException e) {
             throw new RuntimeException(e);

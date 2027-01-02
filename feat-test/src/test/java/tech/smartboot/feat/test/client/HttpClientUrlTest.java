@@ -22,40 +22,8 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertArrayEquals;
 
 public class HttpClientUrlTest {
-    @Test
-    public void bufferedResponsePreservesBytesAndCharset() throws Exception {
-        byte[] payload = {(byte) 0xff, 0, (byte) 0xe9};
-        try (ServerSocket server = new ServerSocket(0)) {
-            server.setSoTimeout(5000);
-            CompletableFuture<Void> receiver = CompletableFuture.runAsync(() -> {
-                try (Socket socket = server.accept()) {
-                    socket.setSoTimeout(5000);
-                    BufferedReader reader = new BufferedReader(new InputStreamReader(socket.getInputStream(), StandardCharsets.US_ASCII));
-                    for (String line = reader.readLine(); line != null && !line.isEmpty(); line = reader.readLine()) {
-                        // Consume request headers.
-                    }
-                    socket.getOutputStream().write("HTTP/1.1 200 OK\r\nContent-Length: 3\r\nContent-Type: text/plain; charset=ISO-8859-1\r\n\r\n".getBytes(StandardCharsets.US_ASCII));
-                    socket.getOutputStream().write(payload);
-                    socket.getOutputStream().flush();
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
-                }
-            });
-            HttpClient client = new HttpClient("http://127.0.0.1:" + server.getLocalPort());
-            try {
-                tech.smartboot.feat.core.client.HttpResponse response = client.get().submit().get(5, TimeUnit.SECONDS);
-                assertArrayEquals(payload, response.bodyBytes());
-                assertEquals(new String(payload, StandardCharsets.ISO_8859_1), response.body());
-                receiver.get(5, TimeUnit.SECONDS);
-            } finally {
-                client.close();
-            }
-        }
-    }
-
     @Test
     public void queryWithoutPathUsesRootRequestTarget() throws Exception {
         try (ServerSocket server = new ServerSocket(0)) {
