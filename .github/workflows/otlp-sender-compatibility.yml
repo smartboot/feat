@@ -1,0 +1,56 @@
+name: OTLP Sender replacement compatibility (temporary)
+on:
+  push:
+    branches: [test/otlp-sender-compatibility]
+    paths:
+      - 'demo/otlp-cloud/benchmark/sender_compatibility.py'
+      - '.github/workflows/otlp-sender-compatibility.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ['8', '21']
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Extract real Collector
+        run: |
+          image=otel/opentelemetry-collector:0.123.0
+          docker pull "$image"
+          binary=$(docker image inspect --format '{{index .Config.Entrypoint 0}}' "$image")
+          cid=$(docker create "$image")
+          docker cp "$cid:$binary" "$RUNNER_TEMP/otelcol"
+          docker rm "$cid"
+          chmod +x "$RUNNER_TEMP/otelcol"
+          "$RUNNER_TEMP/otelcol" --version
+      - name: Build unchanged framework and OTLP starter
+        run: mvn -B -pl feat-cloud-starter,feat-otlp-starter -am clean install -DskipTests
+      - name: Test SDK compatibility with and without official OkHttp Sender
+        run: |
+          python3 -u demo/otlp-cloud/benchmark/sender_compatibility.py \
+            --out "$RUNNER_TEMP/compatibility" --collector "$RUNNER_TEMP/otelcol"
+      - name: Preserve results and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sender-compatibility-java${{ matrix.java }}
+          path: |
+            ${{ runner.temp }}/compatibility/results.jsonl
+            ${{ runner.temp }}/compatibility/*.log
+            ${{ runner.temp }}/compatibility/*/build.log
+            ${{ runner.temp }}/compatibility/*/pom.xml
+            ${{ runner.temp }}/compatibility/*/target/tree.txt
+          if-no-files-found: warn
+          retention-days: 14
