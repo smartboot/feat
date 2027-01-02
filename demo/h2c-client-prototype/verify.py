@@ -76,6 +76,9 @@ def serve(listener, stats, errors):
                         paths[path] = event.stream_id
                         stats["requests"].append([path, event.stream_id])
                         assert hdr[":scheme"] == "http"
+                        assert hdr["x-default"] == "feat"
+                        if path == "/echo":
+                            assert [v for k, v in event.headers if k == "x-repeat"] == ["one", "two"]
                         assert hdr[":authority"].startswith("127.0.0.1:")
                         assert event.stream_id % 2 == 1
                     elif isinstance(event, h2.events.DataReceived):
@@ -115,7 +118,7 @@ def serve(listener, stats, errors):
                             send_response(sid, bytes(body), trailer=True)
                         elif path == "/headers":
                             assert hdr["x-probe"] == "~" * 25000
-                            send_response(sid, extra=[("x-large", "~" * 25000)])
+                            send_response(sid, extra=[("x-large", "~" * 25000), ("x-repeat", "one"), ("x-repeat", "two")])
                         elif path == "/empty":
                             send_response(sid, status="204")
                         elif path == "/reset":
