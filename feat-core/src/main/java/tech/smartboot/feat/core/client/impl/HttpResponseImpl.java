@@ -50,6 +50,7 @@ public class HttpResponseImpl extends AbstractResponse implements HttpResponse {
      */
     private String body;
     private Consumer<HttpResponse> headerConsumer;
+    private java.util.Map<String, String> trailers;
 
     public HttpResponseImpl(AioSession session, CompletableFuture future) {
         super(session, future);
@@ -89,6 +90,29 @@ public class HttpResponseImpl extends AbstractResponse implements HttpResponse {
         } else {
             state = STATE_FINISH;
         }
+        prepareStreaming();
+    }
+
+    public void onHttp2Headers() {
+        state = STATE_STREAM;
+        prepareStreaming();
+    }
+
+    public void onHttp2Data(byte[] bytes, boolean end) throws IOException {
+        streaming.stream(this, bytes, end);
+    }
+
+    public void addHttp2Trailer(String name, String value) {
+        if (trailers == null) trailers = new java.util.HashMap<>();
+        trailers.put(name.toLowerCase(java.util.Locale.ROOT), value);
+    }
+
+    @Override
+    public String getTrailer(String name) {
+        return trailers == null ? null : trailers.get(name.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    private void prepareStreaming() {
         String contentEncoding = getHeader(HeaderName.CONTENT_ENCODING);
         if (FeatUtils.isNotBlank(contentEncoding)) {
             state = STATE_INFLATER | state;
